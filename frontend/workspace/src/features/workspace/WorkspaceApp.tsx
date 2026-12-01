@@ -117,6 +117,13 @@ function leadOwnerId(record: DemoRecord) {
   );
 }
 
+function isRecycledLead(record: DemoRecord) {
+  return (
+    record.kind === "Lead" &&
+    (record.deleted === true || ["Archived", "Deleted"].includes(record.status))
+  );
+}
+
 function defaultPathForModules(moduleIds: string[], tenantModules: string[]) {
   const enabled = new Set(moduleIds.filter((id) => tenantModules.includes(id)));
   const group = groups.find((item) => {
@@ -208,6 +215,7 @@ export function WorkspaceApp() {
             effectiveModules.includes(moduleForRecordKind(record.kind)) &&
             (record.kind !== "Lead" || (currentUser && leadOwnerId(record) === currentUser.id)),
         );
+  const activeRecords = visibleRecords.filter((record) => !isRecycledLead(record));
   const assignableModules = groups
     .filter((group) => !["admin", "global-search", "settings"].includes(group.id))
     .map((group) => ({ id: group.moduleId ?? group.id, label: group.label }))
@@ -279,14 +287,14 @@ export function WorkspaceApp() {
 
   const searchableRecords = useMemo(
     () =>
-      visibleRecords
+      activeRecords
         .filter((record) =>
           `${record.name} ${record.detail} ${record.id} ${record.owner}`
             .toLowerCase()
             .includes(search.toLowerCase()),
         )
         .slice(0, 5),
-    [search, visibleRecords],
+    [search, activeRecords],
   );
 
   const notify = (message: string) => {
@@ -638,6 +646,25 @@ export function WorkspaceApp() {
     );
     setSelectedRecord({ ...record, status, updated: "Just now" });
     notify("Status updated in this demo view");
+  };
+
+  const setLeadRecycled = (record: DemoRecord, deleted: boolean) => {
+    updateRecords((current) =>
+      current.map((item) =>
+        item.id === record.id && item.kind === "Lead"
+          ? {
+              ...item,
+              deleted,
+              status:
+                !deleted && ["Archived", "Deleted"].includes(item.status) ? "Pending" : item.status,
+              updated: "Just now",
+            }
+          : item,
+      ),
+    );
+    setPage(0);
+    setFilter("All statuses");
+    notify(deleted ? "Lead moved to Recycle bin" : "Lead restored");
   };
 
   if ((!authReady && !isStarterPath) || (path === "/login" && !workspaceConfigReady)) {
@@ -1042,7 +1069,7 @@ export function WorkspaceApp() {
             />
           ) : isDashboard ? (
             <Dashboard
-              records={visibleRecords}
+              records={activeRecords}
               userName={currentUser?.name ?? "Workspace user"}
               canLeads={effectiveModules.includes("leads")}
               canReports={effectiveModules.includes("reports")}
@@ -1052,7 +1079,7 @@ export function WorkspaceApp() {
               navigate={navigate}
             />
           ) : isGlobalSearch ? (
-            <GlobalSearchPage records={visibleRecords} onOpen={openRecord} />
+            <GlobalSearchPage records={activeRecords} onOpen={openRecord} />
           ) : isSettings || isSettingsRoot ? (
             <SettingsPage
               setting={setting}
@@ -1072,10 +1099,10 @@ export function WorkspaceApp() {
           ) : isReports ? (
             <ReportPage
               definition={pageDefinition}
-              records={visibleRecords}
+              records={activeRecords}
               onExport={() =>
                 exportCsv(
-                  visibleRecords.filter((record) =>
+                  activeRecords.filter((record) =>
                     pageDefinition ? record.kind === pageDefinition.kind : true,
                   ),
                 )
@@ -1086,7 +1113,7 @@ export function WorkspaceApp() {
               path={path}
               currentUserId={currentUser?.id}
               definition={pageDefinition}
-              records={visibleRecords}
+              records={path === "/leads/recycle-bin" ? visibleRecords : activeRecords}
               filter={filter}
               setFilter={setFilter}
               search={search}
@@ -1096,6 +1123,7 @@ export function WorkspaceApp() {
               onCreate={openCreate}
               onOpen={openRecord}
               onEdit={openEdit}
+              onRecycle={setLeadRecycled}
               onExport={exportCsv}
             />
           ) : (
@@ -1540,6 +1568,7 @@ function RecordsPage({
   onCreate,
   onOpen,
   onEdit,
+  onRecycle,
   onExport,
 }: {
   path: string;
@@ -1555,6 +1584,7 @@ function RecordsPage({
   onCreate: (kind?: string) => void;
   onOpen: (record: DemoRecord) => void;
   onEdit: (record: DemoRecord) => void;
+  onRecycle: (record: DemoRecord, deleted: boolean) => void;
   onExport: (rows: DemoRecord[]) => void;
 }) {
   const view = path === "/leads/pipeline" ? "pipeline" : "table";
@@ -1585,8 +1615,7 @@ function RecordsPage({
     rows = rows.filter((row) =>
       ["Negotiation", "Quotation", "Contacted", "Pending"].includes(row.status),
     );
-  if (path === "/leads/recycle-bin")
-    rows = rows.filter((row) => ["Archived", "Deleted"].includes(row.status));
+  if (path === "/leads/recycle-bin") rows = rows.filter(isRecycledLead);
   if (path === "/finance/outstanding") rows = rows.filter((row) => row.status !== "Paid");
   rows = rows.filter((row) => {
     const lead = row.leadDetails;
@@ -1755,7 +1784,13 @@ function RecordsPage({
           {visibleRows.length ? (
             <>
               {isLeadPage ? (
-                <LeadRecordsTable records={visibleRows} onOpen={onOpen} onEdit={onEdit} />
+                <LeadRecordsTable
+                  records={visibleRows}
+                  onOpen={onOpen}
+                  onEdit={onEdit}
+                  onRecycle={onRecycle}
+                  recycled={path === "/leads/recycle-bin"}
+                />
               ) : (
                 <RecordsTable records={visibleRows} onOpen={onOpen} />
               )}
@@ -1963,10 +1998,14 @@ function LeadRecordsTable({
   records,
   onOpen,
   onEdit,
+  onRecycle,
+  recycled,
 }: {
   records: DemoRecord[];
   onOpen: (record: DemoRecord) => void;
   onEdit: (record: DemoRecord) => void;
+  onRecycle: (record: DemoRecord, deleted: boolean) => void;
+  recycled: boolean;
 }) {
   return (
     <div className="table-scroll lead-table-scroll">
@@ -2029,11 +2068,23 @@ function LeadRecordsTable({
                 </td>
                 <td>
                   <div className="lead-row-actions">
-                    <button className="lead-edit-button" onClick={() => onEdit(record)}>
-                      Edit
-                    </button>
-                    <button className="lead-view-button" onClick={() => onOpen(record)}>
-                      View
+                    {!recycled && (
+                      <button className="lead-edit-button" onClick={() => onEdit(record)}>
+                        Edit
+                      </button>
+                    )}
+                    {!recycled && (
+                      <button className="lead-view-button" onClick={() => onOpen(record)}>
+                        View
+                      </button>
+                    )}
+                    <button
+                      className={recycled ? "lead-view-button" : "lead-delete-button"}
+                      onClick={() => onRecycle(record, !recycled)}
+                      aria-label={`${recycled ? "Restore" : "Delete"} lead ${record.id}`}
+                      title={recycled ? "Restore lead" : "Move lead to recycle bin"}
+                    >
+                      {recycled ? "Restore" : "×"}
                     </button>
                   </div>
                 </td>

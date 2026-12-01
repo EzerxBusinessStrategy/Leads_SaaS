@@ -20,6 +20,7 @@ export type DemoRecord = {
   status: string;
   owner: string;
   ownerId?: string;
+  deleted?: boolean;
   amount: number;
   updated: string;
   kind: string;

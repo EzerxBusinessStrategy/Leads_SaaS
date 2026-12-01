@@ -3860,6 +3860,25 @@ tbody td {
   align-items: center;
   gap: 6px;
 }
+.lead-delete-button {
+  display: inline-grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid #efc6c6;
+  border-radius: 6px;
+  color: #b42335;
+  background: #fff;
+  font-size: 18px;
+  line-height: 1;
+}
+.lead-delete-button:hover {
+  background: #fff0f0;
+}
+.lead-delete-button:focus-visible {
+  outline: 2px solid #b42335;
+  outline-offset: 2px;
+}
 .lead-edit-button {
   min-width: 56px;
   padding: 6px 10px;
