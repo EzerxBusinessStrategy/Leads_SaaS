@@ -1,0 +1,11 @@
+:root {
+  color-scheme: light;
+  --color-canvas: #f7f8fa;
+  --color-surface: #ffffff;
+  --color-ink: #17212b;
+  --color-muted: #5e6b78;
+  --color-border: #dce2e8;
+  --color-accent: #176b68;
+  --font-sans: Arial, Helvetica, sans-serif;
+  --radius-control: 0.5rem;
+}

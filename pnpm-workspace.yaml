@@ -1,0 +1,9 @@
+packages:
+  - frontend/*
+  - backend/*
+  - packages/*
+
+allowBuilds:
+  esbuild: true
+  "@scarf/scarf": false
+  msgpackr-extract: false
