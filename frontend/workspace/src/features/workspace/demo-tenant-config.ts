@@ -2,6 +2,19 @@ import { tenants } from "./mock-data";
 
 export const demoTenantConfigStorageKey = "crms-workspace-tenant-config-v1";
 
+export const demoCurrencyOptions = [
+  { code: "INR", label: "Indian Rupee (INR)" },
+  { code: "USD", label: "US Dollar (USD)" },
+  { code: "EUR", label: "Euro (EUR)" },
+  { code: "GBP", label: "British Pound (GBP)" },
+  { code: "AED", label: "UAE Dirham (AED)" },
+  { code: "CAD", label: "Canadian Dollar (CAD)" },
+  { code: "AUD", label: "Australian Dollar (AUD)" },
+  { code: "SGD", label: "Singapore Dollar (SGD)" },
+] as const;
+
+export type DemoCurrencyCode = (typeof demoCurrencyOptions)[number]["code"];
+
 export const demoFontFamilies = {
   arial: "Arial, Helvetica, sans-serif",
   verdana: "Verdana, Arial, sans-serif",
@@ -31,6 +44,7 @@ export type DemoLogin = DemoWorkspaceUser & {
 export type DemoTenantConfiguration = {
   users: DemoWorkspaceUser[];
   appearance: { accent: string; font: DemoFontId };
+  currency: DemoCurrencyCode;
 };
 
 export type DemoWorkspaceConfiguration = Record<string, DemoTenantConfiguration>;
@@ -93,7 +107,7 @@ export function defaultWorkspaceConfiguration(): DemoWorkspaceConfiguration {
   return Object.fromEntries(
     tenants.map((tenant) => [
       tenantConfigId(tenant),
-      { users: [], appearance: { accent: tenant.accent, font: "arial" } },
+      { users: [], appearance: { accent: tenant.accent, font: "arial" }, currency: "INR" },
     ]),
   );
 }
@@ -104,6 +118,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isDemoFontId(value: unknown): value is DemoFontId {
   return typeof value === "string" && Object.hasOwn(demoFontFamilies, value);
+}
+
+function isDemoCurrencyCode(value: unknown): value is DemoCurrencyCode {
+  return demoCurrencyOptions.some((option) => option.code === value);
 }
 
 export function parseWorkspaceConfiguration(raw: string | null): DemoWorkspaceConfiguration {
@@ -123,6 +141,7 @@ export function parseWorkspaceConfiguration(raw: string | null): DemoWorkspaceCo
         const storedAppearance = isRecord(stored.appearance) ? stored.appearance : {};
         const accent = storedAppearance.accent;
         const font = storedAppearance.font;
+        const currency = stored.currency;
         const users = Array.isArray(stored.users)
           ? stored.users.flatMap((candidate) => {
               if (
@@ -159,6 +178,7 @@ export function parseWorkspaceConfiguration(raw: string | null): DemoWorkspaceCo
                   : tenant.accent,
               font: isDemoFontId(font) ? font : "arial",
             },
+            currency: isDemoCurrencyCode(currency) ? currency : "INR",
           },
         ];
       }),

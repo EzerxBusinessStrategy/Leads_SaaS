@@ -2,9 +2,11 @@
 
 import {
   useEffect,
+  useContext,
   useMemo,
   useRef,
   useState,
+  createContext,
   type CSSProperties,
   type Dispatch,
   type FormEvent,
@@ -13,6 +15,9 @@ import {
   type SetStateAction,
 } from "react";
 import Link from "next/link";
+import { QuotationForm, QuotationsList } from "./QuotationPage";
+import { InvoiceRecords } from "./InvoiceRecords";
+import { CreditNoteForm } from "./CreditNoteForm";
 import { usePathname } from "next/navigation";
 import { Button } from "@crms/ui";
 import { useRouter } from "next/navigation";
@@ -28,6 +33,7 @@ import {
 } from "./mock-data";
 import {
   demoAccountForTenant,
+  demoCurrencyOptions,
   demoEmployee,
   demoFontFamilies,
   demoFontOptions,
@@ -38,16 +44,23 @@ import {
   parseWorkspaceConfiguration,
   tenantConfigId,
   type DemoLogin,
+  type DemoCurrencyCode,
   type DemoFontId,
   type DemoWorkspaceUser,
   type DemoWorkspaceConfiguration,
 } from "./demo-tenant-config";
 
-const currency = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  maximumFractionDigits: 0,
-});
+const currencyLocales: Record<DemoCurrencyCode, string> = {
+  INR: "en-IN",
+  USD: "en-US",
+  EUR: "en-IE",
+  GBP: "en-GB",
+  AED: "en-AE",
+  CAD: "en-CA",
+  AUD: "en-AU",
+  SGD: "en-SG",
+};
+const CurrencyContext = createContext<DemoCurrencyCode>("INR");
 const primaryStages = [
   "Pending",
   "Contacted",
@@ -124,14 +137,13 @@ function isRecycledLead(record: DemoRecord) {
   );
 }
 
-function defaultPathForModules(moduleIds: string[], tenantModules: string[]) {
-  const enabled = new Set(moduleIds.filter((id) => tenantModules.includes(id)));
-  const group = groups.find((item) => {
-    if (["admin", "settings", "profile"].includes(item.id)) return false;
-    const moduleId = item.id === "global-search" ? "reports" : (item.moduleId ?? item.id);
-    return enabled.has(moduleId);
-  });
-  return group?.items[0]?.path ?? "/workspace/unavailable";
+function defaultPathForModules() {
+  return "/dashboard";
+}
+
+function localToday() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
 const organizationDefaults = (tenant: (typeof tenants)[number]): OrganizationSettings => ({
@@ -147,8 +159,28 @@ function titleFor(path: string) {
   );
 }
 
-function formatMoney(value: number) {
-  return value ? currency.format(value) : "—";
+function useMoneyFormatters() {
+  const currencyCode = useContext(CurrencyContext);
+  return useMemo(() => {
+    const locale = currencyLocales[currencyCode];
+    const standard = new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency: currencyCode,
+      maximumFractionDigits: 0,
+    });
+    const compact = new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency: currencyCode,
+      notation: "compact",
+      maximumFractionDigits: 1,
+    });
+    return {
+      code: currencyCode,
+      format: (value: number) => (value ? standard.format(value) : "—"),
+      formatExact: (value: number) => standard.format(value),
+      formatCompact: (value: number) => compact.format(value),
+    };
+  }, [currencyCode]);
 }
 
 export function WorkspaceApp() {
@@ -169,6 +201,9 @@ export function WorkspaceApp() {
   });
   const [stampsByTenant, setStampsByTenant] = useState<Record<number, SignatureStamp[]>>({});
   const [invoiceFormOpen, setInvoiceFormOpen] = useState(false);
+  const [creditNoteFormOpen, setCreditNoteFormOpen] = useState(false);
+  const [quotationFormOpen, setQuotationFormOpen] = useState(false);
+  const [proformaFormOpen, setProformaFormOpen] = useState(false);
   const [modules, setModules] = useState<string[]>([...initialTenant.modules]);
   const [search, setSearch] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -201,10 +236,15 @@ export function WorkspaceApp() {
   const currentUser = demoAccountForTenant(signedInUsername, tenantIndex, workspaceConfig);
   const role = currentUser?.role ?? "Employee";
   const records = recordsByTenant[tenantIndex] ?? [];
-  const effectiveModules = modules.filter(
-    (moduleId) => role === "Company admin" || currentUser?.modules.includes(moduleId),
+  const effectiveModules = Array.from(
+    new Set([
+      "dashboard",
+      ...modules.filter(
+        (moduleId) => role === "Company admin" || currentUser?.modules.includes(moduleId),
+      ),
+    ]),
   );
-  const homePath = defaultPathForModules(effectiveModules, modules);
+  const homePath = defaultPathForModules();
   const accent = tenantConfiguration.appearance.accent;
   const fontFamily = demoFontFamilies[tenantConfiguration.appearance.font];
   const visibleRecords =
@@ -255,7 +295,11 @@ export function WorkspaceApp() {
       ? "profile"
       : activeGroup === "global-search"
         ? "reports"
-        : (groups.find((group) => group.id === activeGroup)?.moduleId ?? activeGroup);
+        : (groups
+            .find((group) => group.id === activeGroup)
+            ?.items.find((item) => item.path === path)?.moduleId ??
+          groups.find((group) => group.id === activeGroup)?.moduleId ??
+          activeGroup);
   const visibleNavGroups = groups.filter((group) => {
     const moduleId = group.id === "global-search" ? "reports" : (group.moduleId ?? group.id);
     const included =
@@ -322,6 +366,15 @@ export function WorkspaceApp() {
       };
     });
 
+  const updateTenantCurrency = (currency: DemoCurrencyCode) =>
+    setWorkspaceConfig((current) => ({
+      ...current,
+      [tenantConfigIdValue]: {
+        ...(current[tenantConfigIdValue] ?? tenantConfiguration),
+        currency,
+      },
+    }));
+
   const createWorkspaceUser = (draft: NewWorkspaceUser): string | null => {
     const name = draft.name.trim();
     const email = draft.email.trim().toLowerCase();
@@ -335,8 +388,9 @@ export function WorkspaceApp() {
     );
     if (alreadyUsed) return "A user with that email already exists in this demo.";
     const available = new Set(assignableModules.map((item) => item.id));
-    const grantedModules = Array.from(new Set(draft.modules)).filter((id) => available.has(id));
-    if (!grantedModules.length) return "Select at least one module for this user.";
+    const grantedModules = Array.from(
+      new Set(["dashboard", ...draft.modules.filter((id) => available.has(id))]),
+    );
 
     setWorkspaceConfig((current) => {
       const currentConfiguration = current[tenantConfigIdValue] ?? tenantConfiguration;
@@ -368,7 +422,7 @@ export function WorkspaceApp() {
     setTenantIndex(account.tenantIndex);
     setModules([...tenants[account.tenantIndex]!.modules]);
     setIsAuthenticated(true);
-    return defaultPathForModules(account.modules, tenants[account.tenantIndex]!.modules);
+    return defaultPathForModules();
   };
 
   const logOut = () => {
@@ -435,7 +489,7 @@ export function WorkspaceApp() {
   useEffect(() => {
     if (!authReady) return;
     if (isAuthenticated && path === "/login" && currentUser)
-      router.replace(defaultPathForModules(currentUser.modules, modules));
+      router.replace(defaultPathForModules());
     else if (!isAuthenticated && !isStarterPath) router.replace("/login");
   }, [authReady, currentUser, isAuthenticated, isStarterPath, modules, path, router]);
 
@@ -458,8 +512,20 @@ export function WorkspaceApp() {
   };
 
   const openCreate = (kind = "Lead") => {
+    if (kind === "Proforma invoice") {
+      setProformaFormOpen(true);
+      return;
+    }
+    if (kind === "Quotation") {
+      setQuotationFormOpen(true);
+      return;
+    }
     if (kind === "Tax invoice") {
       setInvoiceFormOpen(true);
+      return;
+    }
+    if (kind === "Credit note") {
+      setCreditNoteFormOpen(true);
       return;
     }
     setSelectedKind(kind);
@@ -590,6 +656,8 @@ export function WorkspaceApp() {
       amount: Number(data.get("amount") ?? 0) || 0,
       updated: "Just now",
       kind: selectedKind,
+      createdAt: new Date().toISOString(),
+      ...(data.get("leadId") ? { leadId: String(data.get("leadId")) } : {}),
       ...(leadDetails ? { leadDetails } : {}),
     };
     updateRecords((current) => [record, ...current]);
@@ -639,6 +707,7 @@ export function WorkspaceApp() {
   };
 
   const changeRecordStatus = (record: DemoRecord, status: string) => {
+    if (record.kind === "Tax invoice") return;
     updateRecords((current) =>
       current.map((item) =>
         item.id === record.id ? { ...item, status, updated: "Just now" } : item,
@@ -646,6 +715,20 @@ export function WorkspaceApp() {
     );
     setSelectedRecord({ ...record, status, updated: "Just now" });
     notify("Status updated in this demo view");
+  };
+
+  const issueDemoInvoice = (record: DemoRecord) => {
+    if (record.kind !== "Tax invoice" || record.status !== "Draft") return;
+    const issuedAt = new Date().toISOString();
+    updateRecords((current) =>
+      current.map((item) =>
+        item.id === record.id && item.kind === "Tax invoice" && item.status === "Draft"
+          ? { ...item, status: "Issued", issuedAt, updated: "Just now" }
+          : item,
+      ),
+    );
+    setSelectedRecord({ ...record, status: "Issued", issuedAt, updated: "Just now" });
+    notify("Demo invoice marked as issued");
   };
 
   const setLeadRecycled = (record: DemoRecord, deleted: boolean) => {
@@ -710,461 +793,589 @@ export function WorkspaceApp() {
     settingsCategories.find((item) => item.key === settingKey) ?? settingsCategories[0]!;
 
   return (
-    <div
-      className="workspace-frame"
-      style={{ "--workspace-accent": accent, "--workspace-font": fontFamily } as CSSProperties}
-      onClickCapture={(event) => {
-        const element = event.target;
-        if (!(element instanceof Element)) return;
-        const anchor = element.closest("a[href]");
-        if (
-          !(anchor instanceof HTMLAnchorElement) ||
-          anchor.target ||
-          event.button !== 0 ||
-          event.metaKey ||
-          event.ctrlKey ||
-          event.shiftKey ||
-          event.altKey
-        )
-          return;
-        const destination = new URL(anchor.href, window.location.href);
-        if (destination.origin !== window.location.origin) return;
-        event.preventDefault();
-        navigate(`${destination.pathname}${destination.search}${destination.hash}`);
-      }}
-    >
-      {mobileNavOpen && (
-        <button
-          aria-label="Close navigation"
-          className="mobile-scrim"
-          onClick={() => setMobileNavOpen(false)}
-        />
-      )}
-      <aside
-        className={`workspace-sidebar ${mobileNavOpen ? "is-mobile-open" : ""}`}
-        aria-label="Main navigation"
+    <CurrencyContext.Provider value={tenantConfiguration.currency}>
+      <div
+        className="workspace-frame"
+        style={{ "--workspace-accent": accent, "--workspace-font": fontFamily } as CSSProperties}
+        onClickCapture={(event) => {
+          const element = event.target;
+          if (!(element instanceof Element)) return;
+          const anchor = element.closest("a[href]");
+          if (
+            !(anchor instanceof HTMLAnchorElement) ||
+            anchor.target ||
+            event.button !== 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey
+          )
+            return;
+          const destination = new URL(anchor.href, window.location.href);
+          if (destination.origin !== window.location.origin) return;
+          event.preventDefault();
+          navigate(`${destination.pathname}${destination.search}${destination.hash}`);
+        }}
       >
-        <Link className="brand-lockup" href={homePath} aria-label="CRMS workspace home">
-          <span className="brand-mark">C</span>
-          <span>
-            <strong>CRMS</strong>
-            <small>COMPANY WORKSPACE</small>
-          </span>
-        </Link>
-        <label className="tenant-picker-label" htmlFor="tenant-picker">
-          WORKSPACE
-        </label>
-        <div className="tenant-picker-wrap">
-          <span className="tenant-avatar">{tenant.initials}</span>
-          {role === "Company admin" ? (
-            <>
-              <select
-                id="tenant-picker"
-                aria-label="Demo workspace"
-                value={tenantIndex}
-                onChange={(event) => changeTenant(event.target.value)}
-              >
-                {tenants.map((item, index) => (
-                  <option key={item.name} value={index}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
-              <span className="picker-caret" aria-hidden="true" />
-            </>
-          ) : (
-            <strong className="tenant-picker-name">{tenant.name}</strong>
-          )}
-        </div>
-        <div className="plan-row">
-          <span>{tenant.plan} plan</span>
-          <span className="demo-pill">DEMO</span>
-        </div>
-        <div className="sidebar-divider" />
-        <nav className="nav-groups">
-          {[...new Set(visibleNavGroups.map((group) => group.section))].map((section) => (
-            <div className="nav-section" key={section}>
-              <div className="nav-section-label">{section}</div>
-              {visibleNavGroups
-                .filter((group) => group.section === section)
-                .map((group) => {
-                  const items =
-                    group.id === "settings" && role === "Employee"
-                      ? group.items.filter((item) => item.path === "/settings/profile")
-                      : group.id === "global-search"
-                        ? group.items
-                        : group.items.filter((item) =>
-                            effectiveModules.includes(item.moduleId ?? group.moduleId ?? group.id),
-                          );
-                  if (group.flat) {
-                    return items.map((item) => (
-                      <section
-                        className={`nav-group ${path === item.path ? "active" : ""}`}
-                        key={item.path}
-                      >
-                        <Link
+        {mobileNavOpen && (
+          <button
+            aria-label="Close navigation"
+            className="mobile-scrim"
+            onClick={() => setMobileNavOpen(false)}
+          />
+        )}
+        <aside
+          className={`workspace-sidebar ${mobileNavOpen ? "is-mobile-open" : ""}`}
+          aria-label="Main navigation"
+        >
+          <Link className="brand-lockup" href={homePath} aria-label="CRMS workspace home">
+            <span className="brand-mark">C</span>
+            <span>
+              <strong>CRMS</strong>
+              <small>COMPANY WORKSPACE</small>
+            </span>
+          </Link>
+          <label className="tenant-picker-label" htmlFor="tenant-picker">
+            WORKSPACE
+          </label>
+          <div className="tenant-picker-wrap">
+            <span className="tenant-avatar">{tenant.initials}</span>
+            {role === "Company admin" ? (
+              <>
+                <select
+                  id="tenant-picker"
+                  aria-label="Demo workspace"
+                  value={tenantIndex}
+                  onChange={(event) => changeTenant(event.target.value)}
+                >
+                  {tenants.map((item, index) => (
+                    <option key={item.name} value={index}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+                <span className="picker-caret" aria-hidden="true" />
+              </>
+            ) : (
+              <strong className="tenant-picker-name">{tenant.name}</strong>
+            )}
+          </div>
+          <div className="plan-row">
+            <span>{tenant.plan} plan</span>
+            <span className="demo-pill">DEMO</span>
+          </div>
+          <div className="sidebar-divider" />
+          <nav className="nav-groups">
+            {[...new Set(visibleNavGroups.map((group) => group.section))].map((section) => (
+              <div className="nav-section" key={section}>
+                <div className="nav-section-label">{section}</div>
+                {visibleNavGroups
+                  .filter((group) => group.section === section)
+                  .map((group) => {
+                    const items =
+                      group.id === "settings" && role === "Employee"
+                        ? group.items.filter((item) => item.path === "/settings/profile")
+                        : group.id === "global-search"
+                          ? group.items
+                          : group.items.filter((item) =>
+                              effectiveModules.includes(
+                                item.moduleId ?? group.moduleId ?? group.id,
+                              ),
+                            );
+                    if (group.flat) {
+                      return items.map((item) => (
+                        <section
+                          className={`nav-group ${path === item.path ? "active" : ""}`}
+                          key={item.path}
+                        >
+                          <Link
+                            className="nav-group-trigger"
+                            href={item.path}
+                            aria-current={path === item.path ? "page" : undefined}
+                            onClick={() => setMobileNavOpen(false)}
+                          >
+                            <span className="nav-icon" aria-hidden="true">
+                              {item.icon ?? group.icon}
+                            </span>
+                            <span>{item.label}</span>
+                          </Link>
+                        </section>
+                      ));
+                    }
+                    const isActive = activeGroup === group.id;
+                    const hasSubitems = items.length > 1;
+                    const expanded = isActive && hasSubitems;
+                    return (
+                      <section className={`nav-group ${isActive ? "active" : ""}`} key={group.id}>
+                        <button
                           className="nav-group-trigger"
-                          href={item.path}
-                          aria-current={path === item.path ? "page" : undefined}
-                          onClick={() => setMobileNavOpen(false)}
+                          aria-expanded={hasSubitems ? expanded : undefined}
+                          onClick={() => {
+                            if (items.length === 1) navigate(items[0]!.path);
+                            else if (isActive) navigate("/dashboard");
+                            else navigate(items[0]?.path ?? "/dashboard");
+                            setMobileNavOpen(false);
+                          }}
                         >
                           <span className="nav-icon" aria-hidden="true">
-                            {item.icon ?? group.icon}
+                            {group.icon}
                           </span>
-                          <span>{item.label}</span>
-                        </Link>
+                          <span>{group.label}</span>
+                          {hasSubitems && <span className="nav-chevron" aria-hidden="true" />}
+                        </button>
+                        {expanded && (
+                          <div
+                            className={`nav-subitems ${group.id === "admin" ? "nav-subitems-admin" : ""}`}
+                          >
+                            {items.map((item) => (
+                              <Link
+                                className={path === item.path ? "current" : ""}
+                                href={item.path}
+                                key={item.path}
+                                onClick={() => setMobileNavOpen(false)}
+                              >
+                                {item.icon && (
+                                  <span className="nav-subitem-icon" aria-hidden="true">
+                                    {item.icon}
+                                  </span>
+                                )}
+                                {item.label}
+                              </Link>
+                            ))}
+                          </div>
+                        )}
                       </section>
-                    ));
-                  }
-                  const isActive = activeGroup === group.id;
-                  const hasSubitems = items.length > 1;
-                  const expanded = isActive && hasSubitems;
-                  return (
-                    <section className={`nav-group ${isActive ? "active" : ""}`} key={group.id}>
+                    );
+                  })}
+              </div>
+            ))}
+          </nav>
+          <div className="sidebar-bottom">
+            <div className="sidebar-help">
+              <span className="help-dot">?</span>
+              <span>
+                <strong>Need a hand?</strong>
+                <small>Open the help center</small>
+              </span>
+              <button
+                aria-label="Open help center"
+                onClick={() => notify("Help center preview is not connected")}
+              >
+                ↗
+              </button>
+            </div>
+            <div className="sidebar-footnote">Preview only · demo records reset on refresh</div>
+          </div>
+        </aside>
+
+        <div className="workspace-main">
+          <header className={`workspace-topbar ${searchOpen ? "searching" : ""}`}>
+            <button
+              className="mobile-menu-button"
+              aria-label="Open navigation"
+              onClick={() => setMobileNavOpen(true)}
+            >
+              ☰
+            </button>
+            <div className="crumbs">
+              <span>
+                {isDashboard
+                  ? "Workspace"
+                  : groups.find((group) => group.id === activeGroup)?.label}
+              </span>
+              <i>/</i>
+              <strong>
+                {isDashboard ? "Overview" : isSettingsRoot ? "Settings" : titleFor(path)}
+              </strong>
+            </div>
+            <div className="topbar-actions">
+              {effectiveModules.includes("reports") && (
+                <div className="global-search-wrap">
+                  <label className="global-search" onClick={() => setSearchOpen(true)}>
+                    <span aria-hidden="true">⌕</span>
+                    <input
+                      ref={searchInputRef}
+                      value={search}
+                      onChange={(event) => {
+                        setSearch(event.target.value);
+                        setSearchOpen(true);
+                      }}
+                      onFocus={() => setSearchOpen(true)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape") {
+                          setSearchOpen(false);
+                          setSearch("");
+                        }
+                      }}
+                      placeholder="Search workspace"
+                      aria-label="Search workspace"
+                    />
+                    <kbd>⌘ K</kbd>
+                  </label>
+                  {searchOpen && search.trim() && (
+                    <div className="search-results" role="listbox" aria-label="Search results">
+                      {searchableRecords.length ? (
+                        searchableRecords.map((record) => (
+                          <button key={record.id} onClick={() => openRecord(record)}>
+                            <span className="search-result-icon">{record.kind.slice(0, 1)}</span>
+                            <span>
+                              <strong>{record.name}</strong>
+                              <small>
+                                {record.id} · {record.kind}
+                              </small>
+                            </span>
+                          </button>
+                        ))
+                      ) : (
+                        <p>No matching demo records.</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+              {effectiveModules.includes("leads") && (
+                <div className="popover-anchor">
+                  <button
+                    className={`icon-button ${notificationsOpen ? "is-open" : ""}`}
+                    aria-label="Notifications"
+                    aria-expanded={notificationsOpen}
+                    onClick={() => {
+                      setNotificationsOpen(!notificationsOpen);
+                      setProfileOpen(false);
+                    }}
+                  >
+                    <span aria-hidden="true">♧</span>
+                    <i className="notification-dot" />
+                  </button>
+                  {notificationsOpen && (
+                    <div className="small-popover">
+                      <strong>Notifications</strong>
+                      <p>2 updates need your attention.</p>
                       <button
-                        className="nav-group-trigger"
-                        aria-expanded={hasSubitems ? expanded : undefined}
                         onClick={() => {
-                          if (items.length === 1) navigate(items[0]!.path);
-                          else if (isActive) navigate("/dashboard");
-                          else navigate(items[0]?.path ?? "/dashboard");
-                          setMobileNavOpen(false);
+                          setNotificationsOpen(false);
+                          navigate("/leads/follow-ups");
                         }}
                       >
-                        <span className="nav-icon" aria-hidden="true">
-                          {group.icon}
-                        </span>
-                        <span>{group.label}</span>
-                        {hasSubitems && <span className="nav-chevron" aria-hidden="true" />}
+                        View follow-ups
                       </button>
-                      {expanded && (
-                        <div
-                          className={`nav-subitems ${group.id === "admin" ? "nav-subitems-admin" : ""}`}
-                        >
-                          {items.map((item) => (
-                            <Link
-                              className={path === item.path ? "current" : ""}
-                              href={item.path}
-                              key={item.path}
-                              onClick={() => setMobileNavOpen(false)}
-                            >
-                              {item.icon && (
-                                <span className="nav-subitem-icon" aria-hidden="true">
-                                  {item.icon}
-                                </span>
-                              )}
-                              {item.label}
-                            </Link>
-                          ))}
-                        </div>
-                      )}
-                    </section>
-                  );
-                })}
-            </div>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="sidebar-help">
-            <span className="help-dot">?</span>
-            <span>
-              <strong>Need a hand?</strong>
-              <small>Open the help center</small>
-            </span>
-            <button
-              aria-label="Open help center"
-              onClick={() => notify("Help center preview is not connected")}
-            >
-              ↗
-            </button>
-          </div>
-          <div className="sidebar-footnote">Preview only · demo records reset on refresh</div>
-        </div>
-      </aside>
-
-      <div className="workspace-main">
-        <header className={`workspace-topbar ${searchOpen ? "searching" : ""}`}>
-          <button
-            className="mobile-menu-button"
-            aria-label="Open navigation"
-            onClick={() => setMobileNavOpen(true)}
-          >
-            ☰
-          </button>
-          <div className="crumbs">
-            <span>
-              {isDashboard ? "Workspace" : groups.find((group) => group.id === activeGroup)?.label}
-            </span>
-            <i>/</i>
-            <strong>
-              {isDashboard ? "Overview" : isSettingsRoot ? "Settings" : titleFor(path)}
-            </strong>
-          </div>
-          <div className="topbar-actions">
-            {effectiveModules.includes("reports") && (
-              <div className="global-search-wrap">
-                <label className="global-search" onClick={() => setSearchOpen(true)}>
-                  <span aria-hidden="true">⌕</span>
-                  <input
-                    ref={searchInputRef}
-                    value={search}
-                    onChange={(event) => {
-                      setSearch(event.target.value);
-                      setSearchOpen(true);
-                    }}
-                    onFocus={() => setSearchOpen(true)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Escape") {
-                        setSearchOpen(false);
-                        setSearch("");
-                      }
-                    }}
-                    placeholder="Search workspace"
-                    aria-label="Search workspace"
-                  />
-                  <kbd>⌘ K</kbd>
-                </label>
-                {searchOpen && search.trim() && (
-                  <div className="search-results" role="listbox" aria-label="Search results">
-                    {searchableRecords.length ? (
-                      searchableRecords.map((record) => (
-                        <button key={record.id} onClick={() => openRecord(record)}>
-                          <span className="search-result-icon">{record.kind.slice(0, 1)}</span>
-                          <span>
-                            <strong>{record.name}</strong>
-                            <small>
-                              {record.id} · {record.kind}
-                            </small>
-                          </span>
-                        </button>
-                      ))
-                    ) : (
-                      <p>No matching demo records.</p>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-            {effectiveModules.includes("leads") && (
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="popover-anchor">
                 <button
-                  className={`icon-button ${notificationsOpen ? "is-open" : ""}`}
-                  aria-label="Notifications"
-                  aria-expanded={notificationsOpen}
+                  className="profile-button"
+                  aria-expanded={profileOpen}
                   onClick={() => {
-                    setNotificationsOpen(!notificationsOpen);
-                    setProfileOpen(false);
+                    setProfileOpen(!profileOpen);
+                    setNotificationsOpen(false);
                   }}
                 >
-                  <span aria-hidden="true">♧</span>
-                  <i className="notification-dot" />
+                  <span className="profile-avatar">{currentUserInitials}</span>
+                  <span className="profile-copy">
+                    <strong>{currentUser?.name ?? "Workspace user"}</strong>
+                    <small>{role}</small>
+                  </span>
+                  <span aria-hidden="true">⌄</span>
                 </button>
-                {notificationsOpen && (
-                  <div className="small-popover">
-                    <strong>Notifications</strong>
-                    <p>2 updates need your attention.</p>
-                    <button
-                      onClick={() => {
-                        setNotificationsOpen(false);
-                        navigate("/leads/follow-ups");
-                      }}
-                    >
-                      View follow-ups
+                {profileOpen && (
+                  <div className="small-popover profile-popover">
+                    <strong>{currentUser?.name ?? "Workspace user"}</strong>
+                    <p>{currentUser?.email}</p>
+                    {role === "Employee" && (
+                      <p>
+                        Module access:{" "}
+                        {effectiveModules
+                          .map(
+                            (id) => assignableModules.find((item) => item.id === id)?.label ?? id,
+                          )
+                          .join(", ") || "None"}
+                      </p>
+                    )}
+                    <button onClick={() => navigate("/settings/profile")} type="button">
+                      My profile
+                    </button>
+                    <button className="profile-sign-out" onClick={logOut} type="button">
+                      Log out
                     </button>
                   </div>
                 )}
               </div>
-            )}
-            {effectiveModules.includes("leads") && (
-              <Button className="create-button" onClick={() => openCreate()}>
-                <span aria-hidden="true">＋</span> Create
-              </Button>
-            )}
-            <div className="popover-anchor">
-              <button
-                className="profile-button"
-                aria-expanded={profileOpen}
-                onClick={() => {
-                  setProfileOpen(!profileOpen);
-                  setNotificationsOpen(false);
-                }}
-              >
-                <span className="profile-avatar">{currentUserInitials}</span>
-                <span className="profile-copy">
-                  <strong>{currentUser?.name ?? "Workspace user"}</strong>
-                  <small>{role}</small>
-                </span>
-                <span aria-hidden="true">⌄</span>
-              </button>
-              {profileOpen && (
-                <div className="small-popover profile-popover">
-                  <strong>{currentUser?.name ?? "Workspace user"}</strong>
-                  <p>{currentUser?.email}</p>
-                  {role === "Employee" && (
-                    <p>
-                      Module access:{" "}
-                      {effectiveModules
-                        .map((id) => assignableModules.find((item) => item.id === id)?.label ?? id)
-                        .join(", ") || "None"}
-                    </p>
-                  )}
-                  <button onClick={() => navigate("/settings/profile")} type="button">
-                    My profile
-                  </button>
-                  <button className="profile-sign-out" onClick={logOut} type="button">
-                    Log out
-                  </button>
-                </div>
-              )}
             </div>
-          </div>
-        </header>
+          </header>
 
-        <main
-          className="page-content"
-          onClick={() => {
-            if (searchOpen) setSearchOpen(false);
-          }}
-        >
-          <div className="preview-banner">
-            <span className="preview-indicator" /> <strong>DEMO WORKSPACE</strong>
-            <span>
-              Demo records reset on refresh; user access and appearance settings sync across this
-              browser&apos;s tabs.
-            </span>
-            <button onClick={() => navigate("/onboarding")}>
-              View setup preview <span aria-hidden="true">→</span>
-            </button>
-          </div>
-          {path === "/settings/profile" ? (
-            <ProfilePage
-              user={currentUser}
-              modules={effectiveModules}
-              availableModules={assignableModules}
-            />
-          ) : isAdmin ? (
-            <AdminPage
-              section={path.split("/").at(-1) ?? "users"}
-              members={workspaceMembers}
-              availableModules={assignableModules}
-              stamps={stampsByTenant[tenantIndex] ?? []}
-              setStamps={(update) =>
-                setStampsByTenant((current) => ({
-                  ...current,
-                  [tenantIndex]:
-                    typeof update === "function" ? update(current[tenantIndex] ?? []) : update,
-                }))
-              }
-              openCreateUser={() => setDialog("create-user")}
-            />
-          ) : invoiceFormOpen && path === "/sales-documents/tax-invoices" ? (
-            <TaxInvoiceForm
-              stamps={stampsByTenant[tenantIndex] ?? []}
-              onCancel={() => setInvoiceFormOpen(false)}
-              onSave={(record) => {
-                updateRecords((current) => [record, ...current]);
-                setInvoiceFormOpen(false);
-                notify("Tax invoice draft added to this demo view");
-              }}
-            />
-          ) : isDashboard ? (
-            <Dashboard
-              records={activeRecords}
-              userName={currentUser?.name ?? "Workspace user"}
-              canLeads={effectiveModules.includes("leads")}
-              canReports={effectiveModules.includes("reports")}
-              canFinance={effectiveModules.includes("finance")}
-              onOpen={openRecord}
-              onCreate={openCreate}
-              navigate={navigate}
-            />
-          ) : isGlobalSearch ? (
-            <GlobalSearchPage records={activeRecords} onOpen={openRecord} />
-          ) : isSettings || isSettingsRoot ? (
-            <SettingsPage
-              setting={setting}
-              modules={modules}
-              setModules={setModules}
-              tenant={tenant}
-              organization={organization}
-              setOrganization={setOrganization}
-              accent={accent}
-              setAccent={(value) => updateTenantAppearance({ accent: value })}
-              font={tenantConfiguration.appearance.font}
-              setFont={(value) => updateTenantAppearance({ font: value })}
-              saved={savedSettings}
-              setSaved={setSavedSettings}
-              notify={notify}
-            />
-          ) : isReports ? (
-            <ReportPage
-              definition={pageDefinition}
-              records={activeRecords}
-              onExport={() =>
-                exportCsv(
-                  activeRecords.filter((record) =>
-                    pageDefinition ? record.kind === pageDefinition.kind : true,
-                  ),
-                )
-              }
-            />
-          ) : pageDefinition ? (
-            <RecordsPage
-              path={path}
-              currentUserId={currentUser?.id}
-              definition={pageDefinition}
-              records={path === "/leads/recycle-bin" ? visibleRecords : activeRecords}
-              filter={filter}
-              setFilter={setFilter}
-              search={search}
-              setSearch={setSearch}
-              page={page}
-              setPage={setPage}
-              onCreate={openCreate}
-              onOpen={openRecord}
-              onEdit={openEdit}
-              onRecycle={setLeadRecycled}
-              onExport={exportCsv}
-            />
-          ) : (
-            <UnavailablePage
-              tenantName={tenant.name}
-              path={path}
-              onBack={() => navigate(homePath)}
-            />
-          )}
-        </main>
-      </div>
-
-      {(dialog === "create" || dialog === "edit") && (
-        <CreateDialog
-          kind={selectedKind}
-          record={dialog === "edit" ? (selectedRecord ?? undefined) : undefined}
-          onClose={() => setDialog(null)}
-          onSubmit={dialog === "edit" ? handleUpdateLead : handleCreate}
-        />
-      )}
-      {dialog === "create-user" && (
-        <CreateWorkspaceUserDialog
-          onClose={() => setDialog(null)}
-          modules={assignableModules}
-          onCreateUser={createWorkspaceUser}
-        />
-      )}
-      {dialog === "detail" && selectedRecord && (
-        <RecordDialog
-          record={records.find((item) => item.id === selectedRecord.id) ?? selectedRecord}
-          onClose={() => setDialog(null)}
-          onStatusChange={changeRecordStatus}
-        />
-      )}
-      {toast && (
-        <div className="toast" role="status">
-          <span>✓</span>
-          {toast}
+          <main
+            className="page-content"
+            onClick={() => {
+              if (searchOpen) setSearchOpen(false);
+            }}
+          >
+            <div className="preview-banner">
+              <span className="preview-indicator" /> <strong>DEMO WORKSPACE</strong>
+              <span>
+                Demo records reset on refresh; user access and appearance settings sync across this
+                browser&apos;s tabs.
+              </span>
+              <button onClick={() => navigate("/onboarding")}>
+                View setup preview <span aria-hidden="true">→</span>
+              </button>
+            </div>
+            {path === "/settings/profile" ? (
+              <ProfilePage
+                user={currentUser}
+                modules={effectiveModules}
+                availableModules={assignableModules}
+              />
+            ) : isAdmin ? (
+              <AdminPage
+                section={path.split("/").at(-1) ?? "users"}
+                members={workspaceMembers}
+                availableModules={assignableModules}
+                stamps={stampsByTenant[tenantIndex] ?? []}
+                setStamps={(update) =>
+                  setStampsByTenant((current) => ({
+                    ...current,
+                    [tenantIndex]:
+                      typeof update === "function" ? update(current[tenantIndex] ?? []) : update,
+                  }))
+                }
+                openCreateUser={() => setDialog("create-user")}
+              />
+            ) : path === "/sales-documents/quotations" ? (
+              quotationFormOpen ? (
+                <QuotationForm
+                  leads={activeRecords.filter((item) => item.kind === "Lead")}
+                  stamps={stampsByTenant[tenantIndex] ?? []}
+                  currency={tenantConfiguration.currency}
+                  onCancel={() => setQuotationFormOpen(false)}
+                  onSave={(record) => {
+                    if (records.some((item) => item.id === record.id)) {
+                      notify("A record with that quotation number already exists");
+                      return;
+                    }
+                    updateRecords((current) => [
+                      {
+                        ...record,
+                        owner: currentUser?.name ?? "Workspace user",
+                        ...(currentUser ? { ownerId: currentUser.id } : {}),
+                      },
+                      ...current,
+                    ]);
+                    setQuotationFormOpen(false);
+                    notify("Quotation draft saved in this demo view");
+                  }}
+                />
+              ) : (
+                <QuotationsList
+                  records={activeRecords}
+                  onCreate={() => setQuotationFormOpen(true)}
+                  onOpen={openRecord}
+                />
+              )
+            ) : proformaFormOpen && path === "/sales-documents/proforma-invoices" ? (
+              <QuotationForm
+                proforma
+                leads={activeRecords.filter((item) => item.kind === "Lead")}
+                quotations={activeRecords.filter((item) => item.kind === "Quotation")}
+                stamps={stampsByTenant[tenantIndex] ?? []}
+                currency={tenantConfiguration.currency}
+                onCancel={() => setProformaFormOpen(false)}
+                onSave={(record) => {
+                  if (records.some((item) => item.id === record.id)) {
+                    notify("A record with that invoice number already exists");
+                    return;
+                  }
+                  updateRecords((current) => [
+                    {
+                      ...record,
+                      owner: currentUser?.name ?? "Workspace user",
+                      ...(currentUser ? { ownerId: currentUser.id } : {}),
+                    },
+                    ...current,
+                  ]);
+                  setProformaFormOpen(false);
+                  notify("Proforma invoice draft saved in this demo view");
+                }}
+              />
+            ) : (invoiceFormOpen && path === "/sales-documents/tax-invoices") ||
+              path === "/sales-documents/tax-invoices/generate" ? (
+              <TaxInvoiceForm
+                stamps={stampsByTenant[tenantIndex] ?? []}
+                leads={activeRecords.filter((item) => item.kind === "Lead")}
+                sources={activeRecords.filter((item) =>
+                  ["Quotation", "Proforma invoice"].includes(item.kind),
+                )}
+                onCancel={() => {
+                  setInvoiceFormOpen(false);
+                  if (path.endsWith("/generate")) navigate("/sales-documents/tax-invoices");
+                }}
+                onSave={(record) => {
+                  if (records.some((item) => item.id === record.id)) {
+                    notify("A record with that invoice number already exists");
+                    return;
+                  }
+                  updateRecords((current) => [record, ...current]);
+                  setInvoiceFormOpen(false);
+                  if (path.endsWith("/generate")) navigate("/sales-documents/tax-invoices");
+                  notify("Tax invoice draft added to this demo view");
+                }}
+              />
+            ) : isDashboard ? (
+              <Dashboard
+                records={activeRecords}
+                userName={currentUser?.name ?? "Workspace user"}
+                userId={currentUser?.id ?? ""}
+                isAdmin={role === "Company admin"}
+                canLeads={effectiveModules.includes("leads")}
+                canReports={effectiveModules.includes("reports")}
+                canFinance={effectiveModules.includes("finance")}
+                onOpen={openRecord}
+                onCreate={openCreate}
+                navigate={navigate}
+              />
+            ) : path === "/lead-journey" ? (
+              <>
+                <PageHeading
+                  eyebrow="LEADS"
+                  title="Leads journey"
+                  description="Follow the linked records and activity for each lead."
+                />
+                <LinkedRecordChain
+                  records={activeRecords}
+                  onOpen={openRecord}
+                  onArchive={(lead) =>
+                    updateRecords((current) =>
+                      current.map((item) =>
+                        item.id === lead.id
+                          ? { ...item, journeyArchivedAt: new Date().toISOString() }
+                          : item,
+                      ),
+                    )
+                  }
+                />
+              </>
+            ) : isGlobalSearch ? (
+              <GlobalSearchPage records={activeRecords} onOpen={openRecord} />
+            ) : isSettings || isSettingsRoot ? (
+              <SettingsPage
+                setting={setting}
+                modules={modules}
+                setModules={setModules}
+                tenant={tenant}
+                organization={organization}
+                setOrganization={setOrganization}
+                accent={accent}
+                setAccent={(value) => updateTenantAppearance({ accent: value })}
+                font={tenantConfiguration.appearance.font}
+                setFont={(value) => updateTenantAppearance({ font: value })}
+                currency={tenantConfiguration.currency}
+                setCurrency={updateTenantCurrency}
+                saved={savedSettings}
+                setSaved={setSavedSettings}
+                notify={notify}
+              />
+            ) : isReports ? (
+              <ReportPage
+                definition={pageDefinition}
+                records={activeRecords}
+                onExport={() =>
+                  exportCsv(
+                    activeRecords.filter((record) =>
+                      pageDefinition ? record.kind === pageDefinition.kind : true,
+                    ),
+                  )
+                }
+              />
+            ) : path === "/sales-documents/credit-notes" && creditNoteFormOpen ? (
+              <CreditNoteForm
+                invoices={activeRecords.filter(
+                  (record) => record.kind === "Tax invoice" && record.status === "Issued",
+                )}
+                currency={tenantConfiguration.currency}
+                onCancel={() => setCreditNoteFormOpen(false)}
+                onSave={(record) => {
+                  updateRecords((current) => [record, ...current]);
+                  setCreditNoteFormOpen(false);
+                  notify("Credit note draft saved in this demo view");
+                }}
+              />
+            ) : path === "/sales-documents/tax-invoices" ||
+              path === "/sales-documents/credit-notes" ? (
+              <InvoiceRecords
+                key={path}
+                creditNotes={path.endsWith("credit-notes")}
+                records={activeRecords}
+                currency={tenantConfiguration.currency}
+                onOpen={openRecord}
+                onCreate={openCreate}
+                onExport={exportCsv}
+              />
+            ) : pageDefinition ? (
+              <RecordsPage
+                path={path}
+                currentUserId={currentUser?.id}
+                definition={pageDefinition}
+                records={path === "/leads/recycle-bin" ? visibleRecords : activeRecords}
+                filter={filter}
+                setFilter={setFilter}
+                search={search}
+                setSearch={setSearch}
+                page={page}
+                setPage={setPage}
+                onCreate={openCreate}
+                onOpen={openRecord}
+                onEdit={openEdit}
+                onRecycle={setLeadRecycled}
+                onExport={exportCsv}
+              />
+            ) : (
+              <UnavailablePage
+                tenantName={tenant.name}
+                path={path}
+                onBack={() => navigate(homePath)}
+              />
+            )}
+          </main>
         </div>
-      )}
-    </div>
+
+        {(dialog === "create" || dialog === "edit") && (
+          <CreateDialog
+            kind={selectedKind}
+            leads={activeRecords.filter((item) => item.kind === "Lead")}
+            record={dialog === "edit" ? (selectedRecord ?? undefined) : undefined}
+            onClose={() => setDialog(null)}
+            onSubmit={dialog === "edit" ? handleUpdateLead : handleCreate}
+          />
+        )}
+        {dialog === "create-user" && (
+          <CreateWorkspaceUserDialog
+            onClose={() => setDialog(null)}
+            modules={assignableModules}
+            onCreateUser={createWorkspaceUser}
+          />
+        )}
+        {dialog === "detail" && selectedRecord && (
+          <RecordDialog
+            record={records.find((item) => item.id === selectedRecord.id) ?? selectedRecord}
+            onClose={() => setDialog(null)}
+            onStatusChange={changeRecordStatus}
+            onIssueInvoice={issueDemoInvoice}
+            onFollowUpChange={(record, followUp) =>
+              updateRecords((current) =>
+                current.map((item) => (item.id === record.id ? { ...item, followUp } : item)),
+              )
+            }
+          />
+        )}
+        {toast && (
+          <div className="toast" role="status">
+            <span>✓</span>
+            {toast}
+          </div>
+        )}
+      </div>
+    </CurrencyContext.Provider>
   );
 }
 
@@ -1198,6 +1409,8 @@ function GlobalSearchPage({
   records: DemoRecord[];
   onOpen: (record: DemoRecord) => void;
 }) {
+  const money = useMoneyFormatters();
+  const formatMoney = money.format;
   const [invoiceNumber, setInvoiceNumber] = useState("");
   const [searchedNumber, setSearchedNumber] = useState<string | null>(null);
   const invoice = records.find(
@@ -1336,6 +1549,8 @@ function GlobalSearchPage({
 function Dashboard({
   records,
   userName,
+  userId,
+  isAdmin,
   canLeads,
   canReports,
   canFinance,
@@ -1345,6 +1560,8 @@ function Dashboard({
 }: {
   records: DemoRecord[];
   userName: string;
+  userId: string;
+  isAdmin: boolean;
   canLeads: boolean;
   canReports: boolean;
   canFinance: boolean;
@@ -1352,14 +1569,29 @@ function Dashboard({
   onCreate: (kind?: string) => void;
   navigate: (path: string) => void;
 }) {
-  const leads = records.filter((record) => record.kind === "Lead");
+  const money = useMoneyFormatters();
+  const [teamFollowUpsOpen, setTeamFollowUpsOpen] = useState(false);
+  const teamButtonRef = useRef<HTMLButtonElement>(null);
+  const formatMoney = money.format;
+  const leads = records.filter((record) => record.kind === "Lead" && !record.deleted);
   const activeLeads = leads.filter(
     (record) => !["Converted", "Rejected", "Disqualified", "Deleted"].includes(record.status),
   );
   const pipelineTotal = activeLeads.reduce((sum, lead) => sum + lead.amount, 0);
-  const followUps = leads
-    .filter((lead) => ["Negotiation", "Quotation", "Contacted", "Pending"].includes(lead.status))
-    .slice(0, 4);
+  const convertedLeads = leads.filter((lead) => lead.status === "Converted");
+  const conversionRate = leads.length
+    ? Math.round((convertedLeads.length / leads.length) * 100)
+    : 0;
+  const today = localToday();
+  const followUpLeads = leads
+    .filter((lead) => lead.followUp && leadOwnerId(lead) === userId)
+    .sort((a, b) => a.followUp!.date.localeCompare(b.followUp!.date));
+  const teamFollowUps = isAdmin
+    ? leads
+        .filter((lead) => lead.followUp && leadOwnerId(lead) !== userId)
+        .sort((a, b) => a.followUp!.date.localeCompare(b.followUp!.date))
+    : [];
+  const followUps = followUpLeads.slice(0, 4);
   const payments = records.filter((record) => record.kind === "Payment");
   const received = payments
     .filter((payment) => payment.status === "Received")
@@ -1383,89 +1615,120 @@ function Dashboard({
         )}
       </PageHeading>
       {(canLeads || canFinance) && (
-        <section className="metric-grid" aria-label="Workspace summary">
+        <section className="metric-grid dashboard-metrics" aria-label="Workspace summary">
+          {canLeads && (
+            <Metric
+              label="Total leads"
+              value={String(leads.length)}
+              note="All active and closed leads"
+            />
+          )}
           {canLeads && (
             <Metric
               label="Open opportunities"
-              value={String(activeLeads.length).padStart(2, "0")}
-              note="Across active pipeline"
-              icon="↗"
-              tone="blue"
+              value={String(activeLeads.length)}
+              note="Leads in the active pipeline"
+            />
+          )}
+          {canLeads && (
+            <Metric
+              label="Conversion rate"
+              value={`${conversionRate}%`}
+              note={`${convertedLeads.length} converted leads`}
             />
           )}
           {canLeads && (
             <Metric
               label="Pipeline value"
               value={formatMoney(pipelineTotal)}
-              note="Illustrative value"
-              icon="◷"
-              tone="violet"
+              note="Estimated value of open leads"
             />
           )}
           {canLeads && (
             <Metric
-              label="Follow-ups due"
-              value={String(followUps.length).padStart(2, "0")}
-              note="Needs a next step"
-              icon="◷"
-              tone="amber"
+              label="Scheduled follow-ups"
+              value={String(followUpLeads.length)}
+              note="Open follow-ups"
             />
           )}
           {canFinance && (
             <Metric
               label="Payments received"
               value={formatMoney(received)}
-              note="This demo period"
-              icon="₹"
-              tone="green"
+              note="Received payments in demo data"
             />
           )}
         </section>
       )}
       {canLeads ? (
         <>
+          <section className="panel dashboard-trend-panel">
+            <PipelineValueChart leads={activeLeads} />
+          </section>
           <section className="dashboard-main-grid">
             <div className="panel action-panel">
               <div className="panel-heading">
                 <div>
-                  <p className="eyebrow">KEEP THINGS MOVING</p>
-                  <h2>My next actions</h2>
+                  <h2>Upcoming follow-ups</h2>
+                  <p className="dashboard-chart-subtitle">Your scheduled actions</p>
                 </div>
-                <Link href="/leads/follow-ups">
-                  All follow-ups <span aria-hidden="true">→</span>
-                </Link>
+                {isAdmin ? (
+                  <button
+                    type="button"
+                    className="text-action"
+                    ref={teamButtonRef}
+                    onClick={() => setTeamFollowUpsOpen(true)}
+                  >
+                    Team follow-ups
+                  </button>
+                ) : (
+                  <Link href="/leads/follow-ups">View all</Link>
+                )}
+              </div>
+              <div className="followup-summary">
+                <div>
+                  <span>Overdue</span>
+                  <strong>
+                    {followUpLeads.filter((lead) => lead.followUp!.date < today).length}
+                  </strong>
+                </div>
+                <div>
+                  <span>Today</span>
+                  <strong>
+                    {followUpLeads.filter((lead) => lead.followUp!.date === today).length}
+                  </strong>
+                </div>
+                <div>
+                  <span>Upcoming</span>
+                  <strong>
+                    {followUpLeads.filter((lead) => lead.followUp!.date > today).length}
+                  </strong>
+                </div>
               </div>
               <div className="action-list">
-                {followUps.map((lead, index) => (
+                {followUps.map((lead) => (
                   <button className="action-row" key={lead.id} onClick={() => onOpen(lead)}>
-                    <span
-                      className={`action-priority priority-${index < 2 ? "high" : "normal"}`}
-                      aria-hidden="true"
-                    >
-                      {index < 2 ? "!" : "•"}
-                    </span>
                     <span className="action-main">
-                      <strong>
-                        {index === 0
-                          ? "Send revised quotation"
-                          : index === 1
-                            ? "Confirm next meeting"
-                            : "Follow up with contact"}
-                      </strong>
-                      <small>
-                        {lead.name} <i>·</i> {lead.owner}
-                      </small>
+                      <strong>{lead.name}</strong>
+                      <small>{lead.followUp!.action}</small>
                     </span>
                     <span className="action-time">
-                      {index === 0 ? "Today" : index === 1 ? "Today" : "Tomorrow"}
+                      {lead.followUp!.date < today
+                        ? "Overdue - "
+                        : lead.followUp!.date === today
+                          ? "Today - "
+                          : ""}
+                      {lead.followUp!.date}
                     </span>
-                    <span className="row-arrow">→</span>
+                    <span className="row-arrow" aria-hidden="true">
+                      ›
+                    </span>
                   </button>
                 ))}
                 {!followUps.length && (
                   <EmptyState
-                    title="You’re all caught up"
-                    text="New follow-ups will appear here."
+                    title="No scheduled follow-ups"
+                    text="Open a lead to schedule an action."
                   />
                 )}
               </div>
@@ -1473,8 +1736,8 @@ function Dashboard({
             <div className="panel pipeline-panel">
               <div className="panel-heading">
                 <div>
-                  <p className="eyebrow">OPPORTUNITIES</p>
                   <h2>Pipeline overview</h2>
+                  <p className="pipeline-description">Open leads by stage</p>
                 </div>
                 <button className="text-action" onClick={() => navigate("/leads/pipeline")}>
                   Open pipeline <span aria-hidden="true">→</span>
@@ -1482,16 +1745,15 @@ function Dashboard({
               </div>
               <div className="pipeline-list">
                 {primaryStages.slice(0, 6).map((stage) => {
-                  const count = leads.filter((lead) => lead.status === stage).length;
-                  const width = Math.max(
-                    5,
-                    Math.min(100, (count / Math.max(1, leads.length)) * 100),
-                  );
+                  const count = activeLeads.filter((lead) => lead.status === stage).length;
+                  const width = (count / Math.max(1, activeLeads.length)) * 100;
                   return (
                     <div className="pipeline-stage" key={stage}>
                       <div>
                         <span>{stage}</span>
-                        <strong>{count}</strong>
+                        <strong>
+                          {count} {count === 1 ? "lead" : "leads"}
+                        </strong>
                       </div>
                       <div className="stage-track">
                         <span style={{ width: `${width}%` }} />
@@ -1506,6 +1768,83 @@ function Dashboard({
               </div>
             </div>
           </section>
+          {isAdmin && teamFollowUpsOpen && (
+            <div
+              className="modal-backdrop"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) {
+                  setTeamFollowUpsOpen(false);
+                  teamButtonRef.current?.focus();
+                }
+              }}
+            >
+              <section
+                className="modal-card team-followups-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="team-followups-title"
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    setTeamFollowUpsOpen(false);
+                    teamButtonRef.current?.focus();
+                  }
+                }}
+              >
+                <button
+                  type="button"
+                  className="modal-close"
+                  aria-label="Close team follow-ups"
+                  autoFocus
+                  onClick={() => {
+                    setTeamFollowUpsOpen(false);
+                    teamButtonRef.current?.focus();
+                  }}
+                >
+                  ×
+                </button>
+                <h2 id="team-followups-title">Team follow-ups</h2>
+                <p className="modal-description">
+                  Scheduled follow-ups assigned to employees in this workspace.
+                </p>
+                {teamFollowUps.length ? (
+                  <div className="team-followups-list">
+                    {teamFollowUps.map((lead) => (
+                      <button
+                        type="button"
+                        className="team-followup-row"
+                        key={lead.id}
+                        onClick={() => {
+                          setTeamFollowUpsOpen(false);
+                          onOpen(lead);
+                        }}
+                      >
+                        <span>
+                          <strong>{lead.name}</strong>
+                          <small>{lead.followUp!.action}</small>
+                        </span>
+                        <span>
+                          <strong>{lead.owner}</strong>
+                          <small>
+                            {lead.followUp!.date < today
+                              ? "Overdue · "
+                              : lead.followUp!.date === today
+                                ? "Today · "
+                                : ""}
+                            {lead.followUp!.date}
+                          </small>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyState
+                    title="No team follow-ups"
+                    text="Employee follow-ups will appear here when scheduled."
+                  />
+                )}
+              </section>
+            </div>
+          )}
           <section className="panel recent-panel">
             <div className="panel-heading">
               <div>
@@ -1529,6 +1868,168 @@ function Dashboard({
   );
 }
 
+function PipelineValueChart({ leads }: { leads: DemoRecord[] }) {
+  const money = useMoneyFormatters();
+  const [metric, setMetric] = useState<"value" | "count">("value");
+  const [selected, setSelected] = useState<string | null>(null);
+  const stages = primaryStages.slice(0, 6).map((label) => {
+    const matching = leads.filter((lead) => lead.status === label);
+    return {
+      label,
+      count: matching.length,
+      value: matching.reduce((total, lead) => total + lead.amount, 0),
+    };
+  });
+  const total =
+    metric === "value" ? stages.reduce((sum, stage) => sum + stage.value, 0) : leads.length;
+  const format = (value: number) => (metric === "value" ? money.formatExact(value) : String(value));
+  const maxValue = Math.max(...stages.map((stage) => stage[metric]));
+  const rawStep = maxValue / 4;
+  const magnitude = rawStep > 0 ? 10 ** Math.floor(Math.log10(rawStep)) : 1;
+  const step =
+    rawStep > 0
+      ? Math.max(metric === "count" ? 1 : 0, Math.ceil(rawStep / magnitude) * magnitude)
+      : 1;
+  const max = step * 4;
+  const plotTop = 25;
+  const plotBottom = 185;
+  const points = stages.map((stage, index) => ({
+    ...stage,
+    x: 150 + index * 154,
+    y: plotBottom - (stage[metric] / max) * (plotBottom - plotTop),
+  }));
+  const path = points
+    .map((point, index) => {
+      if (index === 0) return `M${point.x},${point.y}`;
+      const previous = points[index - 1]!;
+      const midpoint = (previous.x + point.x) / 2;
+      return `C${midpoint},${previous.y} ${midpoint},${point.y} ${point.x},${point.y}`;
+    })
+    .join(" ");
+  const activePoint = points.find((point) => point.label === selected);
+
+  return (
+    <>
+      <div className="chart-dashboard-header">
+        <div>
+          <p className="chart-kicker">
+            PIPELINE OVERVIEW <span>·</span> CURRENT
+          </p>
+          <h2>{metric === "value" ? money.formatExact(total) : total}</h2>
+          <p className="dashboard-chart-subtitle">
+            {metric === "value" ? "Total open pipeline value" : "Open opportunities"}
+          </p>
+        </div>
+        <div className="chart-metric-toggle" role="group" aria-label="Chart metric">
+          <button
+            type="button"
+            aria-pressed={metric === "value"}
+            onClick={() => setMetric("value")}
+          >
+            Value
+          </button>
+          <button
+            type="button"
+            aria-pressed={metric === "count"}
+            onClick={() => setMetric("count")}
+          >
+            Leads
+          </button>
+        </div>
+      </div>
+      <div className="dashboard-trend-chart">
+        <div className="chart-axis-caption">
+          {metric === "value" ? `Pipeline value (${money.code})` : "Number of leads"}
+        </div>
+        <div className="chart-plot">
+          <svg
+            viewBox="0 0 960 238"
+            role="img"
+            aria-label={`Open pipeline ${metric} by sales stage`}
+          >
+            <defs>
+              <linearGradient id="lead-chart-fill" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0%" className="chart-fill-top" />
+                <stop offset="100%" className="chart-fill-bottom" />
+              </linearGradient>
+            </defs>
+            {[4, 3, 2, 1, 0].map((position) => {
+              const tick = step * position;
+              const y = plotBottom - (tick / max) * (plotBottom - plotTop);
+              return (
+                <g key={tick}>
+                  <line x1="140" x2="935" y1={y} y2={y} className="chart-grid-line" />
+                  <text x="130" y={y + 4} textAnchor="end" className="chart-axis-label">
+                    {format(tick)}
+                  </text>
+                </g>
+              );
+            })}
+            <path
+              d={`${path} L${points.at(-1)!.x},${plotBottom} L${points[0]!.x},${plotBottom} Z`}
+              className="chart-trend-area"
+            />
+            <path d={path} className="chart-trend-line" />
+            {points.map((point) => (
+              <g key={point.label}>
+                <circle
+                  cx={point.x}
+                  cy={point.y}
+                  r="4"
+                  className="chart-trend-point"
+                  onMouseEnter={() => setSelected(point.label)}
+                  onMouseLeave={() => setSelected(null)}
+                />
+                <text x={point.x} y="218" textAnchor="middle" className="chart-month-label">
+                  {point.label}
+                </text>
+              </g>
+            ))}
+          </svg>
+          {activePoint && (
+            <div
+              className="chart-tooltip"
+              role="status"
+              style={{
+                left: `${Math.max(12, Math.min(88, (activePoint.x / 960) * 100))}%`,
+                top: `${Math.max(28, (activePoint.y / 238) * 100)}%`,
+              }}
+            >
+              <strong>{activePoint.label}</strong>
+              <span>
+                Value <b>{money.formatExact(activePoint.value)}</b>
+              </span>
+              <span>
+                Leads <b>{activePoint.count}</b>
+              </span>
+            </div>
+          )}
+        </div>
+        <div className="chart-axis-caption chart-x-caption">Lead stage</div>
+        <div className="chart-footer">
+          <span className="chart-legend">
+            <i aria-hidden="true" /> {metric === "value" ? "Open pipeline value" : "Open leads"}
+          </span>
+          <span>Demo data · {metric === "value" ? money.code : "Current pipeline"}</span>
+        </div>
+      </div>
+      <div className="chart-stage-list" aria-label="Pipeline stage details">
+        {stages.map((stage) => (
+          <button
+            type="button"
+            key={stage.label}
+            onFocus={() => setSelected(stage.label)}
+            onBlur={() => setSelected(null)}
+          >
+            <span>{stage.label}</span>
+            <strong>{format(stage[metric])}</strong>
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
 function Metric({
   label,
   value,
@@ -1539,14 +2040,16 @@ function Metric({
   label: string;
   value: string;
   note: string;
-  icon: string;
-  tone: string;
+  icon?: string;
+  tone?: string;
 }) {
   return (
     <article className="metric-card">
-      <div className={`metric-icon ${tone}`} aria-hidden="true">
-        {icon}
-      </div>
+      {icon && (
+        <div className={`metric-icon ${tone}`} aria-hidden="true">
+          {icon}
+        </div>
+      )}
       <p>{label}</p>
       <strong>{value}</strong>
       <span>{note}</span>
@@ -1611,10 +2114,7 @@ function RecordsPage({
   );
   if (path === "/leads/mine")
     rows = rows.filter((row) => !!currentUserId && leadOwnerId(row) === currentUserId);
-  if (path === "/leads/follow-ups")
-    rows = rows.filter((row) =>
-      ["Negotiation", "Quotation", "Contacted", "Pending"].includes(row.status),
-    );
+  if (path === "/leads/follow-ups") rows = rows.filter((row) => !!row.followUp);
   if (path === "/leads/recycle-bin") rows = rows.filter(isRecycledLead);
   if (path === "/finance/outstanding") rows = rows.filter((row) => row.status !== "Paid");
   rows = rows.filter((row) => {
@@ -1707,7 +2207,33 @@ function RecordsPage({
           ))}
         </div>
       )}
-      {view === "pipeline" ? (
+      {path === "/sales-documents/introductions" ? (
+        <IntroductionsList records={records} onOpen={onOpen} />
+      ) : path === "/leads/follow-ups" ? (
+        <section className="panel action-panel" aria-label="Scheduled follow-ups">
+          {rows.length ? (
+            rows
+              .slice()
+              .sort((a, b) => a.followUp!.date.localeCompare(b.followUp!.date))
+              .map((lead) => (
+                <button className="action-row" key={lead.id} onClick={() => onOpen(lead)}>
+                  <span className="action-main">
+                    <strong>{lead.name}</strong>
+                    <small>
+                      {lead.followUp!.action} · {lead.owner}
+                    </small>
+                  </span>
+                  <span className="action-time">{lead.followUp!.date}</span>
+                  <span className="row-arrow" aria-hidden="true">
+                    ›
+                  </span>
+                </button>
+              ))
+          ) : (
+            <EmptyState title="No scheduled follow-ups" text="Open a lead to schedule an action." />
+          )}
+        </section>
+      ) : view === "pipeline" ? (
         <PipelineBoard rows={rows} onOpen={onOpen} />
       ) : (
         <section className="panel records-panel">
@@ -1834,9 +2360,6 @@ function RecordsPage({
         Showing illustrative records only. Business rules, approvals and document issuance require
         connected services.
       </p>
-      {path.startsWith("/sales-documents/") && (
-        <LinkedRecordChain records={records} onOpen={onOpen} />
-      )}
     </>
   );
 }
@@ -1984,7 +2507,15 @@ function LeadFilters({
       <button className="export-button" onClick={onReset}>
         Clear
       </button>
-      <button className="export-button" onClick={() => onExport(rows)}>
+      <button
+        className="export-button"
+        onClick={() => {
+          if (
+            window.confirm(`Export ${rows.length} ${rows.length === 1 ? "lead" : "leads"} to CSV?`)
+          )
+            onExport(rows);
+        }}
+      >
         ↓ Export
       </button>
       <Button className="primary-button lead-add-button" onClick={() => onCreate("Lead")}>
@@ -2106,6 +2637,7 @@ function RecordsTable({
   onOpen: (record: DemoRecord) => void;
   compact?: boolean;
 }) {
+  const { format: formatMoney } = useMoneyFormatters();
   return (
     <div className={`table-scroll ${compact ? "compact-table" : ""}`}>
       <table>
@@ -2145,7 +2677,11 @@ function RecordsTable({
                 <span className={`status-chip ${statusTone(record.status)}`}>{record.status}</span>
               </td>
               <td>{record.owner}</td>
-              <td className="amount-cell">{formatMoney(record.amount)}</td>
+              <td className="amount-cell">
+                {record.kind === "Proforma invoice" && record.quotation?.total
+                  ? `${record.quotation.currency} ${record.quotation.total}`
+                  : formatMoney(record.amount)}
+              </td>
               <td className="date-cell">{record.updated}</td>
               <td>
                 <button
@@ -2192,6 +2728,7 @@ function PipelineBoard({
   rows: DemoRecord[];
   onOpen: (record: DemoRecord) => void;
 }) {
+  const { format: formatMoney } = useMoneyFormatters();
   return (
     <div className="pipeline-board">
       {primaryStages.slice(0, 6).map((stage) => {
@@ -2246,51 +2783,291 @@ function FulfillmentSteps() {
   );
 }
 
-function LinkedRecordChain({
+function IntroductionsList({
   records,
   onOpen,
 }: {
   records: DemoRecord[];
   onOpen: (record: DemoRecord) => void;
 }) {
-  const chain = records
-    .filter((record) =>
-      [
-        "Lead",
-        "Quotation",
-        "Proforma invoice",
-        "Tax invoice",
-        "Payment",
-        "Receipt",
-        "Delivery challan",
-        "Order",
-        "Warranty",
-      ].includes(record.kind),
-    )
-    .slice(0, 8);
+  const [search, setSearch] = useState("");
+  const [year, setYear] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const currentYear = new Date().getFullYear();
+  const introductions = records
+    .filter((item) => item.kind === "Introduction")
+    .filter((item) => {
+      const lead = records.find((record) => record.kind === "Lead" && record.id === item.leadId);
+      const text = [item.id, item.name, lead?.name, lead?.leadDetails?.email]
+        .join(" ")
+        .toLowerCase();
+      const date = item.createdAt?.slice(0, 10);
+      return (
+        text.includes(search.trim().toLowerCase()) &&
+        (!from || (!!date && date >= from)) &&
+        (!to || (!!date && date <= to))
+      );
+    });
+  return (
+    <section className="panel introductions-panel">
+      <div className="panel-heading">
+        <h2>All introductions</h2>
+      </div>
+      <div className="intro-filters">
+        <label className="field">
+          <span>Search</span>
+          <input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Intro number, customer, email"
+          />
+        </label>
+        <label className="field">
+          <span>Financial year</span>
+          <select
+            value={year}
+            onChange={(event) => {
+              const value = event.target.value;
+              setYear(value);
+              setFrom(value ? `${value}-04-01` : "");
+              setTo(value ? `${Number(value) + 1}-03-31` : "");
+            }}
+          >
+            <option value="">All years</option>
+            {Array.from({ length: 6 }, (_, i) => currentYear - i).map((value) => (
+              <option value={value} key={value}>
+                {value}-{value + 1}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>From date</span>
+          <input
+            type="date"
+            value={from}
+            onChange={(event) => {
+              setYear("");
+              setFrom(event.target.value);
+            }}
+          />
+        </label>
+        <label className="field">
+          <span>To date</span>
+          <input
+            type="date"
+            value={to}
+            onChange={(event) => {
+              setYear("");
+              setTo(event.target.value);
+            }}
+          />
+        </label>
+        <Button
+          onClick={() => {
+            setSearch("");
+            setYear("");
+            setFrom("");
+            setTo("");
+          }}
+        >
+          Clear
+        </Button>
+      </div>
+      <div className="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Intro no.</th>
+              <th>Date</th>
+              <th>Customer</th>
+              <th>Organization</th>
+              <th>Email</th>
+              <th>Attachments / price</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {introductions.map((item) => {
+              const lead = records.find(
+                (record) => record.kind === "Lead" && record.id === item.leadId,
+              );
+              return (
+                <tr key={item.id}>
+                  <td>{item.id}</td>
+                  <td>
+                    {item.createdAt
+                      ? new Date(item.createdAt).toLocaleDateString()
+                      : "Not available"}
+                  </td>
+                  <td>
+                    {lead?.leadDetails
+                      ? `${lead.leadDetails.firstName} ${lead.leadDetails.lastName}`
+                      : "Not available"}
+                  </td>
+                  <td>{lead?.leadDetails?.organization || "Not available"}</td>
+                  <td>{lead?.leadDetails?.email || "Not available"}</td>
+                  <td>{item.introductionAttachment || "Not added"}</td>
+                  <td>
+                    <button type="button" className="text-action" onClick={() => onOpen(item)}>
+                      View
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {!introductions.length && <p className="intro-empty">No introductions found.</p>}
+    </section>
+  );
+}
+
+function LinkedRecordChain({
+  records,
+  onOpen,
+  onArchive,
+}: {
+  records: DemoRecord[];
+  onOpen: (record: DemoRecord) => void;
+  onArchive: (lead: DemoRecord) => void;
+}) {
+  const [selectedId, setSelectedId] = useState("");
+  const [showArchive, setShowArchive] = useState(false);
+  const leads = records.filter(
+    (record) =>
+      record.kind === "Lead" &&
+      (showArchive ? !!record.journeyArchivedAt : !record.journeyArchivedAt),
+  );
+  const lead = leads.find((record) => record.id === selectedId);
+  const documents = lead
+    ? records
+        .filter(
+          (record) =>
+            record.leadId === lead.id &&
+            ["Introduction", "Quotation", "Proforma invoice", "Tax invoice"].includes(record.kind),
+        )
+        .sort((a, b) => (a.createdAt ?? "").localeCompare(b.createdAt ?? ""))
+    : [];
+  const complete = documents.some(
+    (item) => item.kind === "Tax invoice" && ["Generated", "Issued"].includes(item.status),
+  );
+  const stamp = (value?: string) =>
+    value ? new Date(value).toLocaleString() : "Date not available";
   return (
     <section className="panel chain-panel">
       <div className="panel-heading">
         <div>
-          <p className="eyebrow">CONNECTED RECORDS</p>
-          <h2>Commercial record chain</h2>
+          <h2>Lead journey</h2>
+          <p className="dashboard-chart-subtitle">Records linked to one lead by ID</p>
         </div>
-        <span className="demo-pill">DEMO</span>
+        <button
+          type="button"
+          className="text-action"
+          onClick={() => {
+            setShowArchive(!showArchive);
+            setSelectedId("");
+          }}
+        >
+          {showArchive ? "Active journeys" : "Archive"}
+        </button>
       </div>
-      <div className="record-chain">
-        {chain.map((record, index) => (
-          <button key={record.id} onClick={() => onOpen(record)}>
-            <span className="chain-step">{index + 1}</span>
+      <label className="field">
+        <span>{showArchive ? "Archived lead" : "Select lead"}</span>
+        <select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}>
+          <option value="">Choose a lead</option>
+          {leads.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.id} - {item.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {lead ? (
+        <>
+          <div className="journey-summary">
+            <div>
+              <span>Lead</span>
+              <strong>{lead.name}</strong>
+              <small>{lead.id}</small>
+            </div>
+            <div>
+              <span>Owner</span>
+              <strong>{lead.owner}</strong>
+            </div>
+            <div>
+              <span>Lead status</span>
+              <strong>{lead.status}</strong>
+            </div>
+            <div>
+              <span>Linked documents</span>
+              <strong>{documents.length}</strong>
+            </div>
+          </div>
+          <h3 className="journey-timeline-title">Journey timeline</h3>
+          <p className="dashboard-chart-subtitle">Select an entry to see its details.</p>
+          <div className="journey-steps">
+            {[lead, ...documents].map((item, index) => (
+              <div className="journey-item" key={item.id}>
+                {index > 0 && (
+                  <span className="journey-connector" aria-hidden="true">
+                    <span className="journey-dot" />
+                  </span>
+                )}
+                <button type="button" onClick={() => onOpen(item)}>
+                  <strong>
+                    {item.kind}
+                    {item.status === "Draft" ? " (draft)" : ""}
+                  </strong>
+                  <span>
+                    {item.id} ? {item.status}
+                  </span>
+                  <small>
+                    {stamp(
+                      item.kind === "Lead"
+                        ? (item.leadDetails?.createdAt ?? item.createdAt)
+                        : item.createdAt,
+                    )}
+                  </small>
+                  {item.issuedAt && <small>Issued (demo): {stamp(item.issuedAt)}</small>}
+                </button>
+              </div>
+            ))}
+          </div>
+          <div className="journey-footer">
             <span>
-              <strong>{record.kind}</strong>
-              <small>
-                {record.id} · {record.name}
-              </small>
+              {showArchive
+                ? `Archived ${stamp(lead.journeyArchivedAt)}`
+                : complete
+                  ? "Demo tax invoice issued"
+                  : "In progress"}
             </span>
-            <i>→</i>
-          </button>
-        ))}
-      </div>
+            {!showArchive && complete && (
+              <Button
+                onClick={() => {
+                  onArchive(lead);
+                  setSelectedId("");
+                }}
+              >
+                Archive journey
+              </Button>
+            )}
+          </div>
+        </>
+      ) : (
+        <p className="settings-note">
+          {leads.length
+            ? "Select a lead to view its journey."
+            : showArchive
+              ? "No archived journeys."
+              : "No leads available."}
+        </p>
+      )}
+      <p className="settings-note">
+        Demo records only. Tax invoice drafts do not complete a journey; records reset on refresh.
+      </p>
     </section>
   );
 }
@@ -2304,6 +3081,7 @@ function ReportPage({
   records: DemoRecord[];
   onExport: () => void;
 }) {
+  const { format: formatMoney } = useMoneyFormatters();
   const title = definition?.title ?? "Report";
   const related = records.filter((record) => record.kind === definition?.kind);
   const total = related.reduce((sum, record) => sum + record.amount, 0);
@@ -2332,7 +3110,7 @@ function ReportPage({
           label="Illustrative total"
           value={formatMoney(total)}
           note="No tax calculation"
-          icon="₹"
+          icon="¤"
           tone="green"
         />
       </div>
@@ -2573,9 +3351,32 @@ const invoiceSections = [
   },
   {
     title: "Items",
-    fields: ["Item and description", "HSN code", "Quantity", "Unit", "Rate", "GST %", "Discount"],
+    fields: [
+      "Item name",
+      "Description",
+      "HSN code",
+      "Quantity",
+      "Unit",
+      "Rate",
+      "GST %",
+      "Discount",
+      "Amount",
+    ],
   },
   { title: "Notes", fields: ["Notes"] },
+  {
+    title: "Amount summary",
+    fields: [
+      "Subtotal",
+      "CGST",
+      "SGST",
+      "IGST",
+      "Discount",
+      "Adjustment",
+      "Grand total",
+      "Amount in words",
+    ],
+  },
   {
     title: "Company information",
     fields: ["Company name", "Company address", "Phone", "Email", "Website", "Company GSTIN"],
@@ -2590,13 +3391,110 @@ const invoiceSections = [
 
 function TaxInvoiceForm({
   stamps,
+  leads,
+  sources,
   onCancel,
   onSave,
 }: {
   stamps: SignatureStamp[];
+  leads: DemoRecord[];
+  sources: DemoRecord[];
   onCancel: () => void;
   onSave: (record: DemoRecord) => void;
 }) {
+  const { code: currencyCode } = useMoneyFormatters();
+  const formRef = useRef<HTMLFormElement>(null);
+  const [sourceSearch, setSourceSearch] = useState<Record<string, string>>({});
+  const [sourceSelection, setSourceSelection] = useState<Record<string, string>>({});
+  const [linkedLead, setLinkedLead] = useState("");
+  const [loadedSource, setLoadedSource] = useState<DemoRecord | null>(null);
+  const [sourceMessage, setSourceMessage] = useState("");
+  const [trackingAttachment, setTrackingAttachment] = useState<File | null>(null);
+  const [sameBilling, setSameBilling] = useState(false);
+  const setField = (name: string, value: string) => {
+    const field = formRef.current?.elements.namedItem(name);
+    if (
+      field instanceof HTMLInputElement ||
+      field instanceof HTMLTextAreaElement ||
+      field instanceof HTMLSelectElement
+    )
+      field.value = value;
+  };
+  const loadSource = (kind: string) => {
+    const pool = kind === "Lead" ? leads : sources.filter((item) => item.kind === kind);
+    const record = pool.find((item) => item.id === sourceSelection[kind]);
+    if (!record) {
+      setSourceMessage(`Select a ${kind.toLowerCase()} first.`);
+      return;
+    }
+    setSameBilling(false);
+    if (kind === "Lead") {
+      setField("Customer details:0:Customer / organization name", record.name);
+      setField("Customer details:0:Customer email", record.leadDetails?.email ?? "");
+      setField("Customer details:0:Contact mobile", record.leadDetails?.phone ?? "");
+      setField("Customer details:0:Billing address", record.leadDetails?.address ?? "");
+      setLinkedLead(record.id);
+      setLoadedSource(null);
+      setField("Reference details:0:Proforma invoice reference number", "");
+      setField("Reference details:0:Proforma invoice reference date", "");
+    } else {
+      const fields: Array<{ name: string; value: string }> = [];
+      let itemCount = 0;
+      const extraTerms: number[] = [];
+      for (const section of record.invoiceDetails ?? [])
+        for (const field of section.fields) {
+          const sectionName =
+            section.section === "Document type and currency"
+              ? "Document type & currency"
+              : section.section === "Buyer's order and delivery details"
+                ? (invoiceSections.find((part) => part.title.startsWith("Buyer"))?.title ??
+                  section.section)
+                : section.section === "Terms and conditions"
+                  ? "Terms & conditions"
+                  : section.section;
+          const itemMatch = /^Item (\d+): (.+)$/.exec(field.label);
+          const termMatch = /^Term (\d+)$/.exec(field.label);
+          if (sectionName === "Items" && itemMatch) {
+            const index = Number(itemMatch[1]) - 1;
+            itemCount = Math.max(itemCount, index + 1);
+            fields.push({ name: `Items:${index}:${itemMatch[2]}`, value: field.value });
+          } else if (sectionName === "Terms & conditions" && termMatch) {
+            const index = Number(termMatch[1]);
+            if (index === 1) fields.push({ name: "Terms & conditions:0:Term", value: field.value });
+            else {
+              extraTerms.push(index);
+              fields.push(
+                { name: `Terms & conditions:extra:${index}:label`, value: `Term ${index}` },
+                { name: `Terms & conditions:extra:${index}:value`, value: field.value },
+              );
+            }
+          } else if (
+            invoiceSections.some(
+              (part) => part.title === sectionName && part.fields.includes(field.label),
+            ) &&
+            sectionName !== "Invoice header"
+          )
+            fields.push({ name: `${sectionName}:0:${field.label}`, value: field.value });
+        }
+      setItems(Array.from({ length: Math.max(1, itemCount) }, (_, index) => index));
+      setExtraFields((current) => ({ ...current, "Terms & conditions": extraTerms }));
+      setField("Customer details:0:Customer / organization name", record.name);
+      setField(
+        "Reference details:0:Proforma invoice reference number",
+        kind === "Proforma invoice" ? record.id : "",
+      );
+      setField(
+        "Reference details:0:Proforma invoice reference date",
+        kind === "Proforma invoice" ? (record.quotation?.date ?? "") : "",
+      );
+      setLinkedLead(record.leadId ?? "");
+      setLoadedSource(record);
+      requestAnimationFrame(() => fields.forEach((field) => setField(field.name, field.value)));
+    }
+    setSourceMessage(
+      `Loaded ${kind.toLowerCase()} ${record.id}. Review the invoice fields before saving.`,
+    );
+  };
   const [extraFields, setExtraFields] = useState<Record<string, number[]>>({});
   const [items, setItems] = useState([0]);
   const [signature, setSignature] = useState(stamps.find((stamp) => stamp.isDefault)?.id ?? "");
@@ -2634,6 +3532,12 @@ function TaxInvoiceForm({
       amount: 0,
       updated: "Today",
       invoiceDetails: details,
+      ...(data.get("moreDevices") ? { moreDevices: true } : {}),
+      createdAt: new Date().toISOString(),
+      ...(linkedLead ? { leadId: linkedLead } : {}),
+      ...(loadedSource?.kind === "Quotation" ? { quotationId: loadedSource.id } : {}),
+      ...(loadedSource?.kind === "Proforma invoice" ? { proformaId: loadedSource.id } : {}),
+      ...(trackingAttachment ? { trackingAttachment } : {}),
     });
   };
   return (
@@ -2643,10 +3547,64 @@ function TaxInvoiceForm({
         title="Create tax invoice"
         description="Enter invoice details and add any extra fields your company needs."
       />
-      <form className="tax-invoice-form" onSubmit={submit}>
+      <form ref={formRef} className="tax-invoice-form" onSubmit={submit}>
         <p className="settings-note">
           Demo draft only. Tax calculations and PDF generation are not connected.
         </p>
+        {(["Lead", "Quotation", "Proforma invoice"] as const).map((kind) => {
+          const pool = kind === "Lead" ? leads : sources.filter((item) => item.kind === kind);
+          const query = (sourceSearch[kind] ?? "").toLowerCase();
+          return (
+            <section className="panel tax-invoice-section" key={kind}>
+              <div className="tax-invoice-section-heading">
+                <h2>Fetch from {kind.toLowerCase()}</h2>
+              </div>
+              <div className="proforma-fetch">
+                <label className="field">
+                  <span>Search {kind.toLowerCase()}</span>
+                  <input
+                    value={sourceSearch[kind] ?? ""}
+                    onChange={(event) =>
+                      setSourceSearch((current) => ({ ...current, [kind]: event.target.value }))
+                    }
+                    placeholder="Search by number, name, email or phone"
+                  />
+                </label>
+                <label className="field">
+                  <span>Select {kind.toLowerCase()}</span>
+                  <select
+                    value={sourceSelection[kind] ?? ""}
+                    onChange={(event) =>
+                      setSourceSelection((current) => ({ ...current, [kind]: event.target.value }))
+                    }
+                  >
+                    <option value="">Choose a record</option>
+                    {pool
+                      .filter((item) =>
+                        [item.id, item.name, item.leadDetails?.email, item.leadDetails?.phone]
+                          .join(" ")
+                          .toLowerCase()
+                          .includes(query),
+                      )
+                      .map((item) => (
+                        <option value={item.id} key={item.id}>
+                          {item.id} - {item.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <Button type="button" onClick={() => loadSource(kind)}>
+                  Load {kind.toLowerCase()} data
+                </Button>
+              </div>
+            </section>
+          );
+        })}
+        {sourceMessage && (
+          <p role="status" className="settings-note">
+            {sourceMessage}
+          </p>
+        )}
         {invoiceSections.map((section) => (
           <section className="panel tax-invoice-section" key={section.title}>
             <div className="tax-invoice-section-heading">
@@ -2688,23 +3646,126 @@ function TaxInvoiceForm({
                         label,
                       ) && " *"}
                     </span>
-                    <input
-                      name={`${section.title}:${index}:${label}`}
-                      type={
-                        label.toLowerCase().includes("date") || label === "Warranty till"
-                          ? "date"
-                          : "text"
-                      }
-                      required={[
-                        "Invoice number",
-                        "Invoice date",
-                        "Customer / organization name",
-                      ].includes(label)}
-                    />
+                    {label === "Currency" ? (
+                      <select
+                        name={`${section.title}:${index}:${label}`}
+                        defaultValue={currencyCode}
+                      >
+                        {demoCurrencyOptions.map((option) => (
+                          <option key={option.code} value={option.code}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    ) : label === "Document type" ? (
+                      <select name={`${section.title}:${index}:${label}`} defaultValue="Domestic">
+                        <option>Domestic</option>
+                        <option>Export</option>
+                      </select>
+                    ) : (
+                      <input
+                        name={`${section.title}:${index}:${label}`}
+                        type={
+                          label.toLowerCase().includes("date") || label === "Warranty till"
+                            ? "date"
+                            : "text"
+                        }
+                        required={[
+                          "Invoice number",
+                          "Invoice date",
+                          "Customer / organization name",
+                        ].includes(label)}
+                        onChange={(event) => {
+                          if (
+                            sameBilling &&
+                            section.title === "Customer details" &&
+                            label.startsWith("Billing ")
+                          )
+                            setField(
+                              `Customer details:0:${label.replace("Billing", "Shipping")}`,
+                              event.target.value,
+                            );
+                        }}
+                      />
+                    )}
+                    {label === "Warranty till" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const base = formRef.current?.elements.namedItem(
+                            "Invoice header:0:Invoice date",
+                          );
+                          if (!(base instanceof HTMLInputElement) || !base.value) {
+                            setSourceMessage(
+                              "Enter the invoice date first to calculate the warranty date.",
+                            );
+                            return;
+                          }
+                          const [year, month, day] = base.value.split("-").map(Number);
+                          const date = new Date(year!, month! - 1, day!);
+                          date.setFullYear(date.getFullYear() + 1);
+                          setField(
+                            `${section.title}:${index}:${label}`,
+                            `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`,
+                          );
+                        }}
+                      >
+                        +1 year from invoice date
+                      </button>
+                    )}
                   </label>
                 ))}
               </div>
             ))}
+            {section.title === "Reference details" && (
+              <label className="quote-checkbox">
+                <input type="checkbox" name="moreDevices" /> More than 5 devices
+              </label>
+            )}
+            {section.title.startsWith("Buyer") && (
+              <label className="field">
+                <span>Tracking attachment (PDF or image, maximum 10 MB)</span>
+                <input
+                  type="file"
+                  accept="application/pdf,image/png,image/jpeg"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (
+                      file &&
+                      (file.size > 10 * 1024 * 1024 ||
+                        !["application/pdf", "image/png", "image/jpeg"].includes(file.type))
+                    ) {
+                      event.target.value = "";
+                      setTrackingAttachment(null);
+                      setSourceMessage("Choose a PDF, PNG or JPEG file no larger than 10 MB.");
+                      return;
+                    }
+                    setTrackingAttachment(file ?? null);
+                  }}
+                />
+              </label>
+            )}
+            {section.title === "Customer details" && (
+              <label className="quote-checkbox">
+                <input
+                  type="checkbox"
+                  checked={sameBilling}
+                  onChange={(event) => {
+                    setSameBilling(event.target.checked);
+                    if (event.target.checked) {
+                      for (const label of ["address", "pincode"]) {
+                        const billing = formRef.current?.elements.namedItem(
+                          `Customer details:0:Billing ${label}`,
+                        );
+                        if (billing instanceof HTMLInputElement)
+                          setField(`Customer details:0:Shipping ${label}`, billing.value);
+                      }
+                    }
+                  }}
+                />{" "}
+                Same as billing address
+              </label>
+            )}
             {section.title === "Items" && (
               <button
                 className="tax-invoice-add"
@@ -2998,6 +4059,8 @@ function SettingsPage({
   setAccent,
   font,
   setFont,
+  currency,
+  setCurrency,
   saved,
   setSaved,
   notify,
@@ -3012,6 +4075,8 @@ function SettingsPage({
   setAccent: (color: string) => void;
   font: DemoFontId;
   setFont: (font: DemoFontId) => void;
+  currency: DemoCurrencyCode;
+  setCurrency: (currency: DemoCurrencyCode) => void;
   saved: Record<string, string>;
   setSaved: (saved: Record<string, string>) => void;
   notify: (message: string) => void;
@@ -3094,9 +4159,26 @@ function SettingsPage({
                   <option>United Kingdom</option>
                 </select>
               </label>
+              <label className="field">
+                <span>Workspace currency</span>
+                <select
+                  value={currency}
+                  onChange={(event) => setCurrency(event.target.value as DemoCurrencyCode)}
+                >
+                  {demoCurrencyOptions.map((option) => (
+                    <option key={option.code} value={option.code}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <div className="settings-note full-span">
                 Workspace identity is preview data. Domain verification and tenant provisioning are
                 not connected.
+              </div>
+              <div className="settings-note full-span">
+                Currency changes update amount formatting across the workspace and sync to its other
+                open tabs. Existing demo amounts are relabeled; they are not converted.
               </div>
             </div>
           )}
@@ -3296,11 +4378,13 @@ function Field({
 
 function CreateDialog({
   kind,
+  leads,
   record,
   onClose,
   onSubmit,
 }: {
   kind: string;
+  leads: DemoRecord[];
   record?: DemoRecord | undefined;
   onClose: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
@@ -3441,12 +4525,26 @@ function CreateDialog({
               </label>
             </>
           )}
-          {kind !== "Lead" && ["Quotation", "Tax invoice", "Payment"].includes(kind) && (
+          {["Introduction", "Quotation", "Proforma invoice"].includes(kind) && (
             <label className="field">
-              <span>Illustrative amount</span>
-              <input name="amount" type="number" min="0" step="1" placeholder="0" />
+              <span>Related lead</span>
+              <select name="leadId" defaultValue="">
+                <option value="">No linked lead</option>
+                {leads.map((lead) => (
+                  <option key={lead.id} value={lead.id}>
+                    {lead.id} - {lead.name}
+                  </option>
+                ))}
+              </select>
             </label>
           )}
+          {kind !== "Lead" &&
+            ["Quotation", "Tax invoice", "Payment", "Credit note"].includes(kind) && (
+              <label className="field">
+                <span>Illustrative amount</span>
+                <input name="amount" type="number" min="0" step="1" placeholder="0" />
+              </label>
+            )}
           <div className="modal-footer">
             <Button type="button" onClick={onClose}>
               Cancel
@@ -3583,7 +4681,8 @@ function CreateWorkspaceUserDialog({
                 <label key={module.id}>
                   <input
                     type="checkbox"
-                    checked={selectedModules.includes(module.id)}
+                    checked={module.id === "dashboard" || selectedModules.includes(module.id)}
+                    disabled={module.id === "dashboard"}
                     onChange={(event) => toggleModule(module.id, event.target.checked)}
                   />
                   <span>{module.label}</span>
@@ -3616,11 +4715,16 @@ function RecordDialog({
   record,
   onClose,
   onStatusChange,
+  onIssueInvoice,
+  onFollowUpChange,
 }: {
   record: DemoRecord;
   onClose: () => void;
   onStatusChange: (record: DemoRecord, status: string) => void;
+  onIssueInvoice: (record: DemoRecord) => void;
+  onFollowUpChange: (record: DemoRecord, followUp: DemoRecord["followUp"]) => void;
 }) {
+  const { format: formatMoney } = useMoneyFormatters();
   return (
     <div
       className="modal-backdrop detail-backdrop"
@@ -3647,23 +4751,53 @@ function RecordDialog({
         <p className="detail-subtitle">{record.detail}</p>
         <div className="detail-status">
           <span className={`status-chip ${statusTone(record.status)}`}>{record.status}</span>
-          <button
-            onClick={() => {
-              const next =
-                record.status === "Contacted"
-                  ? "Qualified"
-                  : record.status === "Negotiation"
-                    ? "Quotation"
-                    : record.status === "Draft"
-                      ? "Ready for review"
-                      : "Contacted";
-              onStatusChange(record, next);
-            }}
-          >
-            Advance demo status →
-          </button>
+          {record.kind === "Tax invoice" ? (
+            record.status === "Draft" && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      "Mark this demo invoice as issued? This does not issue a real tax invoice.",
+                    )
+                  )
+                    onIssueInvoice(record);
+                }}
+              >
+                Issue demo invoice
+              </button>
+            )
+          ) : (
+            <button
+              onClick={() => {
+                const next =
+                  record.status === "Contacted"
+                    ? "Qualified"
+                    : record.status === "Negotiation"
+                      ? "Quotation"
+                      : record.status === "Draft"
+                        ? "Ready for review"
+                        : "Contacted";
+                onStatusChange(record, next);
+              }}
+            >
+              Advance demo status →
+            </button>
+          )}
         </div>
         <dl className="detail-fields">
+          {record.trackingAttachment && (
+            <div>
+              <dt>Tracking attachment</dt>
+              <dd>{record.trackingAttachment.name} (demo session)</dd>
+            </div>
+          )}
+          {record.issuedAt && (
+            <div>
+              <dt>Issued (demo)</dt>
+              <dd>{new Date(record.issuedAt).toLocaleString()}</dd>
+            </div>
+          )}
           <div>
             <dt>Owner</dt>
             <dd>{record.owner}</dd>
@@ -3681,6 +4815,51 @@ function RecordDialog({
             <dd>Current demo tenant</dd>
           </div>
         </dl>
+        {record.kind === "Lead" && (
+          <section className="followup-editor">
+            <h3>Follow-up</h3>
+            <form
+              key={`${record.id}-${record.followUp?.date ?? ""}-${record.followUp?.action ?? ""}`}
+              onSubmit={(event) => {
+                event.preventDefault();
+                const data = new FormData(event.currentTarget);
+                const action = String(data.get("action") ?? "").trim();
+                const date = String(data.get("date") ?? "");
+                if (action && date) onFollowUpChange(record, { action, date });
+              }}
+            >
+              <label className="field">
+                <span>Action</span>
+                <input
+                  name="action"
+                  defaultValue={record.followUp?.action ?? ""}
+                  required
+                  maxLength={150}
+                  placeholder="e.g. Call customer"
+                />
+              </label>
+              <label className="field">
+                <span>Date</span>
+                <input
+                  type="date"
+                  name="date"
+                  defaultValue={record.followUp?.date ?? ""}
+                  required
+                />
+              </label>
+              <div className="followup-actions">
+                <Button className="primary-button" type="submit">
+                  {record.followUp ? "Save changes" : "Schedule follow-up"}
+                </Button>
+                {record.followUp && (
+                  <Button type="button" onClick={() => onFollowUpChange(record, undefined)}>
+                    Mark complete
+                  </Button>
+                )}
+              </div>
+            </form>
+          </section>
+        )}
         {record.invoiceDetails?.map((section) => (
           <section className="invoice-detail-section" key={section.section}>
             <h3>{section.section}</h3>

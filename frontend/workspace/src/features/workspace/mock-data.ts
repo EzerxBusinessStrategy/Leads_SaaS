@@ -25,6 +25,24 @@ export type DemoRecord = {
   updated: string;
   kind: string;
   leadDetails?: LeadDetails;
+  followUp?: { action: string; date: string } | undefined;
+  leadId?: string;
+  quotationId?: string;
+  proformaId?: string;
+  moreDevices?: boolean;
+  trackingAttachment?: File;
+  createdAt?: string;
+  issuedAt?: string;
+  introductionAttachment?: string;
+  quotation?: {
+    date: string;
+    expiry: string;
+    currency: string;
+    documentType: string;
+    total: string;
+    email: string;
+  };
+  journeyArchivedAt?: string;
   invoiceDetails?: Array<{ section: string; fields: Array<{ label: string; value: string }> }>;
 };
 
@@ -402,6 +420,9 @@ export const initialRecords: DemoRecord[] = [
   },
   {
     id: "IN-0061",
+    leadId: "LD-2481",
+    createdAt: "2026-12-01T11:00:00+05:30",
+    introductionAttachment: "Product brochure (sample)",
     name: "CareTrack Pro overview",
     detail: "Product introduction · Northstar Medical",
     status: "Viewed",
@@ -557,6 +578,9 @@ export const orchardRecords: DemoRecord[] = [
   },
   {
     id: "IN-0203",
+    leadId: "LD-3101",
+    createdAt: "2026-12-01T09:00:00+05:30",
+    introductionAttachment: "Product overview (sample)",
     name: "Orchard Clinic Suite overview",
     detail: "Product introduction · Cobalt Clinics",
     status: "Viewed",
@@ -601,6 +625,15 @@ export const groups: Array<{
     ],
   },
   {
+    id: "lead-journey",
+    label: "Leads journey",
+    icon: "↗",
+    section: "OVERVIEW",
+    moduleId: "leads",
+    flat: true,
+    items: [{ label: "Leads journey", path: "/lead-journey" }],
+  },
+  {
     id: "sales-documents",
     label: "Documents",
     icon: "▤",
@@ -610,8 +643,6 @@ export const groups: Array<{
       { label: "Introduction", path: "/sales-documents/introductions", icon: "⚑" },
       { label: "Quotations", path: "/sales-documents/quotations", icon: "▤" },
       { label: "Proforma", path: "/sales-documents/proforma-invoices", icon: "▤" },
-      { label: "Tax invoice", path: "/sales-documents/tax-invoices", icon: "▤" },
-      { label: "Credit notes", path: "/sales-documents/credit-notes", icon: "▤" },
       {
         label: "E-Invoice",
         path: "/operations/e-invoice",
@@ -624,6 +655,19 @@ export const groups: Array<{
         moduleId: "operations",
         icon: "▣",
       },
+    ],
+  },
+  {
+    id: "tax-invoice-menu",
+    label: "Tax invoice",
+    icon: "\u25a4",
+    section: "DOCUMENTS",
+    moduleId: "sales-documents",
+    items: [
+      { label: "Generate", path: "/sales-documents/tax-invoices/generate" },
+      { label: "Existing", path: "/sales-documents/tax-invoices" },
+      { label: "Credit note", path: "/sales-documents/credit-notes" },
+      { label: "Payment", path: "/finance/payments", moduleId: "finance" },
     ],
   },
   {
@@ -685,7 +729,7 @@ export const groups: Array<{
   {
     id: "finance",
     label: "Finance",
-    icon: "₹",
+    icon: "¤",
     section: "FINANCE",
     items: [
       { label: "Payments & collections", path: "/finance/payments" },
