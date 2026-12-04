@@ -1,0 +1,9 @@
+[agents]
+enabled = true
+max_concurrent_threads_per_session = 6
+
+[mcp_servers.leads_saas_supabase]
+url = "https://mcp.supabase.com/mcp?project_ref=dsrkpowffwtmfcwelkwa&read_only=true&features=database,docs"
+enabled = true
+default_tools_approval_mode = "prompt"
+

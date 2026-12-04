@@ -1,0 +1,31 @@
+- generic [ref=e1]:
+  - button "Open Next.js Dev Tools" [ref=e288] [cursor=pointer]
+  - alert [ref=e354]
+  - main [ref=e685]:
+    - generic [ref=e686]:
+      - generic [ref=e687]:
+        - generic [ref=e688]: C
+        - generic [ref=e689]:
+          - text: CRMS
+          - generic [ref=e690]: WORKSPACE SETUP
+      - generic [ref=e691]: STEP 5 OF 5
+      - paragraph [ref=e699]: REVIEW & LAUNCH
+      - heading "Ready to review" [level=1] [ref=e757]
+      - paragraph [ref=e701]: Review your choices before entering the workspace.
+      - generic [ref=e758]:
+        - generic [ref=e759]:
+          - generic [ref=e760]: Organization
+          - strong [ref=e761]: Juniper Demo Ltd
+        - generic [ref=e762]:
+          - generic [ref=e763]: Appearance
+          - strong [ref=e764]: "#6543a5"
+        - generic [ref=e765]:
+          - generic [ref=e766]: Business configuration
+          - strong [ref=e767]: 3 modules selected
+        - generic [ref=e768]:
+          - generic [ref=e769]: Invite team
+          - strong [ref=e770]: teammate@example.demo
+      - generic [ref=e712]:
+        - button "Back" [ref=e723] [cursor=pointer]
+        - button "Enter demo workspace" [active] [ref=e771] [cursor=pointer]
+      - paragraph [ref=e715]: SIMULATED SETUP · No tenant is created or configured.

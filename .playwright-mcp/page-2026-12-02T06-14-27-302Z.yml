@@ -1,0 +1,180 @@
+- generic [active] [ref=f1e1]:
+  - generic [ref=f1e12]:
+    - complementary "Main navigation" [ref=f1e13]:
+      - link "CRMS workspace home" [ref=f1e14] [cursor=pointer]:
+        - /url: /dashboard
+        - generic [ref=f1e15]: C
+        - generic [ref=f1e16]:
+          - strong [ref=f1e17]: CRMS
+          - generic [ref=f1e18]: COMPANY WORKSPACE
+      - generic [ref=f1e19]: WORKSPACE
+      - generic [ref=f1e20]:
+        - generic [ref=f1e21]: AH
+        - combobox "Demo workspace" [ref=f1e22]:
+          - option "Aster Health Systems" [selected]
+          - option "Orchard Systems"
+      - generic [ref=f1e23]:
+        - generic [ref=f1e24]: Growth plan
+        - generic [ref=f1e25]: DEMO
+      - navigation [ref=f1e27]:
+        - generic [ref=f1e28]:
+          - generic [ref=f1e29]: OVERVIEW
+          - button "Dashboard" [ref=f1e31] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e32]: ⌂
+          - button "Leads" [ref=f1e35] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e36]: ↗
+        - generic [ref=f1e39]:
+          - generic [ref=f1e40]: DOCUMENTS
+          - link "Introduction" [ref=f1e42] [cursor=pointer]:
+            - /url: /sales-documents/introductions
+            - generic [aria-hidden] [ref=f1e43]: ⚑
+          - link "Quotations" [ref=f1e46] [cursor=pointer]:
+            - /url: /sales-documents/quotations
+            - generic [aria-hidden] [ref=f1e47]: ▤
+          - link "Proforma" [ref=f1e50] [cursor=pointer]:
+            - /url: /sales-documents/proforma-invoices
+            - generic [aria-hidden] [ref=f1e51]: ▤
+          - link "Tax invoice" [ref=f1e54] [cursor=pointer]:
+            - /url: /sales-documents/tax-invoices
+            - generic [aria-hidden] [ref=f1e55]: ▤
+          - link "Credit notes" [ref=f1e58] [cursor=pointer]:
+            - /url: /sales-documents/credit-notes
+            - generic [aria-hidden] [ref=f1e59]: ▤
+          - link "E-Invoice" [ref=f1e62] [cursor=pointer]:
+            - /url: /operations/e-invoice
+            - generic [aria-hidden] [ref=f1e63]: ▤
+          - link "E-Waybill" [ref=f1e66] [cursor=pointer]:
+            - /url: /operations/e-way-bill
+            - generic [aria-hidden] [ref=f1e67]: ▣
+        - generic [ref=f1e69]:
+          - generic [ref=f1e70]: OPERATIONS
+          - link "Challan" [ref=f1e72] [cursor=pointer]:
+            - /url: /operations/delivery-challans
+            - generic [aria-hidden] [ref=f1e73]: ▣
+          - link "Order tracking" [ref=f1e76] [cursor=pointer]:
+            - /url: /operations/order-tracking
+            - generic [aria-hidden] [ref=f1e77]: ⌖
+          - link "Serials & warranty" [ref=f1e80] [cursor=pointer]:
+            - /url: /operations/warranty
+            - generic [aria-hidden] [ref=f1e81]: ◎
+        - generic [ref=f1e83]:
+          - generic [ref=f1e84]: INSIGHTS
+          - link "Global search" [ref=f1e86] [cursor=pointer]:
+            - /url: /global-search
+            - generic [aria-hidden] [ref=f1e87]: ⌕
+          - button "Analysis" [ref=f1e90] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e91]: ▥
+        - generic [ref=f1e94]:
+          - generic [ref=f1e95]: ADMIN
+          - button "Admin" [ref=f1e97] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e98]: ♙
+        - generic [ref=f1e101]:
+          - generic [ref=f1e102]: CUSTOMERS
+          - button "Customers" [ref=f1e104] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e105]: ▣
+        - generic [ref=f1e108]:
+          - generic [ref=f1e109]: FINANCE
+          - button "Finance" [ref=f1e111] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e112]: ¤
+        - generic [ref=f1e115]:
+          - generic [ref=f1e116]: SETTINGS
+          - generic [ref=f1e117]:
+            - button "Settings" [expanded] [ref=f1e118] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f1e119]: ⚙
+            - generic [ref=f1e122]:
+              - link "Organization" [ref=f1e123] [cursor=pointer]:
+                - /url: /settings/organization
+              - link "Appearance" [ref=f1e124] [cursor=pointer]:
+                - /url: /settings/appearance
+              - link "Modules & forms" [ref=f1e125] [cursor=pointer]:
+                - /url: /settings/modules
+              - link "Workflows" [ref=f1e126] [cursor=pointer]:
+                - /url: /settings/workflows
+              - link "Templates" [ref=f1e127] [cursor=pointer]:
+                - /url: /settings/templates
+              - link "Integrations" [ref=f1e128] [cursor=pointer]:
+                - /url: /settings/integrations
+      - generic [ref=f1e129]:
+        - generic [ref=f1e130]:
+          - generic [ref=f1e131]: "?"
+          - generic [ref=f1e132]:
+            - strong [ref=f1e133]: Need a hand?
+            - generic [ref=f1e134]: Open the help center
+          - button "Open help center" [ref=f1e135] [cursor=pointer]: ↗
+        - generic [ref=f1e136]: Preview only · demo records reset on refresh
+    - generic [ref=f1e137]:
+      - banner [ref=f1e138]:
+        - button "Open navigation" [ref=f1e139] [cursor=pointer]: ☰
+        - generic [ref=f1e140]:
+          - generic [ref=f1e141]: /
+          - strong [ref=f1e142]: Organization
+        - generic [ref=f1e143]:
+          - generic [aria-hidden] [ref=f1e146]: ⌕
+          - button "Notifications" [ref=f1e148] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e149]: ♧
+          - button "Create" [ref=f1e151] [cursor=pointer]: ＋ Create
+          - button "AS" [ref=f1e153] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e155]: ⌄
+      - main [ref=f1e156]:
+        - generic [ref=f1e157]:
+          - strong [ref=f1e159]: DEMO WORKSPACE
+          - generic [ref=f1e160]: Demo records reset on refresh; user access and appearance settings sync across this browser's tabs.
+          - button "View setup preview" [ref=f1e161] [cursor=pointer]: View setup preview →
+        - generic [ref=f1e162]:
+          - generic [ref=f1e163]:
+            - paragraph [ref=f1e164]: COMPANY SETTINGS
+            - heading "Organization" [level=1] [ref=f1e165]
+            - paragraph [ref=f1e166]: Company profile, contact details and regional preferences.
+          - button "Save changes" [ref=f1e168] [cursor=pointer]
+        - generic [ref=f1e169]:
+          - navigation "Company settings" [ref=f1e170]:
+            - link "Organization" [ref=f1e171] [cursor=pointer]:
+              - /url: /settings/organization
+            - link "Appearance" [ref=f1e173] [cursor=pointer]:
+              - /url: /settings/appearance
+            - link "Modules & forms" [ref=f1e175] [cursor=pointer]:
+              - /url: /settings/modules
+            - link "Workflows" [ref=f1e177] [cursor=pointer]:
+              - /url: /settings/workflows
+            - link "Templates" [ref=f1e179] [cursor=pointer]:
+              - /url: /settings/templates
+            - link "Integrations" [ref=f1e181] [cursor=pointer]:
+              - /url: /settings/integrations
+            - link "Billing & audit" [ref=f1e183] [cursor=pointer]:
+              - /url: /settings/billing
+          - generic [ref=f1e185]:
+            - generic [ref=f1e187]:
+              - paragraph [ref=f1e188]: ORGANIZATION
+              - heading "Organization settings" [level=2] [ref=f1e189]
+              - paragraph [ref=f1e190]: Company profile, contact details and regional preferences.
+            - generic [ref=f1e191]:
+              - generic [ref=f1e192]:
+                - generic [ref=f1e193]: Company name
+                - textbox "Company name" [ref=f1e194]: Aster Health Systems
+              - generic [ref=f1e195]:
+                - generic [ref=f1e196]: Workspace subdomain
+                - textbox "Workspace subdomain" [ref=f1e197]: aster-health-systems.crms.demo
+              - generic [ref=f1e198]:
+                - generic [ref=f1e199]: Business email
+                - textbox "Business email" [ref=f1e200]: hello@example.demo
+              - generic [ref=f1e201]:
+                - generic [ref=f1e202]: Primary region
+                - combobox "Primary region" [ref=f1e203]:
+                  - option "India" [selected]
+                  - option "United Arab Emirates"
+                  - option "United Kingdom"
+              - generic [ref=f1e204]:
+                - generic [ref=f1e205]: Workspace currency
+                - combobox "Workspace currency" [ref=f1e206]:
+                  - option "Indian Rupee (INR)"
+                  - option "US Dollar (USD)" [selected]
+                  - option "Euro (EUR)"
+                  - option "British Pound (GBP)"
+                  - option "UAE Dirham (AED)"
+                  - option "Canadian Dollar (CAD)"
+                  - option "Australian Dollar (AUD)"
+                  - option "Singapore Dollar (SGD)"
+              - generic [ref=f1e207]: Workspace identity is preview data. Domain verification and tenant provisioning are not connected.
+              - generic [ref=f1e208]: Currency changes update amount formatting across the workspace and sync to its other open tabs. Existing demo amounts are relabeled; they are not converted.
+  - button "Open Next.js Dev Tools" [ref=f1e8] [cursor=pointer]
+  - alert [ref=f1e209]

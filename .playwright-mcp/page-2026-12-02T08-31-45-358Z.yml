@@ -1,0 +1,196 @@
+- generic [active] [ref=f3e1]:
+  - generic [ref=f3e12]:
+    - complementary "Main navigation" [ref=f3e13]:
+      - link "CRMS workspace home" [ref=f3e14] [cursor=pointer]:
+        - /url: /dashboard
+        - generic [ref=f3e15]: C
+        - generic [ref=f3e16]:
+          - strong [ref=f3e17]: CRMS
+          - generic [ref=f3e18]: COMPANY WORKSPACE
+      - generic [ref=f3e19]: WORKSPACE
+      - generic [ref=f3e20]:
+        - generic [ref=f3e21]: AH
+        - combobox "Demo workspace" [ref=f3e22]:
+          - option "Aster Health Systems" [selected]
+          - option "Orchard Systems"
+      - generic [ref=f3e23]:
+        - generic [ref=f3e24]: Growth plan
+        - generic [ref=f3e25]: DEMO
+      - navigation [ref=f3e27]:
+        - generic [ref=f3e28]:
+          - generic [ref=f3e29]: OVERVIEW
+          - button "Dashboard" [ref=f3e31] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f3e32]: ⌂
+          - button "Leads" [ref=f3e35] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f3e36]: ↗
+          - link "Leads journey" [ref=f3e40] [cursor=pointer]:
+            - /url: /lead-journey
+            - generic [aria-hidden] [ref=f3e41]: ↗
+        - generic [ref=f3e43]:
+          - generic [ref=f3e44]: DOCUMENTS
+          - link "Introduction" [ref=f3e46] [cursor=pointer]:
+            - /url: /sales-documents/introductions
+            - generic [aria-hidden] [ref=f3e47]: ⚑
+          - link "Quotations" [ref=f3e50] [cursor=pointer]:
+            - /url: /sales-documents/quotations
+            - generic [aria-hidden] [ref=f3e51]: ▤
+          - link "Proforma" [ref=f3e54] [cursor=pointer]:
+            - /url: /sales-documents/proforma-invoices
+            - generic [aria-hidden] [ref=f3e55]: ▤
+          - link "Tax invoice" [ref=f3e58] [cursor=pointer]:
+            - /url: /sales-documents/tax-invoices
+            - generic [aria-hidden] [ref=f3e59]: ▤
+          - link "Credit notes" [ref=f3e62] [cursor=pointer]:
+            - /url: /sales-documents/credit-notes
+            - generic [aria-hidden] [ref=f3e63]: ▤
+          - link "E-Invoice" [ref=f3e66] [cursor=pointer]:
+            - /url: /operations/e-invoice
+            - generic [aria-hidden] [ref=f3e67]: ▤
+          - link "E-Waybill" [ref=f3e70] [cursor=pointer]:
+            - /url: /operations/e-way-bill
+            - generic [aria-hidden] [ref=f3e71]: ▣
+        - generic [ref=f3e73]:
+          - generic [ref=f3e74]: OPERATIONS
+          - link "Challan" [ref=f3e76] [cursor=pointer]:
+            - /url: /operations/delivery-challans
+            - generic [aria-hidden] [ref=f3e77]: ▣
+          - link "Order tracking" [ref=f3e80] [cursor=pointer]:
+            - /url: /operations/order-tracking
+            - generic [aria-hidden] [ref=f3e81]: ⌖
+          - link "Serials & warranty" [ref=f3e84] [cursor=pointer]:
+            - /url: /operations/warranty
+            - generic [aria-hidden] [ref=f3e85]: ◎
+        - generic [ref=f3e87]:
+          - generic [ref=f3e88]: INSIGHTS
+          - link "Global search" [ref=f3e90] [cursor=pointer]:
+            - /url: /global-search
+            - generic [aria-hidden] [ref=f3e91]: ⌕
+          - button "Analysis" [ref=f3e94] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f3e95]: ▥
+        - generic [ref=f3e98]:
+          - generic [ref=f3e99]: ADMIN
+          - button "Admin" [ref=f3e101] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f3e102]: ♙
+        - generic [ref=f3e105]:
+          - generic [ref=f3e106]: CUSTOMERS
+          - button "Customers" [ref=f3e108] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f3e109]: ▣
+        - generic [ref=f3e112]:
+          - generic [ref=f3e113]: FINANCE
+          - button "Finance" [ref=f3e115] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f3e116]: ¤
+        - generic [ref=f3e119]:
+          - generic [ref=f3e120]: SETTINGS
+          - button "Settings" [ref=f3e122] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f3e123]: ⚙
+      - generic [ref=f3e126]:
+        - generic [ref=f3e127]:
+          - generic [ref=f3e128]: "?"
+          - generic [ref=f3e129]:
+            - strong [ref=f3e130]: Need a hand?
+            - generic [ref=f3e131]: Open the help center
+          - button "Open help center" [ref=f3e132] [cursor=pointer]: ↗
+        - generic [ref=f3e133]: Preview only · demo records reset on refresh
+    - generic [ref=f3e134]:
+      - banner [ref=f3e135]:
+        - generic [ref=f3e136]:
+          - generic [ref=f3e137]: Documents
+          - generic [ref=f3e138]: /
+          - strong [ref=f3e139]: Quotations
+        - generic [ref=f3e140]:
+          - generic [ref=f3e142]:
+            - generic [aria-hidden] [ref=f3e143]: ⌕
+            - textbox "Search workspace" [ref=f3e144]
+            - generic [ref=f3e145]: ⌘ K
+          - button "Notifications" [ref=f3e147] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f3e148]: ♧
+          - button "AS Aarav Shah Company admin" [ref=f3e151] [cursor=pointer]:
+            - generic [ref=f3e152]: AS
+            - generic [ref=f3e153]:
+              - strong [ref=f3e154]: Aarav Shah
+              - generic [ref=f3e155]: Company admin
+            - generic [aria-hidden] [ref=f3e156]: ⌄
+      - main [ref=f3e157]:
+        - generic [ref=f3e158]:
+          - strong [ref=f3e160]: DEMO WORKSPACE
+          - generic [ref=f3e161]: Demo records reset on refresh; user access and appearance settings sync across this browser's tabs.
+          - button "View setup preview" [ref=f3e162] [cursor=pointer]: View setup preview →
+        - generic [ref=f3e428]:
+          - generic [ref=f3e429]:
+            - heading "Quotations" [level=1] [ref=f3e430]
+            - paragraph [ref=f3e431]: Review and manage quotation drafts.
+          - button "+ Generate quotation" [ref=f3e432] [cursor=pointer]
+        - generic [ref=f3e433]:
+          - generic [ref=f3e434]:
+            - generic [ref=f3e435]:
+              - generic [ref=f3e436]: Search
+              - textbox "Search" [ref=f3e437]:
+                - /placeholder: Number, customer, owner, lead
+            - generic [ref=f3e438]:
+              - generic [ref=f3e439]: Status
+              - combobox "Status" [ref=f3e440]:
+                - option "All statuses" [selected]
+                - option "Draft"
+                - option "Sent"
+            - generic [ref=f3e441]:
+              - generic [ref=f3e442]: Currency
+              - combobox "Currency" [ref=f3e443]:
+                - option "All currencies" [selected]
+                - option "INR"
+                - option "USD"
+                - option "EUR"
+                - option "GBP"
+                - option "AED"
+                - option "CAD"
+                - option "AUD"
+                - option "SGD"
+            - generic [ref=f3e444]:
+              - generic [ref=f3e445]: From date
+              - textbox "From date" [ref=f3e446]
+            - generic [ref=f3e447]:
+              - generic [ref=f3e448]: To date
+              - textbox "To date" [ref=f3e449]
+            - button "Clear" [ref=f3e450] [cursor=pointer]
+          - table [ref=f3e452]:
+            - rowgroup [ref=f3e453]:
+              - row [ref=f3e454]:
+                - columnheader "Quotation no." [ref=f3e455]
+                - columnheader "Date" [ref=f3e456]
+                - columnheader "Expiry" [ref=f3e457]
+                - columnheader "Customer" [ref=f3e458]
+                - columnheader "Email" [ref=f3e459]
+                - columnheader "Lead ID" [ref=f3e460]
+                - columnheader "Currency" [ref=f3e461]
+                - columnheader "Total" [ref=f3e462]
+                - columnheader "Status" [ref=f3e463]
+                - columnheader "Actions" [ref=f3e464]
+            - rowgroup [ref=f3e465]:
+              - row [ref=f3e466] [cursor=pointer]:
+                - cell "TEST-Q-001" [ref=f3e467]
+                - cell "2026-12-02" [ref=f3e468]
+                - cell "2026-12-17" [ref=f3e469]
+                - cell "Sample Customer" [ref=f3e470]
+                - cell "Not available" [ref=f3e471]
+                - cell "Not linked" [ref=f3e472]
+                - cell "INR" [ref=f3e473]
+                - cell "1000" [ref=f3e474]
+                - cell "Draft" [ref=f3e475]
+                - cell [ref=f3e476]:
+                  - button "View" [ref=f3e477]
+              - row [ref=f3e478] [cursor=pointer]:
+                - cell "QT-1182" [ref=f3e479]
+                - cell "Not available" [ref=f3e480]
+                - cell "Not available" [ref=f3e481]
+                - cell "Northstar Medical · CareTrack Pro" [ref=f3e482]
+                - cell "Not available" [ref=f3e483]
+                - cell "Not linked" [ref=f3e484]
+                - cell "Not available" [ref=f3e485]
+                - cell "Not entered" [ref=f3e486]
+                - cell "Sent" [ref=f3e487]
+                - cell [ref=f3e488]:
+                  - button "View" [ref=f3e489]
+    - status [ref=f3e490]:
+      - generic [ref=f3e491]: ✓
+      - text: Quotation draft saved in this demo view
+  - button "Open Next.js Dev Tools" [ref=f3e8] [cursor=pointer]
+  - alert [ref=f3e213]

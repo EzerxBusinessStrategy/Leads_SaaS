@@ -1,0 +1,340 @@
+- generic [active] [ref=f3e1]:
+  - generic [ref=f3e12]:
+    - complementary "Main navigation" [ref=f3e13]:
+      - link "CRMS workspace home" [ref=f3e14] [cursor=pointer]:
+        - /url: /dashboard
+        - generic [ref=f3e15]: C
+        - generic [ref=f3e16]:
+          - strong [ref=f3e17]: CRMS
+          - generic [ref=f3e18]: COMPANY WORKSPACE
+      - generic [ref=f3e19]: WORKSPACE
+      - generic [ref=f3e20]:
+        - generic [ref=f3e21]: AH
+        - combobox "Demo workspace" [ref=f3e22]:
+          - option "Aster Health Systems" [selected]
+          - option "Orchard Systems"
+      - generic [ref=f3e23]:
+        - generic [ref=f3e24]: Growth plan
+        - generic [ref=f3e25]: DEMO
+      - navigation [ref=f3e27]:
+        - generic [ref=f3e28]:
+          - generic [ref=f3e29]: OVERVIEW
+          - button "Dashboard" [ref=f3e31] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f3e32]: ⌂
+          - button "Leads" [ref=f3e35] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f3e36]: ↗
+          - link "Leads journey" [ref=f3e40] [cursor=pointer]:
+            - /url: /lead-journey
+            - generic [aria-hidden] [ref=f3e41]: ↗
+        - generic [ref=f3e43]:
+          - generic [ref=f3e44]: DOCUMENTS
+          - link "Introduction" [ref=f3e46] [cursor=pointer]:
+            - /url: /sales-documents/introductions
+            - generic [aria-hidden] [ref=f3e47]: ⚑
+          - link "Quotations" [ref=f3e50] [cursor=pointer]:
+            - /url: /sales-documents/quotations
+            - generic [aria-hidden] [ref=f3e51]: ▤
+          - link "Proforma" [ref=f3e54] [cursor=pointer]:
+            - /url: /sales-documents/proforma-invoices
+            - generic [aria-hidden] [ref=f3e55]: ▤
+          - link "Tax invoice" [ref=f3e58] [cursor=pointer]:
+            - /url: /sales-documents/tax-invoices
+            - generic [aria-hidden] [ref=f3e59]: ▤
+          - link "Credit notes" [ref=f3e62] [cursor=pointer]:
+            - /url: /sales-documents/credit-notes
+            - generic [aria-hidden] [ref=f3e63]: ▤
+          - link "E-Invoice" [ref=f3e66] [cursor=pointer]:
+            - /url: /operations/e-invoice
+            - generic [aria-hidden] [ref=f3e67]: ▤
+          - link "E-Waybill" [ref=f3e70] [cursor=pointer]:
+            - /url: /operations/e-way-bill
+            - generic [aria-hidden] [ref=f3e71]: ▣
+        - generic [ref=f3e73]:
+          - generic [ref=f3e74]: OPERATIONS
+          - link "Challan" [ref=f3e76] [cursor=pointer]:
+            - /url: /operations/delivery-challans
+            - generic [aria-hidden] [ref=f3e77]: ▣
+          - link "Order tracking" [ref=f3e80] [cursor=pointer]:
+            - /url: /operations/order-tracking
+            - generic [aria-hidden] [ref=f3e81]: ⌖
+          - link "Serials & warranty" [ref=f3e84] [cursor=pointer]:
+            - /url: /operations/warranty
+            - generic [aria-hidden] [ref=f3e85]: ◎
+        - generic [ref=f3e87]:
+          - generic [ref=f3e88]: INSIGHTS
+          - link "Global search" [ref=f3e90] [cursor=pointer]:
+            - /url: /global-search
+            - generic [aria-hidden] [ref=f3e91]: ⌕
+          - button "Analysis" [ref=f3e94] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f3e95]: ▥
+        - generic [ref=f3e98]:
+          - generic [ref=f3e99]: ADMIN
+          - button "Admin" [ref=f3e101] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f3e102]: ♙
+        - generic [ref=f3e105]:
+          - generic [ref=f3e106]: CUSTOMERS
+          - button "Customers" [ref=f3e108] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f3e109]: ▣
+        - generic [ref=f3e112]:
+          - generic [ref=f3e113]: FINANCE
+          - button "Finance" [ref=f3e115] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f3e116]: ¤
+        - generic [ref=f3e119]:
+          - generic [ref=f3e120]: SETTINGS
+          - button "Settings" [ref=f3e122] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f3e123]: ⚙
+      - generic [ref=f3e126]:
+        - generic [ref=f3e127]:
+          - generic [ref=f3e128]: "?"
+          - generic [ref=f3e129]:
+            - strong [ref=f3e130]: Need a hand?
+            - generic [ref=f3e131]: Open the help center
+          - button "Open help center" [ref=f3e132] [cursor=pointer]: ↗
+        - generic [ref=f3e133]: Preview only · demo records reset on refresh
+    - generic [ref=f3e134]:
+      - banner [ref=f3e135]:
+        - generic [ref=f3e136]:
+          - generic [ref=f3e137]: Documents
+          - generic [ref=f3e138]: /
+          - strong [ref=f3e139]: Quotations
+        - generic [ref=f3e140]:
+          - generic [ref=f3e142]:
+            - generic [aria-hidden] [ref=f3e143]: ⌕
+            - textbox "Search workspace" [ref=f3e144]
+            - generic [ref=f3e145]: ⌘ K
+          - button "Notifications" [ref=f3e147] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f3e148]: ♧
+          - button "AS Aarav Shah Company admin" [ref=f3e151] [cursor=pointer]:
+            - generic [ref=f3e152]: AS
+            - generic [ref=f3e153]:
+              - strong [ref=f3e154]: Aarav Shah
+              - generic [ref=f3e155]: Company admin
+            - generic [aria-hidden] [ref=f3e156]: ⌄
+      - main [ref=f3e157]:
+        - generic [ref=f3e158]:
+          - strong [ref=f3e160]: DEMO WORKSPACE
+          - generic [ref=f3e161]: Demo records reset on refresh; user access and appearance settings sync across this browser's tabs.
+          - button "View setup preview" [ref=f3e162] [cursor=pointer]: View setup preview →
+        - generic [ref=f3e214]:
+          - generic [ref=f3e215]:
+            - heading "Generate quotation" [level=1] [ref=f3e216]
+            - paragraph [ref=f3e217]: Enter the details for a new quotation.
+          - button "Back to quotations" [ref=f3e218] [cursor=pointer]
+        - generic [ref=f3e219]:
+          - paragraph [ref=f3e220]: "Demo draft: enter amounts manually. Tax calculations and PDF downloads are not connected."
+          - generic [ref=f3e221]:
+            - heading "Related lead" [level=2] [ref=f3e222]
+            - generic [ref=f3e223]:
+              - generic [ref=f3e224]: Lead
+              - combobox "Lead" [ref=f3e225]:
+                - option "No linked lead" [selected]
+                - option "LD-2481 - Northstar Medical"
+                - option "LD-2476 - Meridian Diagnostics"
+                - option "LD-2469 - Orchard Health Group"
+                - option "LD-2458 - Axis Industrial Care"
+                - option "LD-2442 - Cedar Valley Hospital"
+                - option "LD-2435 - Bluepeak Diagnostics"
+          - generic [ref=f3e226]:
+            - heading "Quotation details" [level=2] [ref=f3e228]
+            - generic [ref=f3e229]:
+              - generic [ref=f3e230]:
+                - generic [ref=f3e231]: Quotation number *
+                - textbox "Quotation number *" [ref=f3e232]
+              - generic [ref=f3e233]:
+                - generic [ref=f3e234]: Quotation date *
+                - textbox "Quotation date *" [ref=f3e235]
+              - generic [ref=f3e236]:
+                - generic [ref=f3e237]: Expiry date *
+                - textbox "Expiry date *" [ref=f3e238]
+          - generic [ref=f3e239]:
+            - heading "Document type and currency" [level=2] [ref=f3e241]
+            - generic [ref=f3e242]:
+              - generic [ref=f3e243]:
+                - generic [ref=f3e244]: Document type *
+                - combobox "Document type *" [ref=f3e245]:
+                  - option "Domestic" [selected]
+                  - option "Export"
+              - generic [ref=f3e246]:
+                - generic [ref=f3e247]: Currency *
+                - combobox "Currency *" [ref=f3e248]:
+                  - option "Indian Rupee (INR)" [selected]
+                  - option "US Dollar (USD)"
+                  - option "Euro (EUR)"
+                  - option "British Pound (GBP)"
+                  - option "UAE Dirham (AED)"
+                  - option "Canadian Dollar (CAD)"
+                  - option "Australian Dollar (AUD)"
+                  - option "Singapore Dollar (SGD)"
+            - generic [ref=f3e250]:
+              - generic [ref=f3e251]: Customer country
+              - textbox "Customer country" [ref=f3e252]
+          - generic [ref=f3e253]:
+            - heading "Customer details" [level=2] [ref=f3e255]
+            - generic [ref=f3e256]:
+              - generic [ref=f3e257]:
+                - generic [ref=f3e258]: Customer / organization name *
+                - textbox "Customer / organization name *" [ref=f3e259]
+              - generic [ref=f3e260]:
+                - generic [ref=f3e261]: Customer email
+                - textbox "Customer email" [ref=f3e262]
+              - generic [ref=f3e263]:
+                - generic [ref=f3e264]: Billing address *
+                - textbox "Billing address *" [ref=f3e265]
+              - generic [ref=f3e266]:
+                - generic [ref=f3e267]: Billing pincode
+                - textbox "Billing pincode" [ref=f3e268]
+              - generic [ref=f3e269]:
+                - generic [ref=f3e270]: Shipping address *
+                - textbox "Shipping address *" [ref=f3e271]
+              - generic [ref=f3e272]:
+                - generic [ref=f3e273]: Shipping pincode
+                - textbox "Shipping pincode" [ref=f3e274]
+              - generic [ref=f3e275]:
+                - generic [ref=f3e276]: Customer GSTIN
+                - textbox "Customer GSTIN" [ref=f3e277]
+              - generic [ref=f3e278]:
+                - generic [ref=f3e279]: Contact person
+                - textbox "Contact person" [ref=f3e280]
+              - generic [ref=f3e281]:
+                - generic [ref=f3e282]: Contact mobile
+                - textbox "Contact mobile" [ref=f3e283]
+              - generic [ref=f3e284]:
+                - generic [ref=f3e285]: Place of supply (state) *
+                - textbox "Place of supply (state) *" [ref=f3e286]
+              - generic [ref=f3e287]:
+                - generic [ref=f3e288]: Subject
+                - textbox "Subject" [ref=f3e289]
+            - generic [ref=f3e290]:
+              - checkbox "Same as billing address" [ref=f3e291]
+              - text: Same as billing address
+          - generic [ref=f3e292]:
+            - heading "Notes" [level=2] [ref=f3e294]
+            - generic [ref=f3e296]:
+              - generic [ref=f3e297]: Notes
+              - textbox "Notes" [ref=f3e298]
+          - generic [ref=f3e299]:
+            - heading "Amount summary" [level=2] [ref=f3e301]
+            - paragraph [ref=f3e302]: Amounts are entered manually and are not calculated or validated for tax.
+            - generic [ref=f3e303]:
+              - generic [ref=f3e304]:
+                - generic [ref=f3e305]: Subtotal
+                - textbox "Subtotal" [ref=f3e306]
+              - generic [ref=f3e307]:
+                - generic [ref=f3e308]: CGST
+                - textbox "CGST" [ref=f3e309]
+              - generic [ref=f3e310]:
+                - generic [ref=f3e311]: SGST
+                - textbox "SGST" [ref=f3e312]
+              - generic [ref=f3e313]:
+                - generic [ref=f3e314]: IGST
+                - textbox "IGST" [ref=f3e315]
+              - generic [ref=f3e316]:
+                - generic [ref=f3e317]: Discount
+                - textbox "Discount" [ref=f3e318]
+              - generic [ref=f3e319]:
+                - generic [ref=f3e320]: Adjustment
+                - textbox "Adjustment" [ref=f3e321]
+              - generic [ref=f3e322]:
+                - generic [ref=f3e323]: Grand total
+                - textbox "Grand total" [ref=f3e324]
+              - generic [ref=f3e325]:
+                - generic [ref=f3e326]: Amount in words
+                - textbox "Amount in words" [ref=f3e327]
+          - generic [ref=f3e328]:
+            - heading "Company information" [level=2] [ref=f3e330]
+            - generic [ref=f3e331]:
+              - generic [ref=f3e332]:
+                - generic [ref=f3e333]: Company name
+                - textbox "Company name" [ref=f3e334]
+              - generic [ref=f3e335]:
+                - generic [ref=f3e336]: Company address
+                - textbox "Company address" [ref=f3e337]
+              - generic [ref=f3e338]:
+                - generic [ref=f3e339]: Phone
+                - textbox "Phone" [ref=f3e340]
+              - generic [ref=f3e341]:
+                - generic [ref=f3e342]: Email
+                - textbox "Email" [ref=f3e343]
+              - generic [ref=f3e344]:
+                - generic [ref=f3e345]: Website
+                - textbox "Website" [ref=f3e346]
+              - generic [ref=f3e347]:
+                - generic [ref=f3e348]: Company GSTIN
+                - textbox "Company GSTIN" [ref=f3e349]
+          - generic [ref=f3e350]:
+            - heading "Bank details" [level=2] [ref=f3e352]
+            - generic [ref=f3e353]:
+              - generic [ref=f3e354]:
+                - generic [ref=f3e355]: Bank account name
+                - textbox "Bank account name" [ref=f3e356]
+              - generic [ref=f3e357]:
+                - generic [ref=f3e358]: Banker
+                - textbox "Banker" [ref=f3e359]
+              - generic [ref=f3e360]:
+                - generic [ref=f3e361]: Bank account number
+                - textbox "Bank account number" [ref=f3e362]
+              - generic [ref=f3e363]:
+                - generic [ref=f3e364]: IFSC
+                - textbox "IFSC" [ref=f3e365]
+              - generic [ref=f3e366]:
+                - generic [ref=f3e367]: PAN
+                - textbox "PAN" [ref=f3e368]
+          - generic [ref=f3e369]:
+            - heading "Authorized signatory" [level=2] [ref=f3e371]
+            - generic [ref=f3e372]:
+              - generic [ref=f3e373]:
+                - generic [ref=f3e374]: Signatory name
+                - textbox "Signatory name" [ref=f3e375]
+              - generic [ref=f3e376]:
+                - generic [ref=f3e377]: Signatory title
+                - textbox "Signatory title" [ref=f3e378]
+            - generic [ref=f3e379]:
+              - generic [ref=f3e380]: Signature stamp
+              - combobox "Signature stamp" [ref=f3e381]:
+                - option "No signature" [selected]
+          - generic [ref=f3e382]:
+            - generic [ref=f3e383]:
+              - heading "Items" [level=2] [ref=f3e384]
+              - button "+ Add item" [ref=f3e385] [cursor=pointer]
+            - generic [ref=f3e386]:
+              - heading "Item 1" [level=3] [ref=f3e388]
+              - generic [ref=f3e389]:
+                - generic [ref=f3e390]:
+                  - generic [ref=f3e391]: Item name
+                  - textbox "Item name" [ref=f3e392]
+                - generic [ref=f3e393]:
+                  - generic [ref=f3e394]: Description
+                  - textbox "Description" [ref=f3e395]
+                - generic [ref=f3e396]:
+                  - generic [ref=f3e397]: HSN code
+                  - textbox "HSN code" [ref=f3e398]
+                - generic [ref=f3e399]:
+                  - generic [ref=f3e400]: Quantity
+                  - textbox "Quantity" [ref=f3e401]
+                - generic [ref=f3e402]:
+                  - generic [ref=f3e403]: Unit
+                  - textbox "Unit" [ref=f3e404]
+                - generic [ref=f3e405]:
+                  - generic [ref=f3e406]: Rate
+                  - textbox "Rate" [ref=f3e407]
+                - generic [ref=f3e408]:
+                  - generic [ref=f3e409]: GST %
+                  - textbox "GST %" [ref=f3e410]
+                - generic [ref=f3e411]:
+                  - generic [ref=f3e412]: Discount
+                  - textbox "Discount" [ref=f3e413]
+                - generic [ref=f3e414]:
+                  - generic [ref=f3e415]: Amount
+                  - textbox "Amount" [ref=f3e416]
+          - generic [ref=f3e417]:
+            - generic [ref=f3e418]:
+              - heading "Terms and conditions" [level=2] [ref=f3e419]
+              - button "+ Add term" [ref=f3e420] [cursor=pointer]
+            - generic [ref=f3e422]:
+              - generic [ref=f3e423]: Term 1
+              - textbox "Term 1" [ref=f3e424]
+          - generic [ref=f3e425]:
+            - button "Cancel" [ref=f3e426] [cursor=pointer]
+            - button "Save quotation draft" [ref=f3e427] [cursor=pointer]
+  - button "Open Next.js Dev Tools" [ref=f3e8] [cursor=pointer]
+  - alert [ref=f3e213]

@@ -1,0 +1,184 @@
+- generic [ref=f1e1]:
+  - generic [ref=f1e2]:
+    - complementary [ref=f1e3]:
+      - generic [ref=f1e4]:
+        - generic [ref=f1e5]: C
+        - button "Close navigation" [ref=f1e353] [cursor=pointer]
+      - navigation "Platform navigation" [ref=f1e11]:
+        - generic [ref=f1e12]:
+          - link [ref=f1e356] [cursor=pointer]:
+            - /url: /super-admin/dashboard
+          - link [ref=f1e357] [cursor=pointer]:
+            - /url: /super-admin/analytics
+      - button "Collapse navigation" [ref=f1e38] [cursor=pointer]
+    - generic [ref=f1e42]:
+      - banner [ref=f1e43]:
+        - generic [ref=f1e44]:
+          - button "Open navigation" [ref=f1e358] [cursor=pointer]
+          - strong [ref=f1e52]: Platform Settings
+        - generic [ref=f1e53]:
+          - button "Search platform resources" [ref=f1e54] [cursor=pointer]
+          - button "Help and documentation" [ref=f1e66] [cursor=pointer]
+          - button "Switch to light theme" [ref=f1e283] [cursor=pointer]
+          - button "PN" [ref=f1e361] [cursor=pointer]
+      - generic [ref=f1e78]:
+        - generic [ref=f1e79]: DEMO DATA All records and metrics on this screen are fictional. No live services are connected.
+        - main [ref=f1e84]:
+          - generic [ref=f1e85]:
+            - generic [ref=f1e86]:
+              - generic [ref=f1e87]: ADMINISTRATION
+              - heading "Platform Settings" [level=1] [ref=f1e88]
+              - paragraph [ref=f1e89]: Add and review platform setting previews. New settings are saved in this browser only; live configuration is unchanged.
+            - button "Add setting" [ref=f1e286] [cursor=pointer]
+          - generic [ref=f1e90]:
+            - generic [ref=f1e91]: i
+            - generic [ref=f1e92]:
+              - strong [ref=f1e93]: Demo metadata
+              - text: · Filtering runs in this browser against the complete fictional sample. It is not connected to an API or authorization service.
+          - generic [ref=f1e94]:
+            - generic [ref=f1e95]:
+              - generic [ref=f1e96]:
+                - strong [ref=f1e97]: "12"
+                - text: matching · 12 demo records
+              - generic [ref=f1e98]:
+                - generic [ref=f1e99]:
+                  - textbox "Search Platform Settings fields" [ref=f1e103]:
+                    - /placeholder: Search setting, availability, configuration state
+                  - generic [ref=f1e104]: /
+                - combobox "Quick filter by Availability" [ref=f1e105]:
+                  - option "All availability" [selected]
+                  - option "Integration-dependent"
+                  - option "Proposed control"
+                - combobox "Quick filter by Configuration state" [ref=f1e106]:
+                  - option "All configuration state" [selected]
+                  - option "Preview only"
+                - button "Advanced filters" [ref=f1e107] [cursor=pointer]
+                - generic [ref=f1e108]:
+                  - generic [ref=f1e109]: Saved views for Platform Settings
+                  - combobox "Saved views for Platform Settings" [ref=f1e110]:
+                    - option "Saved views & presets" [selected]
+                  - button "Save view" [ref=f1e111] [cursor=pointer]
+                - button "Columns" [ref=f1e113] [cursor=pointer]
+            - table [ref=f1e121]:
+              - rowgroup [ref=f1e122]:
+                - row [ref=f1e123]:
+                  - columnheader "Select all rows on this page" [ref=f1e124]:
+                    - checkbox "Select all rows on this page" [ref=f1e125]
+                  - columnheader "Setting ↕" [ref=f1e126]:
+                    - button "Setting ↕" [ref=f1e127] [cursor=pointer]:
+                      - text: Setting
+                      - generic [ref=f1e128]: ↕
+                  - columnheader "Current value ↕" [ref=f1e129]:
+                    - button "Current value ↕" [ref=f1e130] [cursor=pointer]:
+                      - text: Current value
+                      - generic [ref=f1e131]: ↕
+                  - columnheader "Availability ↕" [ref=f1e132]:
+                    - button "Availability ↕" [ref=f1e133] [cursor=pointer]:
+                      - text: Availability
+                      - generic [ref=f1e134]: ↕
+                  - columnheader "State ↕" [ref=f1e135]:
+                    - button "State ↕" [ref=f1e136] [cursor=pointer]:
+                      - text: State
+                      - generic [ref=f1e137]: ↕
+                  - columnheader "Updated ↕" [ref=f1e138]:
+                    - button "Updated ↕" [ref=f1e139] [cursor=pointer]:
+                      - text: Updated
+                      - generic [ref=f1e140]: ↕
+                  - columnheader "Action" [ref=f1e141]
+              - rowgroup [ref=f1e142]:
+                - row [ref=f1e289]:
+                  - cell [ref=f1e290]:
+                    - checkbox "Select setting_custom_760ae05e-8a5c-405e-b846-0319f0f05d55" [ref=f1e291]
+                  - cell [ref=f1e292]:
+                    - button "Browser language" [ref=f1e293] [cursor=pointer]
+                  - cell "English (India)" [ref=f1e296]
+                  - cell "Proposed control" [ref=f1e297]
+                  - cell "Preview only" [ref=f1e300]
+                  - cell "30 Nov 2026" [ref=f1e303]
+                  - cell [ref=f1e304]:
+                    - button "Open setting_custom_760ae05e-8a5c-405e-b846-0319f0f05d55" [ref=f1e305] [cursor=pointer]
+                - row [ref=f1e143]:
+                  - cell [ref=f1e144]:
+                    - checkbox "Select setting_1" [ref=f1e145]
+                  - cell [ref=f1e146]:
+                    - button "General platform information" [ref=f1e147] [cursor=pointer]
+                  - cell "Not configured" [ref=f1e150]
+                  - cell "Proposed control" [ref=f1e151]
+                  - cell "Preview only" [ref=f1e154]
+                  - cell "—" [ref=f1e157]
+                  - cell [ref=f1e158]:
+                    - button "Open setting_1" [ref=f1e159] [cursor=pointer]
+                - row [ref=f1e164]:
+                  - cell [ref=f1e165]:
+                    - checkbox "Select setting_2" [ref=f1e166]
+                  - cell [ref=f1e167]:
+                    - button "Default locale and timezone" [ref=f1e168] [cursor=pointer]
+                  - cell "en-IN · Asia/Kolkata" [ref=f1e171]
+                  - cell "Proposed control" [ref=f1e172]
+                  - cell "Preview only" [ref=f1e175]
+                  - cell "—" [ref=f1e178]
+                  - cell [ref=f1e179]:
+                    - button "Open setting_2" [ref=f1e180] [cursor=pointer]
+                - row [ref=f1e185]:
+                  - cell [ref=f1e186]:
+                    - checkbox "Select setting_3" [ref=f1e187]
+                  - cell [ref=f1e188]:
+                    - button "Default currency" [ref=f1e189] [cursor=pointer]
+                  - cell "INR (illustrative default)" [ref=f1e192]
+                  - cell "Proposed control" [ref=f1e193]
+                  - cell "Preview only" [ref=f1e196]
+                  - cell "—" [ref=f1e199]
+                  - cell [ref=f1e200]:
+                    - button "Open setting_3" [ref=f1e201] [cursor=pointer]
+                - row [ref=f1e206]:
+                  - cell [ref=f1e207]:
+                    - checkbox "Select setting_4" [ref=f1e208]
+                  - cell [ref=f1e209]:
+                    - button "Onboarding defaults" [ref=f1e210] [cursor=pointer]
+                  - cell "Not configured" [ref=f1e213]
+                  - cell "Integration-dependent" [ref=f1e214]
+                  - cell "Preview only" [ref=f1e217]
+                  - cell "—" [ref=f1e220]
+                  - cell [ref=f1e221]:
+                    - button "Open setting_4" [ref=f1e222] [cursor=pointer]
+            - generic [ref=f1e248]:
+              - generic [ref=f1e249]:
+                - text: Showing 1–5 of 12
+                - button "Clear sorting" [disabled] [ref=f1e250]
+              - generic [ref=f1e251]:
+                - generic [ref=f1e252]:
+                  - generic [ref=f1e253]: Rows
+                  - combobox "Rows per page" [ref=f1e254]:
+                    - option "5" [selected]
+                    - option "10"
+                    - option "25"
+                    - option "50"
+                - button "Previous" [disabled] [ref=f1e255]
+                - generic [ref=f1e256]: Page 1 of 3
+                - button "Next" [ref=f1e257] [cursor=pointer]
+          - dialog "Add platform setting" [ref=f1e363]:
+            - button "Close dialog" [active] [ref=f1e368] [cursor=pointer]
+            - text: BROWSER-ONLY PREVIEW
+            - heading "Add platform setting" [level=2] [ref=f1e371]
+            - paragraph [ref=f1e372]: This adds a row to this browser’s demo list. It will not change live platform configuration.
+            - generic [ref=f1e373]:
+              - generic [ref=f1e374]:
+                - generic [ref=f1e375]:
+                  - text: Setting name
+                  - textbox "Setting name" [ref=f1e376]
+                - generic [ref=f1e377]:
+                  - text: Current value
+                  - textbox "Current value" [ref=f1e378]
+                - generic [ref=f1e379]:
+                  - text: Availability
+                  - combobox "Availability" [ref=f1e380]:
+                    - option "Proposed control" [selected]
+                    - option "Integration-dependent"
+              - generic [ref=f1e381]:
+                - button "Cancel" [ref=f1e382] [cursor=pointer]
+                - button "Add setting" [ref=f1e383] [cursor=pointer]
+        - contentinfo [ref=f1e258]:
+          - generic [ref=f1e259]: CRMS Platform Admin · Preview build
+          - generic [ref=f1e260]: Admin metadata only · Tenant business data is not available
+  - button "Open Next.js Dev Tools" [ref=f1e266] [cursor=pointer]
+  - alert [ref=f1e310]

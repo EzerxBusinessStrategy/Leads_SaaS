@@ -1,0 +1,24 @@
+- generic [ref=f2e1]:
+  - button "Open Next.js Dev Tools" [ref=f2e288] [cursor=pointer]
+  - alert [ref=f2e292]: CRMS Workspace | Demo
+  - main [ref=f2e984]:
+    - generic [ref=f2e985]:
+      - generic [ref=f2e986]:
+        - generic [ref=f2e987]: C
+        - generic [ref=f2e988]:
+          - text: CRMS
+          - generic [ref=f2e989]: WORKSPACE SETUP
+      - generic [ref=f2e990]: STEP 4 OF 5
+      - paragraph [ref=f2e998]: INVITE TEAM
+      - heading "Bring your team along" [level=1] [ref=f2e1050]
+      - paragraph [ref=f2e1000]: Invite colleagues when you are ready.
+      - generic [ref=f2e1051]:
+        - generic [ref=f2e1052]:
+          - generic [ref=f2e1053]: Teammate email (optional)
+          - textbox "Teammate email (optional)" [ref=f2e1054]:
+            - /placeholder: teammate@company.com
+        - paragraph [ref=f2e1055]: This preview does not send invitations. You can add people later in Settings.
+      - generic [ref=f2e1011]:
+        - button "Back" [ref=f2e1022] [cursor=pointer]
+        - button "Continue →" [active] [ref=f2e1013] [cursor=pointer]
+      - paragraph [ref=f2e1014]: SIMULATED SETUP · No tenant is created or configured.

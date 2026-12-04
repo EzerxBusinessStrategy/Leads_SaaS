@@ -1,0 +1,224 @@
+- generic [active] [ref=f1e1]:
+  - generic [ref=f1e2]:
+    - complementary "Main navigation" [ref=f1e3]:
+      - link "CRMS workspace home" [ref=f1e4] [cursor=pointer]:
+        - /url: /dashboard
+        - generic [ref=f1e5]: C
+        - generic [ref=f1e6]:
+          - strong [ref=f1e7]: CRMS
+          - generic [ref=f1e8]: COMPANY WORKSPACE
+      - generic [ref=f1e9]: WORKSPACE
+      - generic [ref=f1e10]:
+        - generic [ref=f1e11]: AH
+        - combobox "Demo workspace" [ref=f1e12]:
+          - option "Aster Health Systems" [selected]
+          - option "Orchard Systems"
+      - generic [ref=f1e13]:
+        - generic [ref=f1e14]: Growth plan
+        - generic [ref=f1e15]: DEMO
+      - navigation [ref=f1e17]:
+        - generic [ref=f1e18]:
+          - generic [ref=f1e19]: OVERVIEW
+          - button "Dashboard" [ref=f1e21] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e22]: ⌂
+          - button "Leads" [ref=f1e25] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e26]: ↗
+        - generic [ref=f1e29]:
+          - generic [ref=f1e30]: DOCUMENTS
+          - link "Introduction" [ref=f1e32] [cursor=pointer]:
+            - /url: /sales-documents/introductions
+            - generic [aria-hidden] [ref=f1e33]: ⚑
+          - link "Quotations" [ref=f1e36] [cursor=pointer]:
+            - /url: /sales-documents/quotations
+            - generic [aria-hidden] [ref=f1e37]: ▤
+          - link "Proforma" [ref=f1e40] [cursor=pointer]:
+            - /url: /sales-documents/proforma-invoices
+            - generic [aria-hidden] [ref=f1e41]: ▤
+          - link "Tax invoice" [ref=f1e44] [cursor=pointer]:
+            - /url: /sales-documents/tax-invoices
+            - generic [aria-hidden] [ref=f1e45]: ▤
+          - link "Credit notes" [ref=f1e48] [cursor=pointer]:
+            - /url: /sales-documents/credit-notes
+            - generic [aria-hidden] [ref=f1e49]: ▤
+          - link "E-Invoice" [ref=f1e52] [cursor=pointer]:
+            - /url: /operations/e-invoice
+            - generic [aria-hidden] [ref=f1e53]: ▤
+          - link "E-Waybill" [ref=f1e56] [cursor=pointer]:
+            - /url: /operations/e-way-bill
+            - generic [aria-hidden] [ref=f1e57]: ▣
+        - generic [ref=f1e59]:
+          - generic [ref=f1e60]: OPERATIONS
+          - link "Challan" [ref=f1e62] [cursor=pointer]:
+            - /url: /operations/delivery-challans
+            - generic [aria-hidden] [ref=f1e63]: ▣
+          - link "Order tracking" [ref=f1e66] [cursor=pointer]:
+            - /url: /operations/order-tracking
+            - generic [aria-hidden] [ref=f1e67]: ⌖
+          - link "Serials & warranty" [ref=f1e70] [cursor=pointer]:
+            - /url: /operations/warranty
+            - generic [aria-hidden] [ref=f1e71]: ◎
+        - generic [ref=f1e73]:
+          - generic [ref=f1e74]: INSIGHTS
+          - button "Global search" [ref=f1e76] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e77]: ⌕
+          - button "Analysis" [ref=f1e80] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e81]: ▥
+        - generic [ref=f1e84]:
+          - generic [ref=f1e85]: ADMIN
+          - button "Admin" [ref=f1e87] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e88]: ♙
+        - generic [ref=f1e91]:
+          - generic [ref=f1e92]: CUSTOMERS
+          - button "Customers" [ref=f1e94] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e95]: ▣
+        - generic [ref=f1e98]:
+          - generic [ref=f1e99]: FINANCE
+          - button "Finance" [ref=f1e101] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e102]: ₹
+        - generic [ref=f1e105]:
+          - generic [ref=f1e106]: SETTINGS
+          - button "Settings" [ref=f1e108] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e109]: ⚙
+      - generic [ref=f1e112]:
+        - generic [ref=f1e113]:
+          - generic [ref=f1e114]: "?"
+          - generic [ref=f1e115]:
+            - strong [ref=f1e116]: Need a hand?
+            - generic [ref=f1e117]: Open the help center
+          - button "Open help center" [ref=f1e118] [cursor=pointer]: ↗
+        - generic [ref=f1e119]: Preview only · changes reset on refresh
+    - generic [ref=f1e120]:
+      - banner [ref=f1e121]:
+        - generic [ref=f1e122]:
+          - generic [ref=f1e123]: Documents
+          - generic [ref=f1e124]: /
+          - strong [ref=f1e125]: Introduction
+        - generic [ref=f1e126]:
+          - generic [ref=f1e128]:
+            - generic [aria-hidden] [ref=f1e129]: ⌕
+            - textbox "Search workspace" [ref=f1e130]
+            - generic [ref=f1e131]: ⌘ K
+          - button "Notifications" [ref=f1e133] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e134]: ♧
+          - button "Create" [ref=f1e136] [cursor=pointer]: ＋ Create
+          - button "AS Aarav Shah Company admin" [ref=f1e138] [cursor=pointer]:
+            - generic [ref=f1e139]: AS
+            - generic [ref=f1e140]:
+              - strong [ref=f1e141]: Aarav Shah
+              - generic [ref=f1e142]: Company admin
+            - generic [aria-hidden] [ref=f1e143]: ⌄
+      - main [ref=f1e144]:
+        - generic [ref=f1e145]:
+          - strong [ref=f1e147]: DEMO WORKSPACE
+          - generic [ref=f1e148]: Fictional records · changes reset when you refresh or close this page.
+          - button "View setup preview" [ref=f1e149] [cursor=pointer]: View setup preview →
+        - generic [ref=f1e150]:
+          - generic [ref=f1e151]:
+            - paragraph [ref=f1e152]: SALES DOCUMENTS
+            - heading "Introductions" [level=1] [ref=f1e153]
+            - paragraph [ref=f1e154]: Share a relevant product introduction with a prospect.
+          - button "＋ New introduction" [ref=f1e156] [cursor=pointer]
+        - generic [ref=f1e157]:
+          - generic [ref=f1e158]:
+            - generic [ref=f1e159]:
+              - strong [ref=f1e160]: "1"
+              - text: records · Updated just now
+            - generic [ref=f1e161]:
+              - generic [ref=f1e162]:
+                - generic [aria-hidden] [ref=f1e163]: ⌕
+                - textbox "Search Introductions" [ref=f1e164]:
+                  - /placeholder: Search introductions
+              - generic [ref=f1e165]:
+                - generic [ref=f1e166]: Filter by status
+                - combobox "Filter by status" [ref=f1e167]:
+                  - option "All statuses" [selected]
+                  - option "Viewed"
+              - button "Export" [ref=f1e168] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f1e169]: ↓
+                - text: Export
+          - table [ref=f1e171]:
+            - rowgroup [ref=f1e172]:
+              - row [ref=f1e173]:
+                - columnheader "Name" [ref=f1e174]
+                - columnheader "Status" [ref=f1e175]
+                - columnheader "Owner" [ref=f1e176]
+                - columnheader "Amount" [ref=f1e177]
+                - columnheader "Updated" [ref=f1e178]
+                - columnheader "Actions" [ref=f1e179]
+            - rowgroup [ref=f1e181]:
+              - row [ref=f1e182] [cursor=pointer]:
+                - cell [ref=f1e183]:
+                  - button "I CareTrack Pro overview IN-0061 · Product introduction · Northstar Medical" [ref=f1e184]:
+                    - generic [ref=f1e185]: I
+                    - generic [ref=f1e186]:
+                      - strong [ref=f1e187]: CareTrack Pro overview
+                      - generic [ref=f1e188]: IN-0061 · Product introduction · Northstar Medical
+                - cell "Viewed" [ref=f1e189]
+                - cell "Aarav Shah" [ref=f1e191]
+                - cell "—" [ref=f1e192]
+                - cell "Today" [ref=f1e193]
+                - cell [ref=f1e194]:
+                  - button "Open CareTrack Pro overview" [ref=f1e195]: ···
+          - generic [ref=f1e196]:
+            - generic [ref=f1e197]: Showing 1–1 of 1
+            - generic [ref=f1e198]:
+              - button "Previous" [disabled] [ref=f1e199]
+              - generic [ref=f1e200]: 1 / 1
+              - button "Next" [disabled] [ref=f1e201]
+        - paragraph [ref=f1e202]: Showing illustrative records only. Business rules, approvals and document issuance require connected services.
+        - generic [ref=f1e203]:
+          - generic [ref=f1e204]:
+            - generic [ref=f1e205]:
+              - paragraph [ref=f1e206]: CONNECTED RECORDS
+              - heading "Commercial record chain" [level=2] [ref=f1e207]
+            - generic [ref=f1e208]: DEMO
+          - generic [ref=f1e209]:
+            - button "1 Lead LD-2481 · Northstar Medical →" [ref=f1e210] [cursor=pointer]:
+              - generic [ref=f1e211]: "1"
+              - generic [ref=f1e212]:
+                - strong [ref=f1e213]: Lead
+                - generic [ref=f1e214]: LD-2481 · Northstar Medical
+              - generic [ref=f1e215]: →
+            - button "2 Lead LD-2476 · Meridian Diagnostics →" [ref=f1e216] [cursor=pointer]:
+              - generic [ref=f1e217]: "2"
+              - generic [ref=f1e218]:
+                - strong [ref=f1e219]: Lead
+                - generic [ref=f1e220]: LD-2476 · Meridian Diagnostics
+              - generic [ref=f1e221]: →
+            - button "3 Lead LD-2469 · Orchard Health Group →" [ref=f1e222] [cursor=pointer]:
+              - generic [ref=f1e223]: "3"
+              - generic [ref=f1e224]:
+                - strong [ref=f1e225]: Lead
+                - generic [ref=f1e226]: LD-2469 · Orchard Health Group
+              - generic [ref=f1e227]: →
+            - button "4 Lead LD-2458 · Axis Industrial Care →" [ref=f1e228] [cursor=pointer]:
+              - generic [ref=f1e229]: "4"
+              - generic [ref=f1e230]:
+                - strong [ref=f1e231]: Lead
+                - generic [ref=f1e232]: LD-2458 · Axis Industrial Care
+              - generic [ref=f1e233]: →
+            - button "5 Lead LD-2442 · Cedar Valley Hospital →" [ref=f1e234] [cursor=pointer]:
+              - generic [ref=f1e235]: "5"
+              - generic [ref=f1e236]:
+                - strong [ref=f1e237]: Lead
+                - generic [ref=f1e238]: LD-2442 · Cedar Valley Hospital
+              - generic [ref=f1e239]: →
+            - button "6 Lead LD-2435 · Bluepeak Diagnostics →" [ref=f1e240] [cursor=pointer]:
+              - generic [ref=f1e241]: "6"
+              - generic [ref=f1e242]:
+                - strong [ref=f1e243]: Lead
+                - generic [ref=f1e244]: LD-2435 · Bluepeak Diagnostics
+              - generic [ref=f1e245]: →
+            - button "7 Quotation QT-1182 · Northstar Medical · CareTrack Pro →" [ref=f1e246] [cursor=pointer]:
+              - generic [ref=f1e247]: "7"
+              - generic [ref=f1e248]:
+                - strong [ref=f1e249]: Quotation
+                - generic [ref=f1e250]: QT-1182 · Northstar Medical · CareTrack Pro
+              - generic [ref=f1e251]: →
+            - button "8 Proforma invoice PI-0741 · Meridian Diagnostics · Annual plan →" [ref=f1e252] [cursor=pointer]:
+              - generic [ref=f1e253]: "8"
+              - generic [ref=f1e254]:
+                - strong [ref=f1e255]: Proforma invoice
+                - generic [ref=f1e256]: PI-0741 · Meridian Diagnostics · Annual plan
+              - generic [ref=f1e257]: →
+  - button "Open Next.js Dev Tools" [ref=f1e263] [cursor=pointer]

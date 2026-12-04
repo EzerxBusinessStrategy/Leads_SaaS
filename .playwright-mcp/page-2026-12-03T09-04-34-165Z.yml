@@ -1,0 +1,221 @@
+- generic [ref=f1e1]:
+  - button "Open Next.js Dev Tools" [ref=f1e8] [cursor=pointer]
+  - alert [ref=f1e199]
+  - generic [ref=f1e278]:
+    - complementary "Main navigation" [ref=f1e279]:
+      - link "CRMS workspace home" [ref=f1e280] [cursor=pointer]:
+        - /url: /dashboard
+        - generic [ref=f1e281]: C
+        - generic [ref=f1e282]:
+          - strong [ref=f1e283]: CRMS
+          - generic [ref=f1e284]: COMPANY WORKSPACE
+      - generic [ref=f1e285]: WORKSPACE
+      - generic [ref=f1e286]:
+        - generic [ref=f1e287]: AH
+        - combobox "Demo workspace" [ref=f1e288]:
+          - option "Aster Health Systems" [selected]
+          - option "Orchard Systems"
+      - generic [ref=f1e289]:
+        - generic [ref=f1e290]: Growth plan
+        - generic [ref=f1e291]: DEMO
+      - navigation [ref=f1e293]:
+        - generic [ref=f1e294]:
+          - generic [ref=f1e295]: OVERVIEW
+          - button "Dashboard" [ref=f1e297] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e298]: ⌂
+          - button "Leads" [ref=f1e301] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e302]: ↗
+          - link "Leads journey" [ref=f1e306] [cursor=pointer]:
+            - /url: /lead-journey
+            - generic [aria-hidden] [ref=f1e307]: ↗
+        - generic [ref=f1e309]:
+          - generic [ref=f1e310]: DOCUMENTS
+          - link "Introduction" [ref=f1e312] [cursor=pointer]:
+            - /url: /sales-documents/introductions
+            - generic [aria-hidden] [ref=f1e313]: ⚑
+          - link "Quotations" [ref=f1e316] [cursor=pointer]:
+            - /url: /sales-documents/quotations
+            - generic [aria-hidden] [ref=f1e317]: ▤
+          - link "Proforma" [ref=f1e320] [cursor=pointer]:
+            - /url: /sales-documents/proforma-invoices
+            - generic [aria-hidden] [ref=f1e321]: ▤
+          - link "E-Waybill" [ref=f1e324] [cursor=pointer]:
+            - /url: /operations/e-way-bill
+            - generic [aria-hidden] [ref=f1e325]: ▣
+          - generic [ref=f1e327]:
+            - button "E-Invoice" [expanded] [ref=f1e328] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f1e329]: ₹
+            - generic [ref=f1e332]:
+              - link "Generate" [ref=f1e333] [cursor=pointer]:
+                - /url: /operations/e-invoice/generate
+              - link "Existing" [ref=f1e334] [cursor=pointer]:
+                - /url: /operations/e-invoice
+          - button "Tax invoice" [ref=f1e336] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e337]: ▤
+        - generic [ref=f1e340]:
+          - generic [ref=f1e341]: OPERATIONS
+          - link "Challan" [ref=f1e343] [cursor=pointer]:
+            - /url: /operations/delivery-challans
+            - generic [aria-hidden] [ref=f1e344]: ▣
+          - link "Order tracking" [ref=f1e347] [cursor=pointer]:
+            - /url: /operations/order-tracking
+            - generic [aria-hidden] [ref=f1e348]: ⌖
+          - link "Serials & warranty" [ref=f1e351] [cursor=pointer]:
+            - /url: /operations/warranty
+            - generic [aria-hidden] [ref=f1e352]: ◎
+        - generic [ref=f1e354]:
+          - generic [ref=f1e355]: INSIGHTS
+          - link "Global search" [ref=f1e357] [cursor=pointer]:
+            - /url: /global-search
+            - generic [aria-hidden] [ref=f1e358]: ⌕
+          - button "Analysis" [ref=f1e361] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e362]: ▥
+        - generic [ref=f1e365]:
+          - generic [ref=f1e366]: ADMIN
+          - button "Admin" [ref=f1e368] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e369]: ♙
+        - generic [ref=f1e372]:
+          - generic [ref=f1e373]: CUSTOMERS
+          - button "Customers" [ref=f1e375] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e376]: ▣
+        - generic [ref=f1e379]:
+          - generic [ref=f1e380]: FINANCE
+          - button "Finance" [ref=f1e382] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e383]: ¤
+        - generic [ref=f1e386]:
+          - generic [ref=f1e387]: SETTINGS
+          - button "Settings" [ref=f1e389] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e390]: ⚙
+      - generic [ref=f1e393]:
+        - generic [ref=f1e394]:
+          - generic [ref=f1e395]: "?"
+          - generic [ref=f1e396]:
+            - strong [ref=f1e397]: Need a hand?
+            - generic [ref=f1e398]: Open the help center
+          - button "Open help center" [ref=f1e399] [cursor=pointer]: ↗
+        - generic [ref=f1e400]: Preview only · demo records reset on refresh
+    - generic [ref=f1e401]:
+      - banner [ref=f1e402]:
+        - button "Open navigation" [ref=f1e531] [cursor=pointer]: ☰
+        - generic [ref=f1e403]:
+          - generic [ref=f1e405]: /
+          - strong [ref=f1e406]: Existing
+        - generic [ref=f1e407]:
+          - generic [aria-hidden] [ref=f1e410]: ⌕
+          - button "Notifications" [ref=f1e414] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e415]: ♧
+          - button "AS" [ref=f1e532] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e423]: ⌄
+      - main [ref=f1e424]:
+        - generic [ref=f1e425]:
+          - strong [ref=f1e427]: DEMO WORKSPACE
+          - generic [ref=f1e428]: Demo records reset on refresh; user access and appearance settings sync across this browser's tabs.
+          - button "View setup preview" [ref=f1e429] [cursor=pointer]: View setup preview →
+        - generic [ref=f1e533]:
+          - generic [ref=f1e534]:
+            - paragraph [ref=f1e535]: OPERATIONS
+            - heading "E-Invoice" [level=1] [ref=f1e536]
+            - paragraph [ref=f1e537]: Review the illustrative electronic invoice queue.
+          - button "＋ New e-invoice" [ref=f1e539] [cursor=pointer]
+        - generic [ref=f1e540]:
+          - generic [ref=f1e541]:
+            - generic [ref=f1e542]:
+              - strong [ref=f1e543]: "2"
+              - text: records · Updated just now
+            - generic [ref=f1e544]:
+              - generic [ref=f1e545]:
+                - generic [aria-hidden] [ref=f1e546]: ⌕
+                - textbox "Search E-Invoice" [ref=f1e547]:
+                  - /placeholder: Search e-invoice
+              - generic [ref=f1e548]:
+                - generic [ref=f1e549]: Filter by status
+                - combobox "Filter by status" [ref=f1e550]:
+                  - option "All statuses" [selected]
+                  - option "Saved"
+                  - option "Ready for review"
+              - button "Export" [ref=f1e551] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f1e552]: ↓
+                - text: Export
+          - table [ref=f1e554]:
+            - rowgroup [ref=f1e555]:
+              - row [ref=f1e556]:
+                - columnheader "Name" [ref=f1e557]
+                - columnheader "Status" [ref=f1e558]
+            - rowgroup [ref=f1e559]:
+              - row [ref=f1e560] [cursor=pointer]:
+                - cell [ref=f1e561]:
+                  - button "E Northstar Medical · CareTrack Pro EI-481799 · E-Invoice copies linked to TI-0314" [active] [ref=f1e562]:
+                    - generic [ref=f1e563]: E
+                    - generic [ref=f1e564]:
+                      - strong [ref=f1e565]: Northstar Medical · CareTrack Pro
+                      - generic [ref=f1e566]: EI-481799 · E-Invoice copies linked to TI-0314
+                - cell "Saved" [ref=f1e567]
+              - row [ref=f1e569] [cursor=pointer]:
+                - cell [ref=f1e570]:
+                  - button "E Northstar Medical · TI-0314 EI-0314 · E-Invoice submission" [ref=f1e571]:
+                    - generic [ref=f1e572]: E
+                    - generic [ref=f1e573]:
+                      - strong [ref=f1e574]: Northstar Medical · TI-0314
+                      - generic [ref=f1e575]: EI-0314 · E-Invoice submission
+                - cell "Ready for review" [ref=f1e576]
+          - generic [ref=f1e578]:
+            - generic [ref=f1e579]: Showing 1–2 of 2
+            - generic [ref=f1e580]:
+              - button "Previous" [disabled] [ref=f1e581]
+              - generic [ref=f1e582]: 1 / 1
+              - button "Next" [disabled] [ref=f1e583]
+        - paragraph [ref=f1e584]: Showing illustrative records only. Business rules, approvals and document issuance require connected services.
+    - dialog "Northstar Medical · CareTrack Pro" [ref=f1e586]:
+      - button "Close details" [ref=f1e587] [cursor=pointer]: ×
+      - paragraph [ref=f1e588]: E-INVOICE · EI-481799
+      - heading "Northstar Medical · CareTrack Pro" [level=2] [ref=f1e589]
+      - paragraph [ref=f1e590]: E-Invoice copies linked to TI-0314
+      - generic [ref=f1e591]:
+        - generic [ref=f1e592]: Saved
+        - button "Advance demo status →" [ref=f1e593] [cursor=pointer]
+      - generic [ref=f1e594]:
+        - generic [ref=f1e595]:
+          - term [ref=f1e596]: Owner
+          - definition [ref=f1e597]: Aarav Shah
+        - generic [ref=f1e598]:
+          - term [ref=f1e599]: Illustrative value
+          - definition [ref=f1e600]: ₹2,48,000
+        - generic [ref=f1e601]:
+          - term [ref=f1e602]: Last updated
+          - definition [ref=f1e603]: Just now
+        - generic [ref=f1e604]:
+          - term [ref=f1e605]: Workspace
+          - definition [ref=f1e606]: Current demo tenant
+      - generic [ref=f1e607]:
+        - heading "E-Invoice registration" [level=3] [ref=f1e608]
+        - generic [ref=f1e609]:
+          - generic [ref=f1e610]:
+            - term [ref=f1e611]: Linked tax invoice
+            - definition [ref=f1e612]: TI-0314
+          - generic [ref=f1e613]:
+            - term [ref=f1e614]: Tax invoice record ID
+            - definition [ref=f1e615]: TI-0314
+          - generic [ref=f1e616]:
+            - term [ref=f1e617]: Customer
+            - definition [ref=f1e618]: Northstar Medical · CareTrack Pro
+          - generic [ref=f1e619]:
+            - term [ref=f1e620]: Tax invoice date
+            - definition [ref=f1e621]: Not available
+          - generic [ref=f1e622]:
+            - term [ref=f1e623]: Attached copies
+            - definition [ref=f1e624]: crms-einvoice-check.pdf
+          - generic [ref=f1e625]:
+            - term [ref=f1e626]: Notes
+            - definition [ref=f1e627]: —
+      - generic [ref=f1e628]:
+        - heading "Activity timeline" [level=3] [ref=f1e629]
+        - paragraph [ref=f1e632]:
+          - text: Record created in demo workspace
+          - generic [ref=f1e633]: 24 Nov 2026 · 09:30
+        - paragraph [ref=f1e636]:
+          - text: "Status: Saved"
+          - generic [ref=f1e637]: Today · 10:42
+        - paragraph [ref=f1e640]:
+          - text: Commercial history is illustrative
+          - generic [ref=f1e641]: Today · 10:42
+      - generic [ref=f1e642]: This record is fictional. Changes reset when you refresh the page.

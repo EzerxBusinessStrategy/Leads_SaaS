@@ -1,0 +1,204 @@
+- generic [active] [ref=f8e1]:
+  - generic [ref=f8e12]:
+    - complementary "Main navigation" [ref=f8e13]:
+      - link "CRMS workspace home" [ref=f8e14] [cursor=pointer]:
+        - /url: /dashboard
+        - generic [ref=f8e15]: C
+        - generic [ref=f8e16]:
+          - strong [ref=f8e17]: CRMS
+          - generic [ref=f8e18]: COMPANY WORKSPACE
+      - generic [ref=f8e19]: WORKSPACE
+      - generic [ref=f8e20]:
+        - generic [ref=f8e21]: AH
+        - combobox "Demo workspace" [ref=f8e22]:
+          - option "Aster Health Systems" [selected]
+          - option "Orchard Systems"
+      - generic [ref=f8e23]:
+        - generic [ref=f8e24]: Growth plan
+        - generic [ref=f8e25]: DEMO
+      - navigation [ref=f8e27]:
+        - generic [ref=f8e28]:
+          - generic [ref=f8e29]: OVERVIEW
+          - button "Dashboard" [ref=f8e31] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f8e32]: ⌂
+          - button "Leads" [ref=f8e35] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f8e36]: ↗
+          - link "Leads journey" [ref=f8e40] [cursor=pointer]:
+            - /url: /lead-journey
+            - generic [aria-hidden] [ref=f8e41]: ↗
+        - generic [ref=f8e43]:
+          - generic [ref=f8e44]: DOCUMENTS
+          - link "Introduction" [ref=f8e46] [cursor=pointer]:
+            - /url: /sales-documents/introductions
+            - generic [aria-hidden] [ref=f8e47]: ⚑
+          - link "Quotations" [ref=f8e50] [cursor=pointer]:
+            - /url: /sales-documents/quotations
+            - generic [aria-hidden] [ref=f8e51]: ▤
+          - link "Proforma" [ref=f8e54] [cursor=pointer]:
+            - /url: /sales-documents/proforma-invoices
+            - generic [aria-hidden] [ref=f8e55]: ▤
+          - link "E-Invoice" [ref=f8e58] [cursor=pointer]:
+            - /url: /operations/e-invoice
+            - generic [aria-hidden] [ref=f8e59]: ▤
+          - link "E-Waybill" [ref=f8e62] [cursor=pointer]:
+            - /url: /operations/e-way-bill
+            - generic [aria-hidden] [ref=f8e63]: ▣
+          - generic [ref=f8e65]:
+            - button "Tax invoice" [expanded] [ref=f8e66] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f8e67]: ▤
+            - generic [ref=f8e70]:
+              - link "Generate" [ref=f8e71] [cursor=pointer]:
+                - /url: /sales-documents/tax-invoices/generate
+              - link "Existing" [ref=f8e72] [cursor=pointer]:
+                - /url: /sales-documents/tax-invoices
+              - link "Credit note" [ref=f8e73] [cursor=pointer]:
+                - /url: /sales-documents/credit-notes
+              - link "Payment" [ref=f8e74] [cursor=pointer]:
+                - /url: /finance/payments
+        - generic [ref=f8e75]:
+          - generic [ref=f8e76]: OPERATIONS
+          - link "Challan" [ref=f8e78] [cursor=pointer]:
+            - /url: /operations/delivery-challans
+            - generic [aria-hidden] [ref=f8e79]: ▣
+          - link "Order tracking" [ref=f8e82] [cursor=pointer]:
+            - /url: /operations/order-tracking
+            - generic [aria-hidden] [ref=f8e83]: ⌖
+          - link "Serials & warranty" [ref=f8e86] [cursor=pointer]:
+            - /url: /operations/warranty
+            - generic [aria-hidden] [ref=f8e87]: ◎
+        - generic [ref=f8e89]:
+          - generic [ref=f8e90]: INSIGHTS
+          - link "Global search" [ref=f8e92] [cursor=pointer]:
+            - /url: /global-search
+            - generic [aria-hidden] [ref=f8e93]: ⌕
+          - button "Analysis" [ref=f8e96] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f8e97]: ▥
+        - generic [ref=f8e100]:
+          - generic [ref=f8e101]: ADMIN
+          - button "Admin" [ref=f8e103] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f8e104]: ♙
+        - generic [ref=f8e107]:
+          - generic [ref=f8e108]: CUSTOMERS
+          - button "Customers" [ref=f8e110] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f8e111]: ▣
+        - generic [ref=f8e114]:
+          - generic [ref=f8e115]: FINANCE
+          - button "Finance" [ref=f8e117] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f8e118]: ¤
+        - generic [ref=f8e121]:
+          - generic [ref=f8e122]: SETTINGS
+          - button "Settings" [ref=f8e124] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f8e125]: ⚙
+      - generic [ref=f8e128]:
+        - generic [ref=f8e129]:
+          - generic [ref=f8e130]: "?"
+          - generic [ref=f8e131]:
+            - strong [ref=f8e132]: Need a hand?
+            - generic [ref=f8e133]: Open the help center
+          - button "Open help center" [ref=f8e134] [cursor=pointer]: ↗
+        - generic [ref=f8e135]: Preview only · demo records reset on refresh
+    - generic [ref=f8e136]:
+      - banner [ref=f8e137]:
+        - generic [ref=f8e138]:
+          - generic [ref=f8e139]: Tax invoice
+          - generic [ref=f8e140]: /
+          - strong [ref=f8e141]: Credit note
+        - generic [ref=f8e142]:
+          - generic [ref=f8e144]:
+            - generic [aria-hidden] [ref=f8e145]: ⌕
+            - textbox "Search workspace" [ref=f8e146]
+            - generic [ref=f8e147]: ⌘ K
+          - button "Notifications" [ref=f8e149] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f8e150]: ♧
+          - button "AS Aarav Shah Company admin" [ref=f8e153] [cursor=pointer]:
+            - generic [ref=f8e154]: AS
+            - generic [ref=f8e155]:
+              - strong [ref=f8e156]: Aarav Shah
+              - generic [ref=f8e157]: Company admin
+            - generic [aria-hidden] [ref=f8e158]: ⌄
+      - main [ref=f8e159]:
+        - generic [ref=f8e160]:
+          - strong [ref=f8e162]: DEMO WORKSPACE
+          - generic [ref=f8e163]: Demo records reset on refresh; user access and appearance settings sync across this browser's tabs.
+          - button "View setup preview" [ref=f8e164] [cursor=pointer]: View setup preview →
+        - generic [ref=f8e303]:
+          - heading "Credit notes" [level=1] [ref=f8e304]
+          - paragraph [ref=f8e305]: Demo records reset when the page is refreshed.
+        - generic [ref=f8e306]:
+          - generic [ref=f8e307]:
+            - generic [ref=f8e308]: Total deduction
+            - strong [ref=f8e309]: ₹13,750.75
+            - generic [ref=f8e310]: Filtered demo records
+          - generic [ref=f8e311]:
+            - generic [ref=f8e312]: Count
+            - strong [ref=f8e313]: "2"
+            - generic [ref=f8e314]: Credit notes in filter
+        - generic [ref=f8e315]:
+          - generic [ref=f8e316]:
+            - heading "Credit notes (2)" [level=2] [ref=f8e317]:
+              - text: Credit notes
+              - generic [ref=f8e318]: (2)
+            - generic [ref=f8e319]:
+              - button "Add credit note draft" [ref=f8e320] [cursor=pointer]
+              - button "Clear" [ref=f8e321] [cursor=pointer]
+          - generic [ref=f8e322]:
+            - generic [ref=f8e323]:
+              - generic [ref=f8e324]: Search
+              - textbox "Search" [ref=f8e325]:
+                - /placeholder: Credit note, invoice or customer
+            - generic [ref=f8e326]:
+              - generic [ref=f8e327]: Financial year
+              - combobox "Financial year" [ref=f8e328]:
+                - option "All years" [selected]
+                - option "2027-2028"
+                - option "2026-2027"
+                - option "2025-2026"
+                - option "2024-2025"
+                - option "2023-2024"
+                - option "2022-2023"
+                - option "2021-2022"
+                - option "2020-2021"
+            - generic [ref=f8e329]:
+              - generic [ref=f8e330]: CN date from
+              - textbox "CN date from" [ref=f8e331]
+            - generic [ref=f8e332]:
+              - generic [ref=f8e333]: CN date to
+              - textbox "CN date to" [ref=f8e334]
+          - paragraph [ref=f8e335]: Dates reflect when demo records were created. Existing records without a date are excluded when filtering by date.
+          - table [ref=f8e337]:
+            - rowgroup [ref=f8e338]:
+              - row [ref=f8e339]:
+                - columnheader "Credit note no." [ref=f8e340]
+                - columnheader "Created date" [ref=f8e341]
+                - columnheader "Customer / record" [ref=f8e342]
+                - columnheader "Details" [ref=f8e343]
+                - columnheader "Status" [ref=f8e344]
+                - columnheader "Deduction" [ref=f8e345]
+                - columnheader "Owner" [ref=f8e346]
+                - columnheader "Action" [ref=f8e347]
+            - rowgroup [ref=f8e348]:
+              - row [ref=f8e349] [cursor=pointer]:
+                - cell "CN-335661" [ref=f8e350]
+                - cell "2026-12-02" [ref=f8e351]
+                - cell "Northstar Medical · CareTrack Pro" [ref=f8e352]
+                - cell "TI-0314 · Demo adjustment" [ref=f8e353]
+                - cell "Draft" [ref=f8e354]
+                - cell "INR 1250.75" [ref=f8e355]
+                - cell "Finance team" [ref=f8e356]
+                - cell [ref=f8e357]:
+                  - button "View" [ref=f8e358]
+              - row [ref=f8e359] [cursor=pointer]:
+                - cell "CN-0022" [ref=f8e360]
+                - cell "Not available" [ref=f8e361]
+                - cell "Meridian Diagnostics · Service adjustment" [ref=f8e362]
+                - cell "Credit note · TI-0302" [ref=f8e363]
+                - cell "Draft" [ref=f8e364]
+                - cell "INR 12500" [ref=f8e365]
+                - cell "Finance team" [ref=f8e366]
+                - cell [ref=f8e367]:
+                  - button "View" [ref=f8e368]
+    - status [ref=f8e369]:
+      - generic [ref=f8e370]: ✓
+      - text: Credit note draft saved in this demo view
+  - button "Open Next.js Dev Tools" [ref=f8e8] [cursor=pointer]
+  - alert [ref=f8e222]

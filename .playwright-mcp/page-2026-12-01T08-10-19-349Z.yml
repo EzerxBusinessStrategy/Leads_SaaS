@@ -1,0 +1,395 @@
+- generic [ref=f1e1]:
+  - generic [ref=f1e12]:
+    - complementary "Main navigation" [ref=f1e13]:
+      - link "CRMS workspace home" [ref=f1e14] [cursor=pointer]:
+        - /url: /dashboard
+        - generic [ref=f1e15]: C
+        - generic [ref=f1e16]:
+          - strong [ref=f1e17]: CRMS
+          - generic [ref=f1e18]: COMPANY WORKSPACE
+      - generic [ref=f1e19]: WORKSPACE
+      - generic [ref=f1e20]:
+        - generic [ref=f1e21]: AH
+        - combobox "Demo workspace" [ref=f1e22]:
+          - option "Aster Health Systems" [selected]
+          - option "Orchard Systems"
+      - generic [ref=f1e23]:
+        - generic [ref=f1e24]: Growth plan
+        - generic [ref=f1e25]: DEMO
+      - navigation [ref=f1e27]:
+        - generic [ref=f1e28]:
+          - generic [ref=f1e29]: OVERVIEW
+          - button "Dashboard" [ref=f1e31] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e32]: ⌂
+          - generic [ref=f1e34]:
+            - button "Leads" [expanded] [ref=f1e35] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f1e36]: ↗
+            - generic [ref=f1e39]:
+              - link "All leads" [ref=f1e40] [cursor=pointer]:
+                - /url: /leads
+              - link "My leads" [ref=f1e41] [cursor=pointer]:
+                - /url: /leads/mine
+              - link "Follow-ups" [ref=f1e42] [cursor=pointer]:
+                - /url: /leads/follow-ups
+              - link "Pipeline" [ref=f1e43] [cursor=pointer]:
+                - /url: /leads/pipeline
+              - link "Recycle bin" [ref=f1e44] [cursor=pointer]:
+                - /url: /leads/recycle-bin
+        - generic [ref=f1e45]:
+          - generic [ref=f1e46]: DOCUMENTS
+          - link "Introduction" [ref=f1e48] [cursor=pointer]:
+            - /url: /sales-documents/introductions
+            - generic [aria-hidden] [ref=f1e49]: ⚑
+          - link "Quotations" [ref=f1e52] [cursor=pointer]:
+            - /url: /sales-documents/quotations
+            - generic [aria-hidden] [ref=f1e53]: ▤
+          - link "Proforma" [ref=f1e56] [cursor=pointer]:
+            - /url: /sales-documents/proforma-invoices
+            - generic [aria-hidden] [ref=f1e57]: ▤
+          - link "Tax invoice" [ref=f1e60] [cursor=pointer]:
+            - /url: /sales-documents/tax-invoices
+            - generic [aria-hidden] [ref=f1e61]: ▤
+          - link "Credit notes" [ref=f1e64] [cursor=pointer]:
+            - /url: /sales-documents/credit-notes
+            - generic [aria-hidden] [ref=f1e65]: ▤
+          - link "E-Invoice" [ref=f1e68] [cursor=pointer]:
+            - /url: /operations/e-invoice
+            - generic [aria-hidden] [ref=f1e69]: ▤
+          - link "E-Waybill" [ref=f1e72] [cursor=pointer]:
+            - /url: /operations/e-way-bill
+            - generic [aria-hidden] [ref=f1e73]: ▣
+        - generic [ref=f1e75]:
+          - generic [ref=f1e76]: OPERATIONS
+          - link "Challan" [ref=f1e78] [cursor=pointer]:
+            - /url: /operations/delivery-challans
+            - generic [aria-hidden] [ref=f1e79]: ▣
+          - link "Order tracking" [ref=f1e82] [cursor=pointer]:
+            - /url: /operations/order-tracking
+            - generic [aria-hidden] [ref=f1e83]: ⌖
+          - link "Serials & warranty" [ref=f1e86] [cursor=pointer]:
+            - /url: /operations/warranty
+            - generic [aria-hidden] [ref=f1e87]: ◎
+        - generic [ref=f1e89]:
+          - generic [ref=f1e90]: INSIGHTS
+          - link "Global search" [ref=f1e92] [cursor=pointer]:
+            - /url: /global-search
+            - generic [aria-hidden] [ref=f1e93]: ⌕
+          - button "Analysis" [ref=f1e96] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e97]: ▥
+        - generic [ref=f1e100]:
+          - generic [ref=f1e101]: ADMIN
+          - button "Admin" [ref=f1e103] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e104]: ♙
+        - generic [ref=f1e107]:
+          - generic [ref=f1e108]: CUSTOMERS
+          - button "Customers" [ref=f1e110] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e111]: ▣
+        - generic [ref=f1e114]:
+          - generic [ref=f1e115]: FINANCE
+          - button "Finance" [ref=f1e117] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e118]: ₹
+        - generic [ref=f1e121]:
+          - generic [ref=f1e122]: SETTINGS
+          - button "Settings" [ref=f1e124] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e125]: ⚙
+      - generic [ref=f1e128]:
+        - generic [ref=f1e129]:
+          - generic [ref=f1e130]: "?"
+          - generic [ref=f1e131]:
+            - strong [ref=f1e132]: Need a hand?
+            - generic [ref=f1e133]: Open the help center
+          - button "Open help center" [ref=f1e134] [cursor=pointer]: ↗
+        - generic [ref=f1e135]: Preview only · changes reset on refresh
+    - generic [ref=f1e136]:
+      - banner [ref=f1e137]:
+        - button "Open navigation" [ref=f1e351] [cursor=pointer]: ☰
+        - generic [ref=f1e138]:
+          - generic [ref=f1e140]: /
+          - strong [ref=f1e141]: All leads
+        - generic [ref=f1e142]:
+          - generic [aria-hidden] [ref=f1e145]: ⌕
+          - button "Notifications" [ref=f1e149] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e150]: ♧
+          - button "Create" [ref=f1e152] [cursor=pointer]: ＋ Create
+          - button "AS" [ref=f1e352] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e159]: ⌄
+      - main [ref=f1e160]:
+        - generic [ref=f1e161]:
+          - strong [ref=f1e163]: DEMO WORKSPACE
+          - generic [ref=f1e164]: Fictional records · changes reset when you refresh or close this page.
+          - button "View setup preview" [ref=f1e165] [cursor=pointer]: View setup preview →
+        - generic [ref=f1e167]:
+          - paragraph [ref=f1e168]: LEADS
+          - heading "All leads" [level=1] [ref=f1e169]
+          - paragraph [ref=f1e170]: Keep every opportunity moving with clear ownership and next steps.
+        - tablist "Lead views" [ref=f1e171]:
+          - tab "All leads" [selected] [ref=f1e172] [cursor=pointer]
+          - tab "My leads" [ref=f1e173] [cursor=pointer]
+          - tab "Follow-ups" [ref=f1e174] [cursor=pointer]
+          - tab "Pipeline" [ref=f1e175] [cursor=pointer]
+        - generic [ref=f1e176]:
+          - generic [ref=f1e177]:
+            - generic [ref=f1e178]:
+              - strong [ref=f1e179]: "6"
+              - text: leads · Updated just now
+            - generic [ref=f1e180]:
+              - generic [ref=f1e181]:
+                - generic [aria-hidden] [ref=f1e182]: ⌕
+                - textbox "Search leads" [ref=f1e183]:
+                  - /placeholder: Search name, email, phone...
+              - generic [ref=f1e184]:
+                - generic [ref=f1e185]: Filter by status
+                - combobox "Filter by status" [ref=f1e186]:
+                  - option "All statuses" [selected]
+                  - option "Negotiation"
+                  - option "Quotation"
+                  - option "Demonstration"
+                  - option "Qualified"
+                  - option "Contacted"
+                  - option "Pending"
+              - generic [ref=f1e187]:
+                - generic [ref=f1e188]: Filter by origin
+                - combobox "Filter by origin" [ref=f1e189]:
+                  - option "All origins" [selected]
+                  - option "Website"
+                  - option "Referral"
+                  - option "Event"
+                  - option "Partner"
+                  - option "Manual entry"
+              - generic [ref=f1e190]:
+                - generic [ref=f1e191]: Filter by created date
+                - combobox "Filter by created date" [ref=f1e192]:
+                  - option "All time" [selected]
+                  - option "Today"
+                  - option "Last 7 days"
+                  - option "Last 30 days"
+              - generic [ref=f1e193]:
+                - generic [ref=f1e194]: Filter by assigned user
+                - combobox "Filter by assigned user" [ref=f1e195]:
+                  - option "All users" [selected]
+                  - option "Aarav Shah"
+                  - option "Mira Patel"
+                  - option "Rohan Mehta"
+              - generic [ref=f1e196]:
+                - generic [ref=f1e197]: Rows per page
+                - combobox "Rows per page" [ref=f1e198]:
+                  - option "10 per page" [selected]
+                  - option "20 per page"
+                  - option "30 per page"
+                  - option "50 per page"
+                  - option "Show all"
+              - button "Clear" [ref=f1e199] [cursor=pointer]
+              - button "↓ Export" [ref=f1e200] [cursor=pointer]
+              - button "＋ Add lead" [ref=f1e201] [cursor=pointer]
+          - table [ref=f1e203]:
+            - rowgroup [ref=f1e204]:
+              - row [ref=f1e205]:
+                - columnheader "Lead ID" [ref=f1e206]
+                - columnheader "First name" [ref=f1e207]
+                - columnheader "Last name" [ref=f1e208]
+                - columnheader "Email" [ref=f1e209]
+                - columnheader "Phone" [ref=f1e210]
+                - columnheader "Purpose" [ref=f1e211]
+                - columnheader "Request for" [ref=f1e212]
+                - columnheader "Organization" [ref=f1e213]
+                - columnheader "Address" [ref=f1e214]
+                - columnheader "Created" [ref=f1e215]
+                - columnheader "WhatsApp" [ref=f1e216]
+                - columnheader "Country ISO" [ref=f1e217]
+                - columnheader "Origin" [ref=f1e218]
+                - columnheader "Assigned to" [ref=f1e219]
+                - columnheader "Status" [ref=f1e220]
+                - columnheader "Actions" [ref=f1e221]
+            - rowgroup [ref=f1e222]:
+              - row [ref=f1e397]:
+                - cell "LD-2481" [ref=f1e224]
+                - cell "Kavita" [ref=f1e225]
+                - cell "Rao" [ref=f1e226]
+                - cell "kavita.rao@northstarmed.demo" [ref=f1e227]
+                - cell "+91 98210 44021" [ref=f1e228]
+                - cell "Clinic workflow" [ref=f1e229]
+                - cell "CareTrack Pro" [ref=f1e230]
+                - cell "Northstar Medical" [ref=f1e231]
+                - cell "Aundh, Pune, Maharashtra" [ref=f1e232]
+                - cell "1 Dec 2026, 10:42 am" [ref=f1e233]
+                - cell "Sent" [ref=f1e234]
+                - cell "IN" [ref=f1e236]
+                - cell "Website" [ref=f1e237]
+                - cell "Aarav Shah" [ref=f1e238]
+                - cell "Negotiation" [ref=f1e239]
+                - cell [ref=f1e398]:
+                  - generic [ref=f1e399]:
+                    - button "Edit" [ref=f1e400] [cursor=pointer]
+                    - button "View" [ref=f1e401] [cursor=pointer]
+              - row [ref=f1e402]:
+                - cell "LD-2476" [ref=f1e244]
+                - cell "Sameer" [ref=f1e245]
+                - cell "Kulkarni" [ref=f1e246]
+                - cell "sameer.kulkarni@meridian.demo" [ref=f1e247]
+                - cell "+91 98220 31504" [ref=f1e248]
+                - cell "Diagnostic center setup" [ref=f1e249]
+                - cell "Annual subscription" [ref=f1e250]
+                - cell "Meridian Diagnostics" [ref=f1e251]
+                - cell "Andheri East, Mumbai, Maharashtra" [ref=f1e252]
+                - cell "1 Dec 2026, 9:18 am" [ref=f1e253]
+                - cell "Sent" [ref=f1e254]
+                - cell "IN" [ref=f1e256]
+                - cell "Referral" [ref=f1e257]
+                - cell "Mira Patel" [ref=f1e258]
+                - cell "Quotation" [ref=f1e259]
+                - cell [ref=f1e403]:
+                  - generic [ref=f1e404]:
+                    - button "Edit" [ref=f1e405] [cursor=pointer]
+                    - button "View" [ref=f1e406] [cursor=pointer]
+              - row [ref=f1e407]:
+                - cell "LD-2469" [ref=f1e264]
+                - cell "Rhea" [ref=f1e265]
+                - cell "Menon" [ref=f1e266]
+                - cell "rhea.menon@orchardhealth.demo" [ref=f1e267]
+                - cell "+91 98700 63815" [ref=f1e268]
+                - cell "Hospital group rollout" [ref=f1e269]
+                - cell "Multi-site plan" [ref=f1e270]
+                - cell "Orchard Health Group" [ref=f1e271]
+                - cell "College Road, Nashik, Maharashtra" [ref=f1e272]
+                - cell "30 Nov 2026, 3:26 pm" [ref=f1e273]
+                - cell "Not sent" [ref=f1e274]
+                - cell "IN" [ref=f1e276]
+                - cell "Event" [ref=f1e277]
+                - cell "Aarav Shah" [ref=f1e278]
+                - cell "Demonstration" [ref=f1e279]
+                - cell [ref=f1e408]:
+                  - generic [ref=f1e409]:
+                    - button "Edit" [ref=f1e410] [cursor=pointer]
+                    - button "View" [ref=f1e411] [cursor=pointer]
+              - row [ref=f1e412]:
+                - cell "LD-2458" [ref=f1e284]
+                - cell "Aditya" [ref=f1e285]
+                - cell "Deshmukh" [ref=f1e286]
+                - cell "aditya.d@axisindustrial.demo" [ref=f1e287]
+                - cell "+91 97660 42918" [ref=f1e288]
+                - cell "Employee health program" [ref=f1e289]
+                - cell "On-site onboarding" [ref=f1e290]
+                - cell "Axis Industrial Care" [ref=f1e291]
+                - cell "Hinjawadi, Pune, Maharashtra" [ref=f1e292]
+                - cell "30 Nov 2026, 11:05 am" [ref=f1e293]
+                - cell "Sent" [ref=f1e294]
+                - cell "IN" [ref=f1e296]
+                - cell "Website" [ref=f1e297]
+                - cell "Rohan Mehta" [ref=f1e298]
+                - cell "Qualified" [ref=f1e299]
+                - cell [ref=f1e413]:
+                  - generic [ref=f1e414]:
+                    - button "Edit" [ref=f1e415] [cursor=pointer]
+                    - button "View" [ref=f1e416] [cursor=pointer]
+              - row [ref=f1e417]:
+                - cell "LD-2442" [ref=f1e304]
+                - cell "Nisha" [ref=f1e305]
+                - cell "Shah" [ref=f1e306]
+                - cell "nisha.shah@cedarvalley.demo" [ref=f1e307]
+                - cell "+91 98900 12763" [ref=f1e308]
+                - cell "Hospital procurement" [ref=f1e309]
+                - cell "CareTrack Pro" [ref=f1e310]
+                - cell "Cedar Valley Hospital" [ref=f1e311]
+                - cell "Rajarampuri, Kolhapur, Maharashtra" [ref=f1e312]
+                - cell "24 Nov 2026, 1:40 pm" [ref=f1e313]
+                - cell "Not sent" [ref=f1e314]
+                - cell "IN" [ref=f1e316]
+                - cell "Partner" [ref=f1e317]
+                - cell "Mira Patel" [ref=f1e318]
+                - cell "Contacted" [ref=f1e319]
+                - cell [ref=f1e418]:
+                  - generic [ref=f1e419]:
+                    - button "Edit" [ref=f1e420] [cursor=pointer]
+                    - button "View" [ref=f1e421] [cursor=pointer]
+              - row [ref=f1e422]:
+                - cell "LD-2435" [ref=f1e324]
+                - cell "Imran" [ref=f1e325]
+                - cell "Patel" [ref=f1e326]
+                - cell "imran.patel@bluepeak.demo" [ref=f1e327]
+                - cell "+91 98250 78219" [ref=f1e328]
+                - cell "Diagnostic reporting" [ref=f1e329]
+                - cell "Annual subscription" [ref=f1e330]
+                - cell "Bluepeak Diagnostics" [ref=f1e331]
+                - cell "Athwa, Surat, Gujarat" [ref=f1e332]
+                - cell "23 Nov 2026, 4:12 pm" [ref=f1e333]
+                - cell "Sent" [ref=f1e334]
+                - cell "IN" [ref=f1e336]
+                - cell "Manual entry" [ref=f1e337]
+                - cell "Rohan Mehta" [ref=f1e338]
+                - cell "Pending" [ref=f1e339]
+                - cell [ref=f1e423]:
+                  - generic [ref=f1e424]:
+                    - button "Edit" [ref=f1e425] [cursor=pointer]
+                    - button "View" [ref=f1e426] [cursor=pointer]
+          - generic [ref=f1e343]:
+            - generic [ref=f1e344]: Showing 1–6 of 6
+            - generic [ref=f1e345]:
+              - button "Previous" [disabled] [ref=f1e346]
+              - generic [ref=f1e347]: 1 / 1
+              - button "Next" [disabled] [ref=f1e348]
+        - paragraph [ref=f1e349]: Showing illustrative records only. Business rules, approvals and document issuance require connected services.
+    - dialog "Edit lead" [ref=f1e428]:
+      - button "Close dialog" [ref=f1e429] [cursor=pointer]: ×
+      - paragraph [ref=f1e430]: DEMO RECORD
+      - heading "Edit lead" [level=2] [ref=f1e431]
+      - paragraph [ref=f1e432]: Update this lead in the demo workspace. Refreshing resets the preview.
+      - generic [ref=f1e433]:
+        - generic [ref=f1e434]:
+          - generic [ref=f1e435]:
+            - generic [ref=f1e436]: First name *
+            - textbox "First name *" [active] [ref=f1e437]: Kavita
+          - generic [ref=f1e438]:
+            - generic [ref=f1e439]: Last name *
+            - textbox "Last name *" [ref=f1e440]: Rao
+          - generic [ref=f1e441]:
+            - generic [ref=f1e442]: Email *
+            - textbox "Email *" [ref=f1e443]:
+              - /placeholder: name@company.com
+              - text: kavita.rao@northstarmed.demo
+          - generic [ref=f1e444]:
+            - generic [ref=f1e445]: Phone
+            - textbox "Phone" [ref=f1e446]:
+              - /placeholder: +91 98765 43210
+              - text: +91 98210 44021
+          - generic [ref=f1e447]:
+            - generic [ref=f1e448]: Purpose
+            - textbox "Purpose" [ref=f1e449]:
+              - /placeholder: What does the person need?
+              - text: Clinic workflow
+          - generic [ref=f1e450]:
+            - generic [ref=f1e451]: Request for
+            - textbox "Request for" [ref=f1e452]:
+              - /placeholder: Product or service
+              - text: CareTrack Pro
+          - generic [ref=f1e453]:
+            - generic [ref=f1e454]: Organization
+            - textbox "Organization" [ref=f1e455]:
+              - /placeholder: Company name
+              - text: Northstar Medical
+          - generic [ref=f1e456]:
+            - generic [ref=f1e457]: Address
+            - textbox "Address" [ref=f1e458]:
+              - /placeholder: City, state or full address
+              - text: Aundh, Pune, Maharashtra
+          - generic [ref=f1e459]:
+            - generic [ref=f1e460]: Country ISO
+            - textbox "Country ISO" [ref=f1e461]: IN
+          - generic [ref=f1e462]:
+            - generic [ref=f1e463]: Origin
+            - combobox "Origin" [ref=f1e464]:
+              - option "Manual entry"
+              - option "Website" [selected]
+              - option "Referral"
+              - option "Event"
+              - option "Partner"
+          - generic [ref=f1e465]:
+            - generic [ref=f1e466]: Assigned to
+            - combobox "Assigned to" [ref=f1e467]:
+              - option "Aarav Shah" [selected]
+              - option "Mira Patel"
+              - option "Rohan Mehta"
+        - generic [ref=f1e468]:
+          - button "Cancel" [ref=f1e469] [cursor=pointer]
+          - button "Save changes" [ref=f1e470] [cursor=pointer]
+  - button "Open Next.js Dev Tools" [ref=f1e8] [cursor=pointer]
+  - alert [ref=f1e350]

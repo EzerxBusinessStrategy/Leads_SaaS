@@ -18,6 +18,10 @@ import Link from "next/link";
 import { QuotationForm, QuotationsList } from "./QuotationPage";
 import { InvoiceRecords } from "./InvoiceRecords";
 import { CreditNoteForm } from "./CreditNoteForm";
+import { EInvoiceForm } from "./EInvoiceForm";
+import { DeliveryChallanPage } from "./DeliveryChallanPage";
+import { SalesOutreachPage } from "./SalesOutreachPage";
+import { OrderTrackingPage } from "./OrderTrackingPage";
 import { usePathname } from "next/navigation";
 import { Button } from "@crms/ui";
 import { useRouter } from "next/navigation";
@@ -48,6 +52,7 @@ import {
   type DemoFontId,
   type DemoWorkspaceUser,
   type DemoWorkspaceConfiguration,
+  type DemoOrderTrackingStageDefinition,
 } from "./demo-tenant-config";
 
 const currencyLocales: Record<DemoCurrencyCode, string> = {
@@ -114,9 +119,21 @@ function moduleForRecordKind(kind: string) {
   )
     return "sales-documents";
   if (["Payment", "Receipt"].includes(kind)) return "finance";
-  if (["E-Invoice", "E-Way Bill", "Delivery challan", "Order", "Warranty"].includes(kind))
+  if (
+    ["E-Invoice", "E-Waybill", "Delivery challan", "Order", "Order tracking", "Warranty"].includes(
+      kind,
+    )
+  )
     return "operations";
   return "unavailable";
+}
+
+function displayRecordKind(kind: string) {
+  return kind === "Introduction" ? "Sales Outreach" : kind;
+}
+
+function displayRecordKindLower(kind: string) {
+  return displayRecordKind(kind).toLowerCase();
 }
 
 function leadOwnerId(record: DemoRecord) {
@@ -236,11 +253,20 @@ export function WorkspaceApp() {
   const currentUser = demoAccountForTenant(signedInUsername, tenantIndex, workspaceConfig);
   const role = currentUser?.role ?? "Employee";
   const records = recordsByTenant[tenantIndex] ?? [];
+  const featureAccessModules = currentUser?.featurePaths?.flatMap((featurePath) => {
+    const group = groups.find((item) => item.items.some((entry) => entry.path === featurePath));
+    const entry = group?.items.find((item) => item.path === featurePath);
+    return group && entry ? [entry.moduleId ?? group.moduleId ?? group.id] : [];
+  });
   const effectiveModules = Array.from(
     new Set([
       "dashboard",
       ...modules.filter(
-        (moduleId) => role === "Company admin" || currentUser?.modules.includes(moduleId),
+        (moduleId) =>
+          role === "Company admin" ||
+          (currentUser?.featurePaths
+            ? featureAccessModules?.includes(moduleId)
+            : currentUser?.modules.includes(moduleId)),
       ),
     ]),
   );
@@ -262,6 +288,16 @@ export function WorkspaceApp() {
     .filter(
       (module, index, all) =>
         modules.includes(module.id) && all.findIndex((item) => item.id === module.id) === index,
+    );
+  const assignableFeatures = groups
+    .filter((group) => !["admin", "settings"].includes(group.id))
+    .flatMap((group) =>
+      group.items
+        .filter((item) => modules.includes(item.moduleId ?? group.moduleId ?? group.id))
+        .map((item) => ({ ...item, section: group.section })),
+    )
+    .filter(
+      (item, index, all) => all.findIndex((candidate) => candidate.path === item.path) === index,
     );
   const workspaceMembers: WorkspaceMember[] = [
     {
@@ -300,14 +336,21 @@ export function WorkspaceApp() {
             ?.items.find((item) => item.path === path)?.moduleId ??
           groups.find((group) => group.id === activeGroup)?.moduleId ??
           activeGroup);
-  const visibleNavGroups = groups.filter((group) => {
-    const moduleId = group.id === "global-search" ? "reports" : (group.moduleId ?? group.id);
-    const included =
-      (role === "Employee" && group.id === "settings") ||
-      effectiveModules.includes(moduleId) ||
-      group.items.some((item) => effectiveModules.includes(item.moduleId ?? moduleId));
-    return included && !(role === "Employee" && group.id === "admin");
-  });
+  const hasFeatureAccess = (groupId: string, featurePath: string, moduleId?: string) => {
+    if (role === "Company admin") return true;
+    if (groupId === "admin") return false;
+    if (groupId === "settings") return featurePath === "/settings/profile";
+    if (featurePath === "/dashboard") return true;
+    if (currentUser?.featurePaths) return currentUser.featurePaths.includes(featurePath);
+    const group = groups.find((item) => item.id === groupId);
+    return effectiveModules.includes(moduleId ?? group?.moduleId ?? groupId);
+  };
+  const visibleNavGroups = groups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => hasFeatureAccess(group.id, item.path, item.moduleId)),
+    }))
+    .filter((group) => group.items.length > 0);
   const isStarterPath = [
     "/login",
     "/activation",
@@ -375,6 +418,37 @@ export function WorkspaceApp() {
       },
     }));
 
+  const updateSalesOutreachSettings = (
+    updates: Partial<(typeof tenantConfiguration)["salesOutreach"]>,
+  ) => {
+    if (role !== "Company admin") return;
+    setWorkspaceConfig((current) => {
+      const configuration = current[tenantConfigIdValue] ?? tenantConfiguration;
+      return {
+        ...current,
+        [tenantConfigIdValue]: {
+          ...configuration,
+          salesOutreach: { ...configuration.salesOutreach, ...updates },
+        },
+      };
+    });
+  };
+
+  const saveOrderTrackingWorkflow = (workflow: DemoOrderTrackingStageDefinition[]) => {
+    if (role !== "Company admin" || !tenant.modules.includes("operations")) return;
+    setWorkspaceConfig((current) => {
+      const configuration = current[tenantConfigIdValue] ?? tenantConfiguration;
+      return {
+        ...current,
+        [tenantConfigIdValue]: {
+          ...configuration,
+          orderTrackingWorkflow: workflow.map((stage, index) => ({ ...stage, sequence: index + 1 })),
+          orderTrackingWorkflowVersion: configuration.orderTrackingWorkflowVersion + 1,
+        },
+      };
+    });
+  };
+
   const createWorkspaceUser = (draft: NewWorkspaceUser): string | null => {
     const name = draft.name.trim();
     const email = draft.email.trim().toLowerCase();
@@ -387,9 +461,25 @@ export function WorkspaceApp() {
       ),
     );
     if (alreadyUsed) return "A user with that email already exists in this demo.";
-    const available = new Set(assignableModules.map((item) => item.id));
+    const availableFeatures = new Set(assignableFeatures.map((item) => item.path));
+    const featurePaths = Array.from(
+      new Set(
+        draft.featurePaths?.filter((featurePath) => availableFeatures.has(featurePath)) ?? [],
+      ),
+    );
+    const availableModules = new Set(assignableModules.map((item) => item.id));
     const grantedModules = Array.from(
-      new Set(["dashboard", ...draft.modules.filter((id) => available.has(id))]),
+      new Set([
+        "dashboard",
+        ...featurePaths.flatMap((featurePath) => {
+          const group = groups.find((item) =>
+            item.items.some((entry) => entry.path === featurePath),
+          );
+          const entry = group?.items.find((item) => item.path === featurePath);
+          const moduleId = entry?.moduleId ?? group?.moduleId ?? group?.id;
+          return moduleId && availableModules.has(moduleId) ? [moduleId] : [];
+        }),
+      ]),
     );
 
     setWorkspaceConfig((current) => {
@@ -400,7 +490,13 @@ export function WorkspaceApp() {
           ...currentConfiguration,
           users: [
             ...currentConfiguration.users,
-            { id: window.crypto.randomUUID(), name, email, modules: grantedModules },
+            {
+              id: window.crypto.randomUUID(),
+              name,
+              email,
+              modules: grantedModules,
+              featurePaths,
+            },
           ],
         },
       };
@@ -512,6 +608,14 @@ export function WorkspaceApp() {
   };
 
   const openCreate = (kind = "Lead") => {
+    if (kind === "E-Invoice") {
+      navigate("/operations/e-invoice/generate");
+      return;
+    }
+    if (kind === "E-Waybill") {
+      navigate("/operations/e-waybill/generate");
+      return;
+    }
     if (kind === "Proforma invoice") {
       setProformaFormOpen(true);
       return;
@@ -546,6 +650,34 @@ export function WorkspaceApp() {
 
   const exportCsv = (rows: DemoRecord[]) => {
     const escape = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
+    if (rows.length > 0 && rows.every((row) => row.kind === "E-Waybill")) {
+      const field = (record: DemoRecord, label: string) =>
+        record.invoiceDetails
+          ?.flatMap((section) => section.fields)
+          .find((item) => item.label === label)?.value ?? "";
+      const csv = [
+        ["E-Waybill no.", "Tax invoice", "Customer", "Copies", "Notes", "Saved by", "Created"],
+        ...rows.map((row) => [
+          row.id,
+          field(row, "Linked tax invoice"),
+          row.name,
+          field(row, "Attached copies"),
+          field(row, "Notes"),
+          row.owner,
+          row.createdAt,
+        ]),
+      ]
+        .map((line) => line.map(escape).join(","))
+        .join("\r\n");
+      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "crms-demo-e-waybills.csv";
+      anchor.click();
+      URL.revokeObjectURL(url);
+      notify("Demo E-Waybills exported as CSV");
+      return;
+    }
     if (rows.length > 0 && rows.every((row) => row.kind === "Lead")) {
       const headers = [
         "Lead ID",
@@ -776,6 +908,11 @@ export function WorkspaceApp() {
 
   if (
     (!effectiveModules.includes(activeModule) && path !== "/settings/profile") ||
+    (() => {
+      const group = groups.find((item) => item.items.some((entry) => entry.path === path));
+      const feature = group?.items.find((item) => item.path === path);
+      return Boolean(group && feature && !hasFeatureAccess(group.id, path, feature.moduleId));
+    })() ||
     (role === "Employee" && isSettings && path !== "/settings/profile") ||
     (role !== "Company admin" && isAdmin)
   ) {
@@ -875,13 +1012,7 @@ export function WorkspaceApp() {
                     const items =
                       group.id === "settings" && role === "Employee"
                         ? group.items.filter((item) => item.path === "/settings/profile")
-                        : group.id === "global-search"
-                          ? group.items
-                          : group.items.filter((item) =>
-                              effectiveModules.includes(
-                                item.moduleId ?? group.moduleId ?? group.id,
-                              ),
-                            );
+                        : group.items;
                     if (group.flat) {
                       return items.map((item) => (
                         <section
@@ -1221,6 +1352,67 @@ export function WorkspaceApp() {
                   notify("Tax invoice draft added to this demo view");
                 }}
               />
+            ) : path === "/operations/delivery-challans" ? (
+              <DeliveryChallanPage
+                invoices={activeRecords.filter((record) => record.kind === "Tax invoice")}
+                records={activeRecords}
+                companyName={organization.name}
+                owner={currentUser?.name ?? "Workspace user"}
+                stamps={stampsByTenant[tenantIndex] ?? []}
+                onSave={(record) => {
+                  if (
+                    records.some(
+                      (item) =>
+                        item.kind === "Delivery challan" &&
+                        item.id.trim().toLowerCase() === record.id.trim().toLowerCase(),
+                    )
+                  ) {
+                    notify("A challan with that number already exists");
+                    return false;
+                  }
+                  updateRecords((current) => [record, ...current]);
+                  notify("Challan saved in this demo workspace");
+                  return true;
+                }}
+              />
+            ) : path === "/operations/e-invoice/generate" ? (
+              <EInvoiceForm
+                documentKind="E-Invoice"
+                invoices={activeRecords.filter(
+                  (record) => record.kind === "Tax invoice" && record.status === "Issued",
+                )}
+                owner={currentUser?.name ?? "Workspace user"}
+                {...(currentUser ? { ownerId: currentUser.id } : {})}
+                onCancel={() => navigate("/operations/e-invoice")}
+                onSave={(record) => {
+                  if (records.some((item) => item.id === record.id)) {
+                    notify("An E-Invoice record with that ID already exists");
+                    return;
+                  }
+                  updateRecords((current) => [record, ...current]);
+                  navigate("/operations/e-invoice");
+                  notify("E-Invoice record saved in this demo view");
+                }}
+              />
+            ) : path === "/operations/e-waybill/generate" ? (
+              <EInvoiceForm
+                documentKind="E-Waybill"
+                invoices={activeRecords.filter(
+                  (record) => record.kind === "Tax invoice" && record.status === "Issued",
+                )}
+                owner={currentUser?.name ?? "Workspace user"}
+                {...(currentUser ? { ownerId: currentUser.id } : {})}
+                onCancel={() => navigate("/operations/e-waybill")}
+                onSave={(record) => {
+                  if (records.some((item) => item.id === record.id)) {
+                    notify("An E-Waybill record with that ID already exists");
+                    return;
+                  }
+                  updateRecords((current) => [record, ...current]);
+                  navigate("/operations/e-waybill");
+                  notify("E-Waybill record saved in this demo view");
+                }}
+              />
             ) : isDashboard ? (
               <Dashboard
                 records={activeRecords}
@@ -1271,6 +1463,9 @@ export function WorkspaceApp() {
                 setFont={(value) => updateTenantAppearance({ font: value })}
                 currency={tenantConfiguration.currency}
                 setCurrency={updateTenantCurrency}
+                orderTrackingWorkflow={tenantConfiguration.orderTrackingWorkflow}
+                canConfigureOrderTrackingWorkflow={role === "Company admin" && tenant.modules.includes("operations")}
+                onSaveOrderTrackingWorkflow={saveOrderTrackingWorkflow}
                 saved={savedSettings}
                 setSaved={setSavedSettings}
                 notify={notify}
@@ -1311,6 +1506,74 @@ export function WorkspaceApp() {
                 onCreate={openCreate}
                 onExport={exportCsv}
               />
+            ) : path === "/sales-documents/introductions" ? (
+              <SalesOutreachPage
+                records={activeRecords}
+                leads={activeRecords.filter((record) => record.kind === "Lead")}
+                currency={tenantConfiguration.currency}
+                isAdmin={role === "Company admin"}
+                settings={tenantConfiguration.salesOutreach}
+                onUpdateSettings={updateSalesOutreachSettings}
+                onSave={(record) => {
+                  const existing = records.find((current) => current.id === record.id);
+                  if (
+                    existing &&
+                    (existing.kind !== "Introduction" ||
+                      !["Draft", "Email draft opened"].includes(existing.status))
+                  ) {
+                    notify("That outreach number already exists. Change it before saving.");
+                    return false;
+                  }
+                  updateRecords((current) => [
+                    record,
+                    ...current.filter((item) => item.id !== record.id),
+                  ]);
+                  notify(
+                    existing
+                      ? "Sales outreach draft updated."
+                      : "Sales outreach saved in this demo workspace.",
+                  );
+                  return true;
+                }}
+                onOpen={openRecord}
+                notify={notify}
+              />
+            ) : path === "/operations/order-tracking" ? (
+              <OrderTrackingPage
+                records={activeRecords}
+                invoices={activeRecords.filter(
+                  (record) => record.kind === "Tax invoice" && record.status === "Issued",
+                )}
+                users={workspaceMembers.map(({ id, name }) => ({ id, name }))}
+                currentUser={currentUser?.name ?? "Workspace user"}
+                isAdmin={role === "Company admin"}
+                currency={tenantConfiguration.currency}
+                workflowStages={tenantConfiguration.orderTrackingWorkflow}
+                workflowVersion={tenantConfiguration.orderTrackingWorkflowVersion}
+                onCreate={(record) => {
+                  if (
+                    records.some(
+                      (item) =>
+                        item.id.trim().toLowerCase() === record.id.trim().toLowerCase() ||
+                        (record.orderTracking?.invoiceId &&
+                          (item.orderTracking?.invoiceId === record.orderTracking.invoiceId ||
+                            (item.kind === "Order" && item.detail.includes(record.orderTracking.invoiceId)))),
+                    )
+                  ) {
+                    notify("This invoice already has an order tracking record.");
+                    return false;
+                  }
+                  updateRecords((current) => [record, ...current]);
+                  notify("Order tracking record created in this demo workspace.");
+                  return true;
+                }}
+                onUpdate={(record) => {
+                  updateRecords((current) =>
+                    current.map((item) => (item.id === record.id ? record : item)),
+                  );
+                }}
+                onOpenInvoice={openRecord}
+              />
             ) : pageDefinition ? (
               <RecordsPage
                 path={path}
@@ -1328,6 +1591,14 @@ export function WorkspaceApp() {
                 onEdit={openEdit}
                 onRecycle={setLeadRecycled}
                 onExport={exportCsv}
+                {...(path === "/finance/payments"
+                  ? {
+                      onRemind: (record: DemoRecord) =>
+                        notify(
+                          `No reminder was sent to ${record.name.split(" · ")[0]}; notification delivery is not connected in this demo.`,
+                        ),
+                    }
+                  : {})}
               />
             ) : (
               <UnavailablePage
@@ -1351,7 +1622,7 @@ export function WorkspaceApp() {
         {dialog === "create-user" && (
           <CreateWorkspaceUserDialog
             onClose={() => setDialog(null)}
-            modules={assignableModules}
+            features={assignableFeatures}
             onCreateUser={createWorkspaceUser}
           />
         )}
@@ -1427,7 +1698,7 @@ function GlobalSearchPage({
     { label: "Sales documents", kinds: ["Quotation", "Proforma invoice"] },
     { label: "Matched lead", kinds: ["Lead"] },
     { label: "Delivery & tracking", kinds: ["Delivery challan", "Order"] },
-    { label: "E-Invoice & E-Waybill", kinds: ["E-Invoice", "E-Way Bill"] },
+    { label: "E-Invoice", kinds: ["E-Invoice"] },
   ]
     .map((group) => ({
       ...group,
@@ -1480,7 +1751,7 @@ function GlobalSearchPage({
         </form>
         <p className="invoice-search-hint">
           Searches the invoice, linked quotation and proforma, lead, delivery challan, order
-          tracking, E-Invoice, and E-Waybill.
+          tracking, and E-Invoice.
         </p>
       </section>
 
@@ -2073,6 +2344,7 @@ function RecordsPage({
   onEdit,
   onRecycle,
   onExport,
+  onRemind,
 }: {
   path: string;
   currentUserId: string | undefined;
@@ -2089,7 +2361,9 @@ function RecordsPage({
   onEdit: (record: DemoRecord) => void;
   onRecycle: (record: DemoRecord, deleted: boolean) => void;
   onExport: (rows: DemoRecord[]) => void;
+  onRemind?: (record: DemoRecord) => void;
 }) {
+  const { format: formatMoney } = useMoneyFormatters();
   const view = path === "/leads/pipeline" ? "pipeline" : "table";
   const isLeadPage = path.startsWith("/leads") && view === "table";
   const [originFilter, setOriginFilter] = useState("All origins");
@@ -2134,6 +2408,9 @@ function RecordsPage({
       lead?.address,
       lead?.origin,
       lead?.countryIso,
+      row.invoiceDetails?.flatMap((section) =>
+        section.fields.map((field) => `${field.label} ${field.value}`),
+      ),
     ]
       .join(" ")
       .toLowerCase();
@@ -2159,6 +2436,12 @@ function RecordsPage({
         : created >= start;
     });
   }
+  const receivedTotal = rows
+    .filter((row) => row.kind === "Payment" && row.status === "Received")
+    .reduce((total, row) => total + row.amount, 0);
+  const outstandingTotal = rows
+    .filter((row) => row.kind === "Payment" && row.status !== "Received")
+    .reduce((total, row) => total + row.amount, 0);
   const statuses = Array.from(
     new Set(
       records.filter((record) => record.kind === definition.kind).map((record) => record.status),
@@ -2183,10 +2466,24 @@ function RecordsPage({
           definition.kind !== "Receipt" &&
           (definition.kind !== "Lead" || path === "/leads/pipeline") && (
             <Button className="primary-button" onClick={() => onCreate(definition.kind)}>
-              ＋ New {definition.kind.toLowerCase()}
+              ＋ New {displayRecordKindLower(definition.kind)}
             </Button>
           )}
       </PageHeading>
+      {path === "/finance/payments" && (
+        <section className="payment-kpis" aria-label="Payment collection totals">
+          <article>
+            <span>Received</span>
+            <strong>{formatMoney(receivedTotal)}</strong>
+            <small>Payments marked as received in the current results</small>
+          </article>
+          <article>
+            <span>Outstanding</span>
+            <strong>{formatMoney(outstandingTotal)}</strong>
+            <small>Payments not yet marked as received in the current results</small>
+          </article>
+        </section>
+      )}
       {path.startsWith("/leads") && (
         <div className="view-tabs" role="tablist" aria-label="Lead views">
           {[
@@ -2207,9 +2504,7 @@ function RecordsPage({
           ))}
         </div>
       )}
-      {path === "/sales-documents/introductions" ? (
-        <IntroductionsList records={records} onOpen={onOpen} />
-      ) : path === "/leads/follow-ups" ? (
+      {path === "/leads/follow-ups" ? (
         <section className="panel action-panel" aria-label="Scheduled follow-ups">
           {rows.length ? (
             rows
@@ -2306,7 +2601,6 @@ function RecordsPage({
               </div>
             )}
           </div>
-          {path === "/operations/order-tracking" && <FulfillmentSteps />}
           {visibleRows.length ? (
             <>
               {isLeadPage ? (
@@ -2318,7 +2612,12 @@ function RecordsPage({
                   recycled={path === "/leads/recycle-bin"}
                 />
               ) : (
-                <RecordsTable records={visibleRows} onOpen={onOpen} />
+                <RecordsTable
+                  records={visibleRows}
+                  onOpen={onOpen}
+                  isEWaybillPage={path === "/operations/e-waybill"}
+                  {...(onRemind ? { onRemind } : {})}
+                />
               )}
               <div className="table-footer">
                 <span>
@@ -2348,7 +2647,7 @@ function RecordsPage({
               action={
                 definition.kind !== "Warranty" ? (
                   <Button onClick={() => onCreate(definition.kind)}>
-                    ＋ Add {definition.kind.toLowerCase()}
+                    ＋ Add {displayRecordKindLower(definition.kind)}
                   </Button>
                 ) : undefined
               }
@@ -2631,13 +2930,86 @@ function LeadRecordsTable({
 function RecordsTable({
   records,
   onOpen,
+  onRemind,
   compact = false,
+  isEWaybillPage = false,
 }: {
   records: DemoRecord[];
   onOpen: (record: DemoRecord) => void;
+  onRemind?: (record: DemoRecord) => void;
   compact?: boolean;
+  isEWaybillPage?: boolean;
 }) {
   const { format: formatMoney } = useMoneyFormatters();
+  const field = (record: DemoRecord, label: string) =>
+    record.invoiceDetails?.flatMap((section) => section.fields).find((item) => item.label === label)
+      ?.value || "-";
+
+  if (isEWaybillPage)
+    return (
+      <div className="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">E-Waybill number</th>
+              <th scope="col">Tax invoice</th>
+              <th scope="col">Customer</th>
+              <th scope="col">Copies</th>
+              <th scope="col">Notes</th>
+              <th scope="col">Saved by</th>
+              <th scope="col">Saved</th>
+              <th scope="col">
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {records.map((record) => (
+              <tr key={record.id} onClick={() => onOpen(record)}>
+                <td>
+                  <button
+                    className="record-name"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onOpen(record);
+                    }}
+                  >
+                    <span className="record-symbol">E</span>
+                    <span>
+                      <strong>{record.id}</strong>
+                      <small>{record.detail}</small>
+                    </span>
+                  </button>
+                </td>
+                <td>{field(record, "Linked tax invoice")}</td>
+                <td>{record.name}</td>
+                <td>{field(record, "Attached copies")}</td>
+                <td>{field(record, "Notes")}</td>
+                <td>{record.owner}</td>
+                <td className="date-cell">
+                  {record.createdAt
+                    ? new Date(record.createdAt).toLocaleDateString()
+                    : record.updated}
+                </td>
+                <td>
+                  <button
+                    className="row-menu"
+                    aria-label={`View E-Waybill ${record.id}`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onOpen(record);
+                    }}
+                  >
+                    ...
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+
   return (
     <div className={`table-scroll ${compact ? "compact-table" : ""}`}>
       <table>
@@ -2657,6 +3029,20 @@ function RecordsTable({
           {records.map((record) => (
             <tr key={record.id} onClick={() => onOpen(record)}>
               <td>
+                {onRemind && record.kind === "Payment" && record.status !== "Received" && (
+                  <button
+                    type="button"
+                    className="payment-reminder"
+                    aria-label={`Send payment reminder to ${record.name.split(" · ")[0]}`}
+                    title="Send payment reminder"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onRemind(record);
+                    }}
+                  >
+                    <span aria-hidden="true">♧</span>
+                  </button>
+                )}
                 <button
                   className="record-name"
                   onClick={(event) => {
@@ -2755,173 +3141,6 @@ function PipelineBoard({
         );
       })}
     </div>
-  );
-}
-
-function FulfillmentSteps() {
-  const steps = [
-    "Courier booking",
-    "Device handover",
-    "Customer onboarding",
-    "Product received",
-    "Training",
-    "Feedback",
-  ];
-  return (
-    <div className="fulfillment-strip">
-      <p>FULFILLMENT FLOW</p>
-      <div>
-        {steps.map((step, index) => (
-          <span className={index < 2 ? "complete" : index === 2 ? "current" : ""} key={step}>
-            <i>{index < 2 ? "✓" : index + 1}</i>
-            {step}
-          </span>
-        ))}
-      </div>
-      <small>Example stages only · configure actual process in Settings → Workflows</small>
-    </div>
-  );
-}
-
-function IntroductionsList({
-  records,
-  onOpen,
-}: {
-  records: DemoRecord[];
-  onOpen: (record: DemoRecord) => void;
-}) {
-  const [search, setSearch] = useState("");
-  const [year, setYear] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const currentYear = new Date().getFullYear();
-  const introductions = records
-    .filter((item) => item.kind === "Introduction")
-    .filter((item) => {
-      const lead = records.find((record) => record.kind === "Lead" && record.id === item.leadId);
-      const text = [item.id, item.name, lead?.name, lead?.leadDetails?.email]
-        .join(" ")
-        .toLowerCase();
-      const date = item.createdAt?.slice(0, 10);
-      return (
-        text.includes(search.trim().toLowerCase()) &&
-        (!from || (!!date && date >= from)) &&
-        (!to || (!!date && date <= to))
-      );
-    });
-  return (
-    <section className="panel introductions-panel">
-      <div className="panel-heading">
-        <h2>All introductions</h2>
-      </div>
-      <div className="intro-filters">
-        <label className="field">
-          <span>Search</span>
-          <input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Intro number, customer, email"
-          />
-        </label>
-        <label className="field">
-          <span>Financial year</span>
-          <select
-            value={year}
-            onChange={(event) => {
-              const value = event.target.value;
-              setYear(value);
-              setFrom(value ? `${value}-04-01` : "");
-              setTo(value ? `${Number(value) + 1}-03-31` : "");
-            }}
-          >
-            <option value="">All years</option>
-            {Array.from({ length: 6 }, (_, i) => currentYear - i).map((value) => (
-              <option value={value} key={value}>
-                {value}-{value + 1}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>From date</span>
-          <input
-            type="date"
-            value={from}
-            onChange={(event) => {
-              setYear("");
-              setFrom(event.target.value);
-            }}
-          />
-        </label>
-        <label className="field">
-          <span>To date</span>
-          <input
-            type="date"
-            value={to}
-            onChange={(event) => {
-              setYear("");
-              setTo(event.target.value);
-            }}
-          />
-        </label>
-        <Button
-          onClick={() => {
-            setSearch("");
-            setYear("");
-            setFrom("");
-            setTo("");
-          }}
-        >
-          Clear
-        </Button>
-      </div>
-      <div className="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th>Intro no.</th>
-              <th>Date</th>
-              <th>Customer</th>
-              <th>Organization</th>
-              <th>Email</th>
-              <th>Attachments / price</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {introductions.map((item) => {
-              const lead = records.find(
-                (record) => record.kind === "Lead" && record.id === item.leadId,
-              );
-              return (
-                <tr key={item.id}>
-                  <td>{item.id}</td>
-                  <td>
-                    {item.createdAt
-                      ? new Date(item.createdAt).toLocaleDateString()
-                      : "Not available"}
-                  </td>
-                  <td>
-                    {lead?.leadDetails
-                      ? `${lead.leadDetails.firstName} ${lead.leadDetails.lastName}`
-                      : "Not available"}
-                  </td>
-                  <td>{lead?.leadDetails?.organization || "Not available"}</td>
-                  <td>{lead?.leadDetails?.email || "Not available"}</td>
-                  <td>{item.introductionAttachment || "Not added"}</td>
-                  <td>
-                    <button type="button" className="text-action" onClick={() => onOpen(item)}>
-                      View
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      {!introductions.length && <p className="intro-empty">No introductions found.</p>}
-    </section>
   );
 }
 
@@ -3220,11 +3439,23 @@ function AdminPage({
                     <small>{person.email}</small>
                     <small>
                       Access:{" "}
-                      {person.modules
-                        .map(
-                          (id) => availableModules.find((module) => module.id === id)?.label ?? id,
-                        )
-                        .join(", ") || "No modules"}
+                      {person.featurePaths
+                        ? person.featurePaths
+                            .map((featurePath) =>
+                              featurePath === "/dashboard"
+                                ? "Dashboard"
+                                : (groups
+                                    .flatMap((group) => group.items)
+                                    .find((feature) => feature.path === featurePath)?.label ??
+                                  featurePath),
+                            )
+                            .join(", ") || "Dashboard only"
+                        : person.modules
+                            .map(
+                              (id) =>
+                                availableModules.find((module) => module.id === id)?.label ?? id,
+                            )
+                            .join(", ") || "No modules"}
                     </small>
                   </span>
                   <span className="person-role">{person.role}</span>
@@ -4061,6 +4292,9 @@ function SettingsPage({
   setFont,
   currency,
   setCurrency,
+  orderTrackingWorkflow,
+  canConfigureOrderTrackingWorkflow,
+  onSaveOrderTrackingWorkflow,
   saved,
   setSaved,
   notify,
@@ -4077,11 +4311,37 @@ function SettingsPage({
   setFont: (font: DemoFontId) => void;
   currency: DemoCurrencyCode;
   setCurrency: (currency: DemoCurrencyCode) => void;
+  orderTrackingWorkflow: DemoOrderTrackingStageDefinition[];
+  canConfigureOrderTrackingWorkflow: boolean;
+  onSaveOrderTrackingWorkflow: (workflow: DemoOrderTrackingStageDefinition[]) => void;
   saved: Record<string, string>;
   setSaved: (saved: Record<string, string>) => void;
   notify: (message: string) => void;
 }) {
+  const [workflowDraft, setWorkflowDraft] = useState(orderTrackingWorkflow);
+  useEffect(() => setWorkflowDraft(orderTrackingWorkflow), [orderTrackingWorkflow]);
   const save = () => {
+    if (setting.key === "workflows") {
+      const names = workflowDraft.map((stage) => stage.name.trim().toLowerCase());
+      if (
+        !workflowDraft.some((stage) => stage.enabled) ||
+        workflowDraft.some((stage) => !stage.name.trim()) ||
+        new Set(names).size !== names.length ||
+        workflowDraft.some(
+          (stage) =>
+            stage.defaultExpectedHours !== null &&
+            (!Number.isFinite(stage.defaultExpectedHours) || stage.defaultExpectedHours <= 0),
+        )
+      ) {
+        notify("Use unique stage names, at least one enabled stage, and positive hours or no SLA.");
+        return;
+      }
+      if (!canConfigureOrderTrackingWorkflow) {
+        notify("Order Tracking workflow settings are not available for this workspace.");
+        return;
+      }
+      onSaveOrderTrackingWorkflow(workflowDraft);
+    }
     setSaved({
       ...saved,
       [setting.key]: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
@@ -4092,6 +4352,29 @@ function SettingsPage({
   const toggleModule = (id: string) =>
     tenant.modules.includes(id) &&
     setModules(enabled(id) ? modules.filter((item) => item !== id) : [...modules, id]);
+  const updateWorkflowStage = (id: string, updates: Partial<DemoOrderTrackingStageDefinition>) =>
+    setWorkflowDraft((current) => current.map((stage) => stage.id === id ? { ...stage, ...updates } : stage));
+  const moveWorkflowStage = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= workflowDraft.length) return;
+    const reordered = [...workflowDraft];
+    [reordered[index], reordered[target]] = [reordered[target]!, reordered[index]!];
+    setWorkflowDraft(reordered.map((stage, order) => ({ ...stage, sequence: order + 1 })));
+  };
+  const addWorkflowStage = () => {
+    if (workflowDraft.length >= 20) return;
+    setWorkflowDraft((current) => [
+      ...current,
+      {
+        id: "optional-" + window.crypto.randomUUID(),
+        name: "New stage",
+        sequence: current.length + 1,
+        defaultExpectedHours: null,
+        enabled: true,
+        required: false,
+      },
+    ]);
+  };
   return (
     <>
       <PageHeading
@@ -4267,45 +4550,86 @@ function SettingsPage({
                 </div>
                 <Button onClick={() => notify("Workflow editor preview only")}>＋ Add stage</Button>
               </div>
-              <div className="workflow-preview">
-                <h3>Fulfillment handoff</h3>
-                <p>
-                  Courier booking → Device handover → Customer onboarding → Product received →
-                  Training → Feedback
+              <div className="workflow-preview order-workflow-editor">
+                <div className="order-workflow-heading">
+                  <div>
+                    <h3>Order Tracking</h3>
+                    <p>Stages are applied to new orders. Existing records keep their stage history.</p>
+                  </div>
+                  <Button onClick={addWorkflowStage} disabled={!canConfigureOrderTrackingWorkflow || workflowDraft.length >= 20}>
+                    + Add optional stage
+                  </Button>
+                </div>
+                <div className="order-workflow-stage-list">
+                  {workflowDraft.map((stage, index) => (
+                    <div className="order-workflow-stage-row" key={stage.id}>
+                      <span className="order-workflow-sequence">{index + 1}</span>
+                      <label className="field">
+                        <span>Stage name</span>
+                        <input
+                          value={stage.name}
+                          maxLength={80}
+                          disabled={!canConfigureOrderTrackingWorkflow}
+                          onChange={(event) => updateWorkflowStage(stage.id, { name: event.target.value })}
+                        />
+                      </label>
+                      <label className="field">
+                        <span>Default expected hours</span>
+                        <input
+                          type="number"
+                          min="0.1"
+                          max="8760"
+                          step="0.5"
+                          placeholder="No SLA"
+                          value={stage.defaultExpectedHours ?? ""}
+                          disabled={!canConfigureOrderTrackingWorkflow}
+                          onChange={(event) => updateWorkflowStage(stage.id, {
+                            defaultExpectedHours: event.target.value.trim() ? Number(event.target.value) : null,
+                          })}
+                        />
+                      </label>
+                      <label className="order-workflow-enabled">
+                        <input
+                          type="checkbox"
+                          checked={stage.enabled}
+                          disabled={!canConfigureOrderTrackingWorkflow || stage.required}
+                          onChange={(event) => updateWorkflowStage(stage.id, { enabled: event.target.checked })}
+                        />
+                        <span>{stage.required ? "Required" : "Enabled"}</span>
+                      </label>
+                      <div className="order-workflow-order-actions">
+                        <Button aria-label={`Move ${stage.name} up`} disabled={!canConfigureOrderTrackingWorkflow || index === 0} onClick={() => moveWorkflowStage(index, -1)}>↑</Button>
+                        <Button aria-label={`Move ${stage.name} down`} disabled={!canConfigureOrderTrackingWorkflow || index === workflowDraft.length - 1} onClick={() => moveWorkflowStage(index, 1)}>↓</Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <p className="settings-note">
+                  Workflow editing is demo-only. Changes are stored in this browser and affect new orders; plan entitlement checks and API authorization are not connected.
+                  {!canConfigureOrderTrackingWorkflow && " This workspace does not have the Operations module enabled."}
                 </p>
-                <Button onClick={() => notify("Workflow editor preview only")}>
-                  Edit handoff steps
-                </Button>
               </div>
             </>
           )}
           {setting.key === "templates" && (
             <div className="template-list">
-              {[
-                "Quotation template",
-                "Customer introduction",
-                "Payment receipt",
-                "Follow-up email",
-              ].map((template) => (
-                <div key={template}>
-                  <span className="template-icon">▤</span>
-                  <span>
-                    <strong>{template}</strong>
-                    <small>Sample template · preview only</small>
-                  </span>
-                  <Button onClick={() => notify(`${template} preview opened`)}>Preview</Button>
-                </div>
-              ))}
+              {["Quotation template", "Sales outreach", "Payment receipt", "Follow-up email"].map(
+                (template) => (
+                  <div key={template}>
+                    <span className="template-icon">▤</span>
+                    <span>
+                      <strong>{template}</strong>
+                      <small>Sample template · preview only</small>
+                    </span>
+                    <Button onClick={() => notify(`${template} preview opened`)}>Preview</Button>
+                  </div>
+                ),
+              )}
             </div>
           )}
           {setting.key === "integrations" && (
             <div className="integration-list">
-              {[
-                "Email delivery",
-                "E-Invoice provider",
-                "E-Way Bill provider",
-                "Document storage",
-              ].map((name) => (
+              {["Email delivery", "E-Invoice provider", "Document storage"].map((name) => (
                 <div key={name}>
                   <span>
                     <strong>{name}</strong>
@@ -4409,7 +4733,7 @@ function CreateDialog({
           ×
         </button>
         <p className="eyebrow">DEMO RECORD</p>
-        <h2 id="create-title">{record ? "Edit lead" : `Add ${kind.toLowerCase()}`}</h2>
+        <h2 id="create-title">{record ? "Edit lead" : `Add ${displayRecordKindLower(kind)}`}</h2>
         <p className="modal-description">
           {record
             ? "Update this lead in the demo workspace. Refreshing resets the preview."
@@ -4515,7 +4839,7 @@ function CreateDialog({
             <>
               <label className="field">
                 <span>
-                  {kind} name <i>*</i>
+                  {displayRecordKind(kind)} name <i>*</i>
                 </span>
                 <input name="name" required autoFocus placeholder="Record name" />
               </label>
@@ -4550,7 +4874,7 @@ function CreateDialog({
               Cancel
             </Button>
             <Button className="primary-button" type="submit">
-              {record ? "Save changes" : `Add demo ${kind.toLowerCase()}`}
+              {record ? "Save changes" : `Add demo ${displayRecordKindLower(kind)}`}
             </Button>
           </div>
         </form>
@@ -4612,22 +4936,20 @@ function ProfilePage({
 
 function CreateWorkspaceUserDialog({
   onClose,
-  modules,
+  features,
   onCreateUser,
 }: {
   onClose: () => void;
-  modules: Array<{ id: string; label: string }>;
+  features: Array<{ path: string; label: string; section: string }>;
   onCreateUser: (draft: NewWorkspaceUser) => string | null;
 }) {
-  const [selectedModules, setSelectedModules] = useState(() =>
-    modules
-      .filter((module) => ["dashboard", "leads"].includes(module.id))
-      .map((module) => module.id),
-  );
+  const [selectedFeatures, setSelectedFeatures] = useState<string[]>(["/dashboard"]);
   const [error, setError] = useState("");
-  const toggleModule = (moduleId: string, checked: boolean) =>
-    setSelectedModules((current) =>
-      checked ? [...new Set([...current, moduleId])] : current.filter((id) => id !== moduleId),
+  const toggleFeature = (featurePath: string, checked: boolean) =>
+    setSelectedFeatures((current) =>
+      checked
+        ? [...new Set([...current, featurePath])]
+        : current.filter((item) => item !== featurePath),
     );
 
   return (
@@ -4652,7 +4974,7 @@ function CreateWorkspaceUserDialog({
         <p className="eyebrow">USERS & ACCESS</p>
         <h2 id="create-user-title">Create workspace user</h2>
         <p className="modal-description">
-          Choose which modules this user can see in the demo workspace.
+          Choose the individual pages this user can open in the demo workspace.
         </p>
         <form
           onSubmit={(event) => {
@@ -4661,7 +4983,8 @@ function CreateWorkspaceUserDialog({
             const message = onCreateUser({
               name: String(data.get("name") ?? ""),
               email: String(data.get("email") ?? ""),
-              modules: selectedModules,
+              modules: [],
+              featurePaths: selectedFeatures,
             });
             if (message) setError(message);
           }}
@@ -4675,20 +4998,29 @@ function CreateWorkspaceUserDialog({
             <input name="email" type="email" required placeholder="name@company.com" />
           </label>
           <fieldset className="user-module-fieldset">
-            <legend>Module access</legend>
-            <div className="user-module-options">
-              {modules.map((module) => (
-                <label key={module.id}>
-                  <input
-                    type="checkbox"
-                    checked={module.id === "dashboard" || selectedModules.includes(module.id)}
-                    disabled={module.id === "dashboard"}
-                    onChange={(event) => toggleModule(module.id, event.target.checked)}
-                  />
-                  <span>{module.label}</span>
-                </label>
-              ))}
-            </div>
+            <legend>Sidebar page access</legend>
+            {Array.from(new Set(features.map((feature) => feature.section))).map((section) => (
+              <div className="user-feature-section" key={section}>
+                <h3>{section}</h3>
+                <div className="user-module-options">
+                  {features
+                    .filter((feature) => feature.section === section)
+                    .map((feature) => (
+                      <label key={feature.path}>
+                        <input
+                          type="checkbox"
+                          checked={
+                            feature.path === "/dashboard" || selectedFeatures.includes(feature.path)
+                          }
+                          disabled={feature.path === "/dashboard"}
+                          onChange={(event) => toggleFeature(feature.path, event.target.checked)}
+                        />
+                        <span>{feature.path === "/dashboard" ? "Dashboard" : feature.label}</span>
+                      </label>
+                    ))}
+                </div>
+              </div>
+            ))}
           </fieldset>
           <p className="settings-note">
             Demo sign-in: this email address and password 1234. No email is sent.
@@ -4767,7 +5099,7 @@ function RecordDialog({
                 Issue demo invoice
               </button>
             )
-          ) : (
+          ) : record.kind === "E-Waybill" ? null : (
             <button
               onClick={() => {
                 const next =
@@ -4873,6 +5205,29 @@ function RecordDialog({
             </dl>
           </section>
         ))}
+        {record.kind === "E-Waybill" && !!record.eWaybillFiles?.length && (
+          <section className="invoice-detail-section">
+            <h3>Uploaded copies</h3>
+            <ul className="einvoice-file-list">
+              {record.eWaybillFiles.map((file, index) => (
+                <li key={`${file.name}-${file.size}-${index}`}>
+                  <span>{file.name}</span>
+                  <small>{(file.size / (1024 * 1024)).toFixed(2)} MB</small>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const url = URL.createObjectURL(file);
+                      window.open(url, "_blank", "noopener,noreferrer");
+                      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+                    }}
+                  >
+                    Open
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <section className="timeline">
           <h3>Activity timeline</h3>
           {[

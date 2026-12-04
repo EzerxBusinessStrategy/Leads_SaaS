@@ -1,0 +1,203 @@
+- generic [active] [ref=f4e1]:
+  - generic [ref=f4e12]:
+    - complementary "Main navigation" [ref=f4e13]:
+      - link "CRMS workspace home" [ref=f4e14] [cursor=pointer]:
+        - /url: /dashboard
+        - generic [ref=f4e15]: C
+        - generic [ref=f4e16]:
+          - strong [ref=f4e17]: CRMS
+          - generic [ref=f4e18]: COMPANY WORKSPACE
+      - generic [ref=f4e19]: WORKSPACE
+      - generic [ref=f4e20]:
+        - generic [ref=f4e21]: AH
+        - combobox "Demo workspace" [ref=f4e22]:
+          - option "Aster Health Systems" [selected]
+          - option "Orchard Systems"
+      - generic [ref=f4e23]:
+        - generic [ref=f4e24]: Growth plan
+        - generic [ref=f4e25]: DEMO
+      - navigation [ref=f4e27]:
+        - generic [ref=f4e28]:
+          - generic [ref=f4e29]: OVERVIEW
+          - button "Dashboard" [ref=f4e31] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f4e32]: ⌂
+          - button "Leads" [ref=f4e35] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f4e36]: ↗
+          - link "Leads journey" [ref=f4e40] [cursor=pointer]:
+            - /url: /lead-journey
+            - generic [aria-hidden] [ref=f4e41]: ↗
+        - generic [ref=f4e43]:
+          - generic [ref=f4e44]: DOCUMENTS
+          - link "Introduction" [ref=f4e46] [cursor=pointer]:
+            - /url: /sales-documents/introductions
+            - generic [aria-hidden] [ref=f4e47]: ⚑
+          - link "Quotations" [ref=f4e50] [cursor=pointer]:
+            - /url: /sales-documents/quotations
+            - generic [aria-hidden] [ref=f4e51]: ▤
+          - link "Proforma" [ref=f4e54] [cursor=pointer]:
+            - /url: /sales-documents/proforma-invoices
+            - generic [aria-hidden] [ref=f4e55]: ▤
+          - link "Tax invoice" [ref=f4e58] [cursor=pointer]:
+            - /url: /sales-documents/tax-invoices
+            - generic [aria-hidden] [ref=f4e59]: ▤
+          - link "Credit notes" [ref=f4e62] [cursor=pointer]:
+            - /url: /sales-documents/credit-notes
+            - generic [aria-hidden] [ref=f4e63]: ▤
+          - link "E-Invoice" [ref=f4e66] [cursor=pointer]:
+            - /url: /operations/e-invoice
+            - generic [aria-hidden] [ref=f4e67]: ▤
+          - link "E-Waybill" [ref=f4e70] [cursor=pointer]:
+            - /url: /operations/e-way-bill
+            - generic [aria-hidden] [ref=f4e71]: ▣
+        - generic [ref=f4e73]:
+          - generic [ref=f4e74]: OPERATIONS
+          - link "Challan" [ref=f4e76] [cursor=pointer]:
+            - /url: /operations/delivery-challans
+            - generic [aria-hidden] [ref=f4e77]: ▣
+          - link "Order tracking" [ref=f4e80] [cursor=pointer]:
+            - /url: /operations/order-tracking
+            - generic [aria-hidden] [ref=f4e81]: ⌖
+          - link "Serials & warranty" [ref=f4e84] [cursor=pointer]:
+            - /url: /operations/warranty
+            - generic [aria-hidden] [ref=f4e85]: ◎
+        - generic [ref=f4e87]:
+          - generic [ref=f4e88]: INSIGHTS
+          - link "Global search" [ref=f4e90] [cursor=pointer]:
+            - /url: /global-search
+            - generic [aria-hidden] [ref=f4e91]: ⌕
+          - button "Analysis" [ref=f4e94] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f4e95]: ▥
+        - generic [ref=f4e98]:
+          - generic [ref=f4e99]: ADMIN
+          - button "Admin" [ref=f4e101] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f4e102]: ♙
+        - generic [ref=f4e105]:
+          - generic [ref=f4e106]: CUSTOMERS
+          - button "Customers" [ref=f4e108] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f4e109]: ▣
+        - generic [ref=f4e112]:
+          - generic [ref=f4e113]: FINANCE
+          - button "Finance" [ref=f4e115] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f4e116]: ¤
+        - generic [ref=f4e119]:
+          - generic [ref=f4e120]: SETTINGS
+          - button "Settings" [ref=f4e122] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f4e123]: ⚙
+      - generic [ref=f4e126]:
+        - generic [ref=f4e127]:
+          - generic [ref=f4e128]: "?"
+          - generic [ref=f4e129]:
+            - strong [ref=f4e130]: Need a hand?
+            - generic [ref=f4e131]: Open the help center
+          - button "Open help center" [ref=f4e132] [cursor=pointer]: ↗
+        - generic [ref=f4e133]: Preview only · demo records reset on refresh
+    - generic [ref=f4e134]:
+      - banner [ref=f4e135]:
+        - generic [ref=f4e136]:
+          - generic [ref=f4e137]: Documents
+          - generic [ref=f4e138]: /
+          - strong [ref=f4e139]: Proforma
+        - generic [ref=f4e140]:
+          - generic [ref=f4e142]:
+            - generic [aria-hidden] [ref=f4e143]: ⌕
+            - textbox "Search workspace" [ref=f4e144]
+            - generic [ref=f4e145]: ⌘ K
+          - button "Notifications" [ref=f4e147] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f4e148]: ♧
+          - button "AS Aarav Shah Company admin" [ref=f4e151] [cursor=pointer]:
+            - generic [ref=f4e152]: AS
+            - generic [ref=f4e153]:
+              - strong [ref=f4e154]: Aarav Shah
+              - generic [ref=f4e155]: Company admin
+            - generic [aria-hidden] [ref=f4e156]: ⌄
+      - main [ref=f4e157]:
+        - generic [ref=f4e158]:
+          - strong [ref=f4e160]: DEMO WORKSPACE
+          - generic [ref=f4e161]: Demo records reset on refresh; user access and appearance settings sync across this browser's tabs.
+          - button "View setup preview" [ref=f4e162] [cursor=pointer]: View setup preview →
+        - generic [ref=f4e1058]:
+          - generic [ref=f4e1059]:
+            - paragraph [ref=f4e1060]: SALES DOCUMENTS
+            - heading "Proforma invoices" [level=1] [ref=f4e1061]
+            - paragraph [ref=f4e1062]: Review draft proforma documents linked to proposals.
+          - button "＋ New proforma invoice" [ref=f4e1064] [cursor=pointer]
+        - generic [ref=f4e1065]:
+          - generic [ref=f4e1066]:
+            - generic [ref=f4e1067]:
+              - strong [ref=f4e1068]: "3"
+              - text: records · Updated just now
+            - generic [ref=f4e1069]:
+              - generic [ref=f4e1070]:
+                - generic [aria-hidden] [ref=f4e1071]: ⌕
+                - textbox "Search Proforma invoices" [ref=f4e1072]:
+                  - /placeholder: Search proforma invoices
+              - generic [ref=f4e1073]:
+                - generic [ref=f4e1074]: Filter by status
+                - combobox "Filter by status" [ref=f4e1075]:
+                  - option "All statuses" [selected]
+                  - option "Draft"
+                  - option "Converted"
+              - button "Export" [ref=f4e1076] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f4e1077]: ↓
+                - text: Export
+          - table [ref=f4e1079]:
+            - rowgroup [ref=f4e1080]:
+              - row [ref=f4e1081]:
+                - columnheader "Name" [ref=f4e1082]
+                - columnheader "Status" [ref=f4e1083]
+                - columnheader "Owner" [ref=f4e1084]
+                - columnheader "Amount" [ref=f4e1085]
+                - columnheader "Updated" [ref=f4e1086]
+                - columnheader "Actions" [ref=f4e1087]
+            - rowgroup [ref=f4e1089]:
+              - row [ref=f4e1090] [cursor=pointer]:
+                - cell [ref=f4e1091]:
+                  - button "P Northstar Medical PI-TEST-01 · Proforma invoice draft" [ref=f4e1092]:
+                    - generic [ref=f4e1093]: P
+                    - generic [ref=f4e1094]:
+                      - strong [ref=f4e1095]: Northstar Medical
+                      - generic [ref=f4e1096]: PI-TEST-01 · Proforma invoice draft
+                - cell "Draft" [ref=f4e1097]
+                - cell "Aarav Shah" [ref=f4e1099]
+                - cell "—" [ref=f4e1100]
+                - cell "Just now" [ref=f4e1101]
+                - cell [ref=f4e1102]:
+                  - button "Open Northstar Medical" [ref=f4e1103]: ···
+              - row [ref=f4e1104] [cursor=pointer]:
+                - cell [ref=f4e1105]:
+                  - button "P Meridian Diagnostics · Annual plan PI-0741 · Proforma invoice · LD-2476" [ref=f4e1106]:
+                    - generic [ref=f4e1107]: P
+                    - generic [ref=f4e1108]:
+                      - strong [ref=f4e1109]: Meridian Diagnostics · Annual plan
+                      - generic [ref=f4e1110]: PI-0741 · Proforma invoice · LD-2476
+                - cell "Draft" [ref=f4e1111]
+                - cell "Mira Patel" [ref=f4e1113]
+                - cell "₹1,85,000" [ref=f4e1114]
+                - cell "Yesterday" [ref=f4e1115]
+                - cell [ref=f4e1116]:
+                  - button "Open Meridian Diagnostics · Annual plan" [ref=f4e1117]: ···
+              - row [ref=f4e1118] [cursor=pointer]:
+                - cell [ref=f4e1119]:
+                  - button "P Northstar Medical · CareTrack Pro PI-0742 · Proforma invoice · QT-1182" [ref=f4e1120]:
+                    - generic [ref=f4e1121]: P
+                    - generic [ref=f4e1122]:
+                      - strong [ref=f4e1123]: Northstar Medical · CareTrack Pro
+                      - generic [ref=f4e1124]: PI-0742 · Proforma invoice · QT-1182
+                - cell "Converted" [ref=f4e1125]
+                - cell "Finance team" [ref=f4e1127]
+                - cell "₹2,48,000" [ref=f4e1128]
+                - cell "20 Nov 2026" [ref=f4e1129]
+                - cell [ref=f4e1130]:
+                  - button "Open Northstar Medical · CareTrack Pro" [ref=f4e1131]: ···
+          - generic [ref=f4e1132]:
+            - generic [ref=f4e1133]: Showing 1–3 of 3
+            - generic [ref=f4e1134]:
+              - button "Previous" [disabled] [ref=f4e1135]
+              - generic [ref=f4e1136]: 1 / 1
+              - button "Next" [disabled] [ref=f4e1137]
+        - paragraph [ref=f4e1138]: Showing illustrative records only. Business rules, approvals and document issuance require connected services.
+    - status [ref=f4e1139]:
+      - generic [ref=f4e1140]: ✓
+      - text: Proforma invoice draft saved in this demo view
+  - button "Open Next.js Dev Tools" [ref=f4e8] [cursor=pointer]
+  - alert [ref=f4e230]

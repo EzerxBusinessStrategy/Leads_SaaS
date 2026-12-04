@@ -1,0 +1,196 @@
+- generic [active] [ref=f5e1]:
+  - button "Open Next.js Dev Tools" [ref=f5e8] [cursor=pointer]
+  - alert [ref=f5e521]
+  - generic [ref=f5e522]:
+    - complementary "Main navigation" [ref=f5e523]:
+      - link "CRMS workspace home" [ref=f5e524] [cursor=pointer]:
+        - /url: /dashboard
+        - generic [ref=f5e525]: C
+        - generic [ref=f5e526]:
+          - strong [ref=f5e527]: CRMS
+          - generic [ref=f5e528]: COMPANY WORKSPACE
+      - generic [ref=f5e529]: WORKSPACE
+      - generic [ref=f5e530]:
+        - generic [ref=f5e531]: AH
+        - combobox "Demo workspace" [ref=f5e532]:
+          - option "Aster Health Systems" [selected]
+          - option "Orchard Systems"
+      - generic [ref=f5e533]:
+        - generic [ref=f5e534]: Growth plan
+        - generic [ref=f5e535]: DEMO
+      - navigation [ref=f5e121]:
+        - generic [ref=f5e122]:
+          - generic [ref=f5e123]: OVERVIEW
+          - button "Dashboard" [ref=f5e125] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f5e126]: ⌂
+          - button "Leads" [ref=f5e129] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f5e130]: ↗
+          - link "Leads journey" [ref=f5e134] [cursor=pointer]:
+            - /url: /lead-journey
+            - generic [aria-hidden] [ref=f5e135]: ↗
+        - generic [ref=f5e137]:
+          - generic [ref=f5e138]: DOCUMENTS
+          - link "Introduction" [ref=f5e140] [cursor=pointer]:
+            - /url: /sales-documents/introductions
+            - generic [aria-hidden] [ref=f5e141]: ⚑
+          - link "Quotations" [ref=f5e144] [cursor=pointer]:
+            - /url: /sales-documents/quotations
+            - generic [aria-hidden] [ref=f5e145]: ▤
+          - link "Proforma" [ref=f5e148] [cursor=pointer]:
+            - /url: /sales-documents/proforma-invoices
+            - generic [aria-hidden] [ref=f5e149]: ▤
+          - link "E-Invoice" [ref=f5e152] [cursor=pointer]:
+            - /url: /operations/e-invoice
+            - generic [aria-hidden] [ref=f5e153]: ▤
+          - link "E-Waybill" [ref=f5e156] [cursor=pointer]:
+            - /url: /operations/e-way-bill
+            - generic [aria-hidden] [ref=f5e157]: ▣
+          - generic [ref=f5e159]:
+            - button "Tax invoice" [expanded] [ref=f5e160] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f5e161]: ▤
+            - generic [ref=f5e164]:
+              - link "Generate" [ref=f5e165] [cursor=pointer]:
+                - /url: /sales-documents/tax-invoices/generate
+              - link "Existing" [ref=f5e166] [cursor=pointer]:
+                - /url: /sales-documents/tax-invoices
+              - link "Credit note" [ref=f5e167] [cursor=pointer]:
+                - /url: /sales-documents/credit-notes
+              - link "Payment" [ref=f5e168] [cursor=pointer]:
+                - /url: /finance/payments
+        - generic [ref=f5e169]:
+          - generic [ref=f5e170]: OPERATIONS
+          - link "Challan" [ref=f5e172] [cursor=pointer]:
+            - /url: /operations/delivery-challans
+            - generic [aria-hidden] [ref=f5e173]: ▣
+          - link "Order tracking" [ref=f5e176] [cursor=pointer]:
+            - /url: /operations/order-tracking
+            - generic [aria-hidden] [ref=f5e177]: ⌖
+          - link "Serials & warranty" [ref=f5e180] [cursor=pointer]:
+            - /url: /operations/warranty
+            - generic [aria-hidden] [ref=f5e181]: ◎
+        - generic [ref=f5e183]:
+          - generic [ref=f5e184]: INSIGHTS
+          - link "Global search" [ref=f5e186] [cursor=pointer]:
+            - /url: /global-search
+            - generic [aria-hidden] [ref=f5e187]: ⌕
+          - button "Analysis" [ref=f5e190] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f5e191]: ▥
+        - generic [ref=f5e194]:
+          - generic [ref=f5e195]: ADMIN
+          - button "Admin" [ref=f5e197] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f5e198]: ♙
+        - generic [ref=f5e201]:
+          - generic [ref=f5e202]: CUSTOMERS
+          - button "Customers" [ref=f5e204] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f5e205]: ▣
+        - generic [ref=f5e208]:
+          - generic [ref=f5e209]: FINANCE
+          - button "Finance" [ref=f5e211] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f5e212]: ¤
+        - generic [ref=f5e215]:
+          - generic [ref=f5e216]: SETTINGS
+          - button "Settings" [ref=f5e218] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f5e219]: ⚙
+      - generic [ref=f5e537]:
+        - generic [ref=f5e538]:
+          - generic [ref=f5e539]: "?"
+          - generic [ref=f5e540]:
+            - strong [ref=f5e541]: Need a hand?
+            - generic [ref=f5e542]: Open the help center
+          - button "Open help center" [ref=f5e543] [cursor=pointer]: ↗
+        - generic [ref=f5e544]: Preview only · demo records reset on refresh
+    - generic [ref=f5e545]:
+      - banner [ref=f5e546]:
+        - generic [ref=f5e547]:
+          - generic [ref=f5e548]: Tax invoice
+          - generic [ref=f5e549]: /
+          - strong [ref=f5e550]: Existing
+        - generic [ref=f5e551]:
+          - generic [ref=f5e553]:
+            - generic [aria-hidden] [ref=f5e554]: ⌕
+            - textbox "Search workspace" [ref=f5e555]
+            - generic [ref=f5e556]: ⌘ K
+          - button "Notifications" [ref=f5e558] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f5e559]: ♧
+          - button "AS Aarav Shah Company admin" [ref=f5e562] [cursor=pointer]:
+            - generic [ref=f5e563]: AS
+            - generic [ref=f5e564]:
+              - strong [ref=f5e565]: Aarav Shah
+              - generic [ref=f5e566]: Company admin
+            - generic [aria-hidden] [ref=f5e567]: ⌄
+      - main [ref=f5e568]:
+        - generic [ref=f5e569]:
+          - strong [ref=f5e571]: DEMO WORKSPACE
+          - generic [ref=f5e572]: Demo records reset on refresh; user access and appearance settings sync across this browser's tabs.
+          - button "View setup preview" [ref=f5e573] [cursor=pointer]: View setup preview →
+        - generic [ref=f5e580]:
+          - generic [ref=f5e581]:
+            - paragraph [ref=f5e582]: SALES DOCUMENTS
+            - heading "Tax invoices" [level=1] [ref=f5e583]
+            - paragraph [ref=f5e584]: Browse illustrative invoice records and their status.
+          - button "＋ New tax invoice" [ref=f5e586] [cursor=pointer]
+        - generic [ref=f5e587]:
+          - generic [ref=f5e588]:
+            - generic [ref=f5e589]:
+              - strong [ref=f5e590]: "2"
+              - text: records · Updated just now
+            - generic [ref=f5e591]:
+              - generic [ref=f5e592]:
+                - generic [aria-hidden] [ref=f5e593]: ⌕
+                - textbox "Search Tax invoices" [ref=f5e594]:
+                  - /placeholder: Search tax invoices
+              - generic [ref=f5e595]:
+                - generic [ref=f5e596]: Filter by status
+                - combobox "Filter by status" [ref=f5e597]:
+                  - option "All statuses" [selected]
+                  - option "Draft"
+                  - option "Issued"
+              - button "Export" [ref=f5e598] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f5e599]: ↓
+                - text: Export
+          - table [ref=f5e601]:
+            - rowgroup [ref=f5e602]:
+              - row [ref=f5e603]:
+                - columnheader "Name" [ref=f5e604]
+                - columnheader "Status" [ref=f5e605]
+                - columnheader "Owner" [ref=f5e606]
+                - columnheader "Amount" [ref=f5e607]
+                - columnheader "Updated" [ref=f5e608]
+                - columnheader "Actions" [ref=f5e609]
+            - rowgroup [ref=f5e611]:
+              - row [ref=f5e612] [cursor=pointer]:
+                - cell [ref=f5e613]:
+                  - button "T Northstar Medical TI-TEST-99 · Tax invoice draft" [ref=f5e614]:
+                    - generic [ref=f5e615]: T
+                    - generic [ref=f5e616]:
+                      - strong [ref=f5e617]: Northstar Medical
+                      - generic [ref=f5e618]: TI-TEST-99 · Tax invoice draft
+                - cell "Draft" [ref=f5e619]
+                - cell "Workspace user" [ref=f5e621]
+                - cell "—" [ref=f5e622]
+                - cell "Today" [ref=f5e623]
+                - cell [ref=f5e624]:
+                  - button "Open Northstar Medical" [ref=f5e625]: ···
+              - row [ref=f5e626] [cursor=pointer]:
+                - cell [ref=f5e627]:
+                  - button "T Northstar Medical · CareTrack Pro TI-0314 · Tax invoice · PI-0742 · QT-1182" [ref=f5e628]:
+                    - generic [ref=f5e629]: T
+                    - generic [ref=f5e630]:
+                      - strong [ref=f5e631]: Northstar Medical · CareTrack Pro
+                      - generic [ref=f5e632]: TI-0314 · Tax invoice · PI-0742 · QT-1182
+                - cell "Issued" [ref=f5e633]
+                - cell "Finance team" [ref=f5e635]
+                - cell "₹2,48,000" [ref=f5e636]
+                - cell "20 Nov 2026" [ref=f5e637]
+                - cell [ref=f5e638]:
+                  - button "Open Northstar Medical · CareTrack Pro" [ref=f5e639]: ···
+          - generic [ref=f5e640]:
+            - generic [ref=f5e641]: Showing 1–2 of 2
+            - generic [ref=f5e642]:
+              - button "Previous" [disabled] [ref=f5e643]
+              - generic [ref=f5e644]: 1 / 1
+              - button "Next" [disabled] [ref=f5e645]
+        - paragraph [ref=f5e646]: Showing illustrative records only. Business rules, approvals and document issuance require connected services.
+    - status [ref=f5e647]:
+      - generic [ref=f5e648]: ✓
+      - text: Tax invoice draft added to this demo view

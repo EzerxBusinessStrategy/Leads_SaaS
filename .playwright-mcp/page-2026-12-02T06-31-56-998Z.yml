@@ -1,0 +1,346 @@
+- generic [active] [ref=e1]:
+  - button "Open Next.js Dev Tools" [ref=e8] [cursor=pointer]
+  - alert [ref=e12]
+  - generic [ref=e52]:
+    - complementary "Main navigation" [ref=e53]:
+      - link "CRMS workspace home" [ref=e54] [cursor=pointer]:
+        - /url: /dashboard
+        - generic [ref=e55]: C
+        - generic [ref=e56]:
+          - strong [ref=e57]: CRMS
+          - generic [ref=e58]: COMPANY WORKSPACE
+      - generic [ref=e59]: WORKSPACE
+      - generic [ref=e60]:
+        - generic [ref=e61]: AH
+        - combobox "Demo workspace" [ref=e62]:
+          - option "Aster Health Systems" [selected]
+          - option "Orchard Systems"
+      - generic [ref=e63]:
+        - generic [ref=e64]: Growth plan
+        - generic [ref=e65]: DEMO
+      - navigation [ref=e67]:
+        - generic [ref=e68]:
+          - generic [ref=e69]: OVERVIEW
+          - button "Dashboard" [ref=e71] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e72]: ⌂
+          - button "Leads" [ref=e75] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e76]: ↗
+        - generic [ref=e79]:
+          - generic [ref=e80]: DOCUMENTS
+          - link "Introduction" [ref=e82] [cursor=pointer]:
+            - /url: /sales-documents/introductions
+            - generic [aria-hidden] [ref=e83]: ⚑
+          - link "Quotations" [ref=e86] [cursor=pointer]:
+            - /url: /sales-documents/quotations
+            - generic [aria-hidden] [ref=e87]: ▤
+          - link "Proforma" [ref=e90] [cursor=pointer]:
+            - /url: /sales-documents/proforma-invoices
+            - generic [aria-hidden] [ref=e91]: ▤
+          - link "Tax invoice" [ref=e94] [cursor=pointer]:
+            - /url: /sales-documents/tax-invoices
+            - generic [aria-hidden] [ref=e95]: ▤
+          - link "Credit notes" [ref=e98] [cursor=pointer]:
+            - /url: /sales-documents/credit-notes
+            - generic [aria-hidden] [ref=e99]: ▤
+          - link "E-Invoice" [ref=e102] [cursor=pointer]:
+            - /url: /operations/e-invoice
+            - generic [aria-hidden] [ref=e103]: ▤
+          - link "E-Waybill" [ref=e106] [cursor=pointer]:
+            - /url: /operations/e-way-bill
+            - generic [aria-hidden] [ref=e107]: ▣
+        - generic [ref=e109]:
+          - generic [ref=e110]: OPERATIONS
+          - link "Challan" [ref=e112] [cursor=pointer]:
+            - /url: /operations/delivery-challans
+            - generic [aria-hidden] [ref=e113]: ▣
+          - link "Order tracking" [ref=e116] [cursor=pointer]:
+            - /url: /operations/order-tracking
+            - generic [aria-hidden] [ref=e117]: ⌖
+          - link "Serials & warranty" [ref=e120] [cursor=pointer]:
+            - /url: /operations/warranty
+            - generic [aria-hidden] [ref=e121]: ◎
+        - generic [ref=e123]:
+          - generic [ref=e124]: INSIGHTS
+          - link "Global search" [ref=e126] [cursor=pointer]:
+            - /url: /global-search
+            - generic [aria-hidden] [ref=e127]: ⌕
+          - button "Analysis" [ref=e130] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e131]: ▥
+        - generic [ref=e134]:
+          - generic [ref=e135]: ADMIN
+          - button "Admin" [ref=e137] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e138]: ♙
+        - generic [ref=e141]:
+          - generic [ref=e142]: CUSTOMERS
+          - button "Customers" [ref=e144] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e145]: ▣
+        - generic [ref=e148]:
+          - generic [ref=e149]: FINANCE
+          - button "Finance" [ref=e151] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e152]: ¤
+        - generic [ref=e155]:
+          - generic [ref=e156]: SETTINGS
+          - button "Settings" [ref=e158] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e159]: ⚙
+      - generic [ref=e162]:
+        - generic [ref=e163]:
+          - generic [ref=e164]: "?"
+          - generic [ref=e165]:
+            - strong [ref=e166]: Need a hand?
+            - generic [ref=e167]: Open the help center
+          - button "Open help center" [ref=e168] [cursor=pointer]: ↗
+        - generic [ref=e169]: Preview only · demo records reset on refresh
+    - generic [ref=e170]:
+      - banner [ref=e171]:
+        - generic [ref=e172]:
+          - generic [ref=e173]: Workspace
+          - generic [ref=e174]: /
+          - strong [ref=e175]: Overview
+        - generic [ref=e176]:
+          - generic [ref=e178]:
+            - generic [aria-hidden] [ref=e179]: ⌕
+            - textbox "Search workspace" [ref=e180]
+            - generic [ref=e181]: ⌘ K
+          - button "Notifications" [ref=e183] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e184]: ♧
+          - button "AS Aarav Shah Company admin" [ref=e187] [cursor=pointer]:
+            - generic [ref=e188]: AS
+            - generic [ref=e189]:
+              - strong [ref=e190]: Aarav Shah
+              - generic [ref=e191]: Company admin
+            - generic [aria-hidden] [ref=e192]: ⌄
+      - main [ref=e193]:
+        - generic [ref=e194]:
+          - strong [ref=e196]: DEMO WORKSPACE
+          - generic [ref=e197]: Demo records reset on refresh; user access and appearance settings sync across this browser's tabs.
+          - button "View setup preview" [ref=e198] [cursor=pointer]: View setup preview →
+        - generic [ref=e199]:
+          - generic [ref=e200]:
+            - paragraph [ref=e201]: Wednesday 2 December · Good morning
+            - heading "Good to see you, Aarav" [level=1] [ref=e202]
+            - paragraph [ref=e203]: Here’s what needs your attention across the workspace today.
+          - generic [ref=e204]:
+            - button "＋ New lead" [ref=e205] [cursor=pointer]
+            - button "View reports" [ref=e206] [cursor=pointer]: View reports ↗
+        - region "Workspace summary" [ref=e207]:
+          - article [ref=e208]:
+            - generic [aria-hidden] [ref=e209]: "#"
+            - paragraph [ref=e210]: Total leads
+            - strong [ref=e211]: "06"
+            - generic [ref=e212]: In this workspace
+          - article [ref=e213]:
+            - generic [aria-hidden] [ref=e214]: ↗
+            - paragraph [ref=e215]: Open opportunities
+            - strong [ref=e216]: "06"
+            - generic [ref=e217]: Across active pipeline
+          - article [ref=e218]:
+            - generic [aria-hidden] [ref=e219]: "%"
+            - paragraph [ref=e220]: Conversion rate
+            - strong [ref=e221]: 0%
+            - generic [ref=e222]: 0 converted leads
+          - article [ref=e223]:
+            - generic [aria-hidden] [ref=e224]: ◷
+            - paragraph [ref=e225]: Pipeline value
+            - strong [ref=e226]: ₹11,19,500
+            - generic [ref=e227]: Open opportunities
+          - article [ref=e228]:
+            - generic [aria-hidden] [ref=e229]: ◷
+            - paragraph [ref=e230]: Follow-ups due
+            - strong [ref=e231]: "04"
+            - generic [ref=e232]: Needs a next step
+          - article [ref=e233]:
+            - generic [aria-hidden] [ref=e234]: ¤
+            - paragraph [ref=e235]: Payments received
+            - strong [ref=e236]: ₹1,24,000
+            - generic [ref=e237]: This demo period
+        - generic [ref=e238]:
+          - generic [ref=e239]:
+            - generic [ref=e240]:
+              - paragraph [ref=e241]: PIPELINE OVERVIEW · CURRENT
+              - heading "₹11,19,500" [level=2] [ref=e242]
+              - paragraph [ref=e243]: Total open pipeline value
+            - group "Chart metric" [ref=e244]:
+              - button "Value" [pressed] [ref=e245] [cursor=pointer]
+              - button "Leads" [ref=e246] [cursor=pointer]
+          - generic [ref=e247]:
+            - generic [ref=e248]: Pipeline value (INR)
+            - generic [ref=e249]:
+              - img "Open pipeline value by sales stage" [ref=e250]:
+                - generic [ref=e251]: ₹3,20,000
+                - generic [ref=e253]: ₹2,40,000
+                - generic [ref=e255]: ₹1,60,000
+                - generic [ref=e257]: ₹80,000
+                - generic [ref=e259]: ₹0
+                - 'generic "Pending: ₹1,56,000" [ref=e263]': Pending
+                - 'generic "Contacted: ₹92,000" [ref=e267]': Contacted
+                - 'generic "Qualified: ₹1,26,000" [ref=e271]': Qualified
+                - 'generic "Demonstration: ₹3,12,500" [ref=e275]': Demonstration
+                - 'generic "Negotiation: ₹2,48,000" [ref=e279]': Negotiation
+                - 'generic "Quotation: ₹1,85,000" [ref=e283]': Quotation
+              - status:
+                - strong: Pending
+                - generic:
+                  - text: Pipeline value
+                  - generic: ₹1,56,000
+                - generic:
+                  - text: Open leads
+                  - generic: "1"
+            - generic [ref=e287]: Lead stage
+            - generic [ref=e288]:
+              - generic [ref=e289]: Open pipeline value
+              - generic [ref=e291]: Demo data · INR
+          - generic "Pipeline stage details" [ref=e292]:
+            - button "Pending ₹1,56,000" [ref=e293] [cursor=pointer]:
+              - generic [ref=e294]: Pending
+              - strong [ref=e295]: ₹1,56,000
+            - button "Contacted ₹92,000" [ref=e296] [cursor=pointer]:
+              - generic [ref=e297]: Contacted
+              - strong [ref=e298]: ₹92,000
+            - button "Qualified ₹1,26,000" [ref=e299] [cursor=pointer]:
+              - generic [ref=e300]: Qualified
+              - strong [ref=e301]: ₹1,26,000
+            - button "Demonstration ₹3,12,500" [ref=e302] [cursor=pointer]:
+              - generic [ref=e303]: Demonstration
+              - strong [ref=e304]: ₹3,12,500
+            - button "Negotiation ₹2,48,000" [ref=e305] [cursor=pointer]:
+              - generic [ref=e306]: Negotiation
+              - strong [ref=e307]: ₹2,48,000
+            - button "Quotation ₹1,85,000" [ref=e308] [cursor=pointer]:
+              - generic [ref=e309]: Quotation
+              - strong [ref=e310]: ₹1,85,000
+        - generic [ref=e311]:
+          - generic [ref=e312]:
+            - generic [ref=e313]:
+              - generic [ref=e314]:
+                - paragraph [ref=e315]: KEEP THINGS MOVING
+                - heading "My next actions" [level=2] [ref=e316]
+              - link "All follow-ups" [ref=e317] [cursor=pointer]:
+                - /url: /leads/follow-ups
+                - text: All follow-ups →
+            - generic [ref=e318]:
+              - button "Send revised quotation Northstar Medical · Aarav Shah Today →" [ref=e319] [cursor=pointer]:
+                - generic [aria-hidden] [ref=e320]: "!"
+                - generic [ref=e321]:
+                  - strong [ref=e322]: Send revised quotation
+                  - generic [ref=e323]: Northstar Medical · Aarav Shah
+                - generic [ref=e324]: Today
+                - generic [ref=e325]: →
+              - button "Confirm next meeting Meridian Diagnostics · Mira Patel Today →" [ref=e326] [cursor=pointer]:
+                - generic [aria-hidden] [ref=e327]: "!"
+                - generic [ref=e328]:
+                  - strong [ref=e329]: Confirm next meeting
+                  - generic [ref=e330]: Meridian Diagnostics · Mira Patel
+                - generic [ref=e331]: Today
+                - generic [ref=e332]: →
+              - button "Follow up with contact Cedar Valley Hospital · Mira Patel Tomorrow →" [ref=e333] [cursor=pointer]:
+                - generic [aria-hidden] [ref=e334]: •
+                - generic [ref=e335]:
+                  - strong [ref=e336]: Follow up with contact
+                  - generic [ref=e337]: Cedar Valley Hospital · Mira Patel
+                - generic [ref=e338]: Tomorrow
+                - generic [ref=e339]: →
+              - button "Follow up with contact Bluepeak Diagnostics · Rohan Mehta Tomorrow →" [ref=e340] [cursor=pointer]:
+                - generic [aria-hidden] [ref=e341]: •
+                - generic [ref=e342]:
+                  - strong [ref=e343]: Follow up with contact
+                  - generic [ref=e344]: Bluepeak Diagnostics · Rohan Mehta
+                - generic [ref=e345]: Tomorrow
+                - generic [ref=e346]: →
+          - generic [ref=e347]:
+            - generic [ref=e348]:
+              - generic [ref=e349]:
+                - paragraph [ref=e350]: OPPORTUNITIES
+                - heading "Pipeline overview" [level=2] [ref=e351]
+              - button "Open pipeline" [ref=e352] [cursor=pointer]: Open pipeline →
+            - generic [ref=e353]:
+              - generic [ref=e355]:
+                - generic [ref=e356]: Pending
+                - strong [ref=e357]: "1"
+              - generic [ref=e361]:
+                - generic [ref=e362]: Contacted
+                - strong [ref=e363]: "1"
+              - generic [ref=e367]:
+                - generic [ref=e368]: Qualified
+                - strong [ref=e369]: "1"
+              - generic [ref=e373]:
+                - generic [ref=e374]: Demonstration
+                - strong [ref=e375]: "1"
+              - generic [ref=e379]:
+                - generic [ref=e380]: Negotiation
+                - strong [ref=e381]: "1"
+              - generic [ref=e385]:
+                - generic [ref=e386]: Quotation
+                - strong [ref=e387]: "1"
+            - generic [ref=e390]:
+              - generic [ref=e391]: Total open pipeline
+              - strong [ref=e392]: ₹11,19,500
+        - generic [ref=e393]:
+          - generic [ref=e394]:
+            - generic [ref=e395]:
+              - paragraph [ref=e396]: RECENTLY UPDATED
+              - heading "Recent opportunities" [level=2] [ref=e397]
+            - link "View all leads" [ref=e398] [cursor=pointer]:
+              - /url: /leads
+              - text: View all leads →
+          - table [ref=e400]:
+            - rowgroup [ref=e401]:
+              - row [ref=e402]:
+                - columnheader "Name" [ref=e403]
+                - columnheader "Status" [ref=e404]
+                - columnheader "Owner" [ref=e405]
+                - columnheader "Amount" [ref=e406]
+                - columnheader "Updated" [ref=e407]
+                - columnheader "Actions" [ref=e408]
+            - rowgroup [ref=e410]:
+              - row [ref=e411] [cursor=pointer]:
+                - cell [ref=e412]:
+                  - button "L Northstar Medical LD-2481 · Clinic network · Pune" [ref=e413]:
+                    - generic [ref=e414]: L
+                    - generic [ref=e415]:
+                      - strong [ref=e416]: Northstar Medical
+                      - generic [ref=e417]: LD-2481 · Clinic network · Pune
+                - cell "Negotiation" [ref=e418]
+                - cell "Aarav Shah" [ref=e420]
+                - cell "₹2,48,000" [ref=e421]
+                - cell "Today, 10:42" [ref=e422]
+                - cell [ref=e423]:
+                  - button "Open Northstar Medical" [ref=e424]: ···
+              - row [ref=e425] [cursor=pointer]:
+                - cell [ref=e426]:
+                  - button "L Meridian Diagnostics LD-2476 · Diagnostics · Mumbai" [ref=e427]:
+                    - generic [ref=e428]: L
+                    - generic [ref=e429]:
+                      - strong [ref=e430]: Meridian Diagnostics
+                      - generic [ref=e431]: LD-2476 · Diagnostics · Mumbai
+                - cell "Quotation" [ref=e432]
+                - cell "Mira Patel" [ref=e434]
+                - cell "₹1,85,000" [ref=e435]
+                - cell "Today, 09:18" [ref=e436]
+                - cell [ref=e437]:
+                  - button "Open Meridian Diagnostics" [ref=e438]: ···
+              - row [ref=e439] [cursor=pointer]:
+                - cell [ref=e440]:
+                  - button "L Orchard Health Group LD-2469 · Hospital group · Nashik" [ref=e441]:
+                    - generic [ref=e442]: L
+                    - generic [ref=e443]:
+                      - strong [ref=e444]: Orchard Health Group
+                      - generic [ref=e445]: LD-2469 · Hospital group · Nashik
+                - cell "Demonstration" [ref=e446]
+                - cell "Aarav Shah" [ref=e448]
+                - cell "₹3,12,500" [ref=e449]
+                - cell "Yesterday" [ref=e450]
+                - cell [ref=e451]:
+                  - button "Open Orchard Health Group" [ref=e452]: ···
+              - row [ref=e453] [cursor=pointer]:
+                - cell [ref=e454]:
+                  - button "L Axis Industrial Care LD-2458 · Industrial clinic · Pune" [ref=e455]:
+                    - generic [ref=e456]: L
+                    - generic [ref=e457]:
+                      - strong [ref=e458]: Axis Industrial Care
+                      - generic [ref=e459]: LD-2458 · Industrial clinic · Pune
+                - cell "Qualified" [ref=e460]
+                - cell "Rohan Mehta" [ref=e462]
+                - cell "₹1,26,000" [ref=e463]
+                - cell "Yesterday" [ref=e464]
+                - cell [ref=e465]:
+                  - button "Open Axis Industrial Care" [ref=e466]: ···

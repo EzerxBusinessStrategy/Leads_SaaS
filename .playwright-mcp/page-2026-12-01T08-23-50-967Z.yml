@@ -1,0 +1,176 @@
+- generic [ref=f1e1]:
+  - generic [ref=f1e12]:
+    - button "Close navigation" [ref=f1e240] [cursor=pointer]
+    - complementary "Main navigation" [ref=f1e13]:
+      - link "CRMS workspace home" [ref=f1e14] [cursor=pointer]:
+        - /url: /dashboard
+        - generic [ref=f1e15]: C
+        - generic [ref=f1e16]:
+          - strong [ref=f1e17]: CRMS
+          - generic [ref=f1e18]: COMPANY WORKSPACE
+      - generic [ref=f1e19]: WORKSPACE
+      - generic [ref=f1e20]:
+        - generic [ref=f1e21]: AH
+        - combobox "Demo workspace" [ref=f1e22]:
+          - option "Aster Health Systems" [selected]
+          - option "Orchard Systems"
+      - generic [ref=f1e23]:
+        - generic [ref=f1e24]: Growth plan
+        - generic [ref=f1e25]: DEMO
+      - navigation [ref=f1e27]:
+        - generic [ref=f1e28]:
+          - generic [ref=f1e29]: OVERVIEW
+          - button "Dashboard" [ref=f1e31] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e32]: ⌂
+          - button "Leads" [ref=f1e35] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e36]: ↗
+        - generic [ref=f1e39]:
+          - generic [ref=f1e40]: DOCUMENTS
+          - link "Introduction" [ref=f1e42] [cursor=pointer]:
+            - /url: /sales-documents/introductions
+            - generic [aria-hidden] [ref=f1e43]: ⚑
+          - link "Quotations" [ref=f1e46] [cursor=pointer]:
+            - /url: /sales-documents/quotations
+            - generic [aria-hidden] [ref=f1e47]: ▤
+          - link "Proforma" [ref=f1e50] [cursor=pointer]:
+            - /url: /sales-documents/proforma-invoices
+            - generic [aria-hidden] [ref=f1e51]: ▤
+          - link "Tax invoice" [ref=f1e54] [cursor=pointer]:
+            - /url: /sales-documents/tax-invoices
+            - generic [aria-hidden] [ref=f1e55]: ▤
+          - link "Credit notes" [ref=f1e58] [cursor=pointer]:
+            - /url: /sales-documents/credit-notes
+            - generic [aria-hidden] [ref=f1e59]: ▤
+          - link "E-Invoice" [ref=f1e62] [cursor=pointer]:
+            - /url: /operations/e-invoice
+            - generic [aria-hidden] [ref=f1e63]: ▤
+          - link "E-Waybill" [ref=f1e66] [cursor=pointer]:
+            - /url: /operations/e-way-bill
+            - generic [aria-hidden] [ref=f1e67]: ▣
+        - generic [ref=f1e69]:
+          - generic [ref=f1e70]: OPERATIONS
+          - link "Challan" [ref=f1e72] [cursor=pointer]:
+            - /url: /operations/delivery-challans
+            - generic [aria-hidden] [ref=f1e73]: ▣
+          - link "Order tracking" [ref=f1e76] [cursor=pointer]:
+            - /url: /operations/order-tracking
+            - generic [aria-hidden] [ref=f1e77]: ⌖
+          - link "Serials & warranty" [ref=f1e80] [cursor=pointer]:
+            - /url: /operations/warranty
+            - generic [aria-hidden] [ref=f1e81]: ◎
+        - generic [ref=f1e83]:
+          - generic [ref=f1e84]: INSIGHTS
+          - link "Global search" [ref=f1e86] [cursor=pointer]:
+            - /url: /global-search
+            - generic [aria-hidden] [ref=f1e87]: ⌕
+          - button "Analysis" [ref=f1e90] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e91]: ▥
+        - generic [ref=f1e94]:
+          - generic [ref=f1e95]: ADMIN
+          - generic [ref=f1e96]:
+            - button "Admin" [expanded] [ref=f1e97] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f1e98]: ♙
+            - generic [ref=f1e101]:
+              - link "Users" [ref=f1e102] [cursor=pointer]:
+                - /url: /settings/users
+                - generic [aria-hidden] [ref=f1e103]: ♙
+                - text: Users
+              - link "Logs" [ref=f1e104] [cursor=pointer]:
+                - /url: /settings/logs
+                - generic [aria-hidden] [ref=f1e105]: ▤
+                - text: Logs
+              - link "Signatures" [ref=f1e106] [cursor=pointer]:
+                - /url: /settings/signatures
+                - generic [aria-hidden] [ref=f1e107]: ✎
+                - text: Signatures
+        - generic [ref=f1e108]:
+          - generic [ref=f1e109]: CUSTOMERS
+          - button "Customers" [ref=f1e111] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e112]: ▣
+        - generic [ref=f1e115]:
+          - generic [ref=f1e116]: FINANCE
+          - button "Finance" [ref=f1e118] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e119]: ₹
+        - generic [ref=f1e122]:
+          - generic [ref=f1e123]: SETTINGS
+          - button "Settings" [ref=f1e125] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e126]: ⚙
+      - generic [ref=f1e129]:
+        - generic [ref=f1e130]:
+          - generic [ref=f1e131]: "?"
+          - generic [ref=f1e132]:
+            - strong [ref=f1e133]: Need a hand?
+            - generic [ref=f1e134]: Open the help center
+          - button "Open help center" [ref=f1e135] [cursor=pointer]: ↗
+        - generic [ref=f1e136]: Preview only · changes reset on refresh
+    - generic [ref=f1e137]:
+      - banner [ref=f1e138]:
+        - button "Open navigation" [active] [ref=f1e228] [cursor=pointer]: ☰
+        - generic [ref=f1e139]:
+          - generic [ref=f1e141]: /
+          - strong [ref=f1e142]: Logs
+        - generic [ref=f1e143]:
+          - generic [aria-hidden] [ref=f1e146]: ⌕
+          - button "Notifications" [ref=f1e150] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e151]: ♧
+          - button "Create" [ref=f1e153] [cursor=pointer]: ＋ Create
+          - button "AS" [ref=f1e229] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e160]: ⌄
+      - main [ref=f1e161]:
+        - generic [ref=f1e162]:
+          - strong [ref=f1e164]: DEMO WORKSPACE
+          - generic [ref=f1e165]: Fictional records · changes reset when you refresh or close this page.
+          - button "View setup preview" [ref=f1e166] [cursor=pointer]: View setup preview →
+        - generic [ref=f1e167]:
+          - generic [ref=f1e168]:
+            - paragraph [ref=f1e169]: COMPANY SETTINGS
+            - heading "Logs" [level=1] [ref=f1e170]
+            - paragraph [ref=f1e171]: Review recent activity in this demo workspace.
+          - button "Save changes" [ref=f1e173] [cursor=pointer]
+        - generic [ref=f1e174]:
+          - navigation "Company settings" [ref=f1e175]:
+            - link "Organization" [ref=f1e230] [cursor=pointer]:
+              - /url: /settings/organization
+            - link "Users" [ref=f1e231] [cursor=pointer]:
+              - /url: /settings/users
+            - link "Logs" [ref=f1e232] [cursor=pointer]:
+              - /url: /settings/logs
+            - link "Signatures" [ref=f1e233] [cursor=pointer]:
+              - /url: /settings/signatures
+            - link "Appearance" [ref=f1e234] [cursor=pointer]:
+              - /url: /settings/appearance
+            - link "Modules & forms" [ref=f1e235] [cursor=pointer]:
+              - /url: /settings/modules
+            - link "Workflows" [ref=f1e236] [cursor=pointer]:
+              - /url: /settings/workflows
+            - link "Templates" [ref=f1e237] [cursor=pointer]:
+              - /url: /settings/templates
+            - link "Integrations" [ref=f1e238] [cursor=pointer]:
+              - /url: /settings/integrations
+            - link "Billing & audit" [ref=f1e239] [cursor=pointer]:
+              - /url: /settings/billing
+          - generic [ref=f1e206]:
+            - generic [ref=f1e208]:
+              - paragraph [ref=f1e209]: LOGS
+              - heading "Logs settings" [level=2] [ref=f1e210]
+              - paragraph [ref=f1e211]: Review recent activity in this demo workspace.
+            - generic [ref=f1e212]:
+              - heading "Recent activity" [level=3] [ref=f1e213]
+              - generic [ref=f1e214]:
+                - generic [ref=f1e215]: "1"
+                - paragraph [ref=f1e216]:
+                  - text: Aarav updated a lead stage
+                  - generic [ref=f1e217]: Today, 10:42
+              - generic [ref=f1e218]:
+                - generic [ref=f1e219]: "2"
+                - paragraph [ref=f1e220]:
+                  - text: Mira added a contact note
+                  - generic [ref=f1e221]: Yesterday
+              - generic [ref=f1e222]:
+                - generic [ref=f1e223]: "3"
+                - paragraph [ref=f1e224]:
+                  - text: A quotation preview was opened
+                  - generic [ref=f1e225]: Yesterday
+            - paragraph [ref=f1e226]: These entries are fictional preview data, not a connected audit log.
+  - button "Open Next.js Dev Tools" [ref=f1e8] [cursor=pointer]
+  - alert [ref=f1e227]

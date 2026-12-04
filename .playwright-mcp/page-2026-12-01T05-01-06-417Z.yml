@@ -1,0 +1,130 @@
+- generic [ref=f2e1]:
+  - button "Open Next.js Dev Tools" [ref=f2e288] [cursor=pointer]
+  - alert [ref=f2e292]: CRMS Workspace | Demo
+  - generic [ref=f2e531]:
+    - complementary "Main navigation" [ref=f2e532]:
+      - link "CRMS workspace home" [ref=f2e533] [cursor=pointer]:
+        - /url: /dashboard
+        - generic [ref=f2e534]: C
+        - generic [ref=f2e535]:
+          - strong [ref=f2e536]: CRMS
+          - generic [ref=f2e537]: COMPANY WORKSPACE
+      - generic [ref=f2e538]: WORKSPACE
+      - generic [ref=f2e539]:
+        - generic [ref=f2e540]: OS
+        - combobox "Demo workspace" [ref=f2e541]:
+          - option "Northstar Medical"
+          - option "Orchard Systems" [selected]
+        - generic [aria-hidden]: ⌄
+      - generic [ref=f2e542]:
+        - generic [ref=f2e543]: Starter plan
+        - generic [ref=f2e544]: DEMO
+      - navigation [ref=f2e546]:
+        - button "Dashboard" [ref=f2e548] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f2e549]: ⌂
+          - generic [aria-hidden] [ref=f2e551]: ›
+        - button "Leads" [ref=f2e555] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f2e556]: ↗
+          - generic [aria-hidden] [ref=f2e558]: ›
+        - generic [ref=f2e559]:
+          - button "Customers" [expanded] [ref=f2e560] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f2e561]: ▣
+            - generic [aria-hidden] [ref=f2e563]: ⌄
+          - generic [ref=f2e764]:
+            - link "Accounts" [ref=f2e765] [cursor=pointer]:
+              - /url: /customers/accounts
+            - link "Contacts" [ref=f2e766] [cursor=pointer]:
+              - /url: /customers/contacts
+            - link "Products & services" [ref=f2e767] [cursor=pointer]:
+              - /url: /customers/catalog
+        - button "Sales documents" [ref=f2e565] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f2e566]: ▤
+          - generic [aria-hidden] [ref=f2e568]: ›
+        - button "Settings" [ref=f2e570] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f2e571]: ⚙
+          - generic [aria-hidden] [ref=f2e573]: ›
+      - generic [ref=f2e574]:
+        - generic [ref=f2e575]:
+          - generic [ref=f2e576]: "?"
+          - generic [ref=f2e577]:
+            - strong [ref=f2e578]: Need a hand?
+            - generic [ref=f2e579]: Open the help center
+          - button "Open help center" [ref=f2e580] [cursor=pointer]: ↗
+        - generic [ref=f2e581]: Preview workspace · changes stay in this session
+    - generic [ref=f2e582]:
+      - banner [ref=f2e583]:
+        - button "Open navigation" [ref=f2e584] [cursor=pointer]: ☰
+        - generic [ref=f2e585]:
+          - generic [ref=f2e586]: /
+          - strong [ref=f2e587]: Accounts
+        - generic [ref=f2e588]:
+          - generic [aria-hidden] [ref=f2e591]: ⌕
+          - button "Notifications" [ref=f2e593] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f2e594]: ♧
+          - button "Create" [ref=f2e596] [cursor=pointer]: ＋ Create
+          - generic [ref=f2e597]:
+            - button "AS" [expanded] [active] [ref=f2e598] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f2e600]: ⌄
+            - generic [ref=f2e820]:
+              - strong [ref=f2e821]: Preview as
+              - button "Company admin ✓" [ref=f2e822] [cursor=pointer]
+              - button "Employee" [ref=f2e823] [cursor=pointer]
+              - paragraph [ref=f2e824]: Role visibility here is illustrative; it does not enforce access.
+      - main [ref=f2e601]:
+        - generic [ref=f2e602]:
+          - strong [ref=f2e604]: DEMO WORKSPACE
+          - generic [ref=f2e605]: Fictional records · actions are saved only in this browser session.
+          - button "View setup preview" [ref=f2e606] [cursor=pointer]: View setup preview →
+        - generic [ref=f2e768]:
+          - generic [ref=f2e769]:
+            - paragraph [ref=f2e770]: CUSTOMERS
+            - heading "Accounts" [level=1] [ref=f2e771]
+            - paragraph [ref=f2e772]: Organizations and customer relationships in one place.
+          - button "＋ New account" [ref=f2e774] [cursor=pointer]
+        - generic [ref=f2e775]:
+          - generic [ref=f2e776]:
+            - generic [ref=f2e777]:
+              - strong [ref=f2e778]: "2"
+              - text: records · Updated just now
+            - generic [ref=f2e779]:
+              - generic [ref=f2e780]:
+                - generic [aria-hidden] [ref=f2e781]: ⌕
+                - textbox "Search Accounts" [ref=f2e782]:
+                  - /placeholder: Search accounts
+              - generic [ref=f2e783]:
+                - generic [ref=f2e784]: Filter by status
+                - combobox "Filter by status" [ref=f2e785]:
+                  - option "All statuses" [selected]
+                  - option "Active"
+              - button "Export" [ref=f2e786] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f2e787]: ↓
+                - text: Export
+          - table [ref=f2e789]:
+            - rowgroup [ref=f2e790]:
+              - row [ref=f2e791]:
+                - columnheader "Name" [ref=f2e792]
+                - columnheader "Status" [ref=f2e793]
+            - rowgroup [ref=f2e794]:
+              - row [ref=f2e795] [cursor=pointer]:
+                - cell [ref=f2e796]:
+                  - button "A Northstar Medical AC-0312 · Account · Pune · Active customer" [ref=f2e797]:
+                    - generic [ref=f2e798]: A
+                    - generic [ref=f2e799]:
+                      - strong [ref=f2e800]: Northstar Medical
+                      - generic [ref=f2e801]: AC-0312 · Account · Pune · Active customer
+                - cell "Active" [ref=f2e802]
+              - row [ref=f2e804] [cursor=pointer]:
+                - cell [ref=f2e805]:
+                  - button "A Meridian Diagnostics AC-0298 · Account · Mumbai · Active customer" [ref=f2e806]:
+                    - generic [ref=f2e807]: A
+                    - generic [ref=f2e808]:
+                      - strong [ref=f2e809]: Meridian Diagnostics
+                      - generic [ref=f2e810]: AC-0298 · Account · Mumbai · Active customer
+                - cell "Active" [ref=f2e811]
+          - generic [ref=f2e813]:
+            - generic [ref=f2e814]: Showing 1–2 of 2
+            - generic [ref=f2e815]:
+              - button "Previous" [disabled] [ref=f2e816]
+              - generic [ref=f2e817]: 1 / 1
+              - button "Next" [disabled] [ref=f2e818]
+        - paragraph [ref=f2e819]: Showing illustrative records only. Business rules, approvals and document issuance require connected services.

@@ -13,6 +13,111 @@ export type LeadDetails = {
   origin: string;
 };
 
+export type SalesOutreachDocument = {
+  id: string;
+  label: string;
+  description: string;
+  url: string;
+};
+
+export type SalesOutreachDetails = {
+  date: string;
+  subject: string;
+  salutation: string;
+  recipientName: string;
+  organization: string;
+  email: string;
+  mobile: string;
+  contactPerson: string;
+  message: string;
+  signature: string;
+  sectionHeading: string;
+  priceLabel: string;
+  priceSuffix: string;
+  currency: string;
+  amount: string;
+  includesHeading: string;
+  includesItems: string;
+  internalNotes: string;
+  documents: SalesOutreachDocument[];
+};
+
+export type DeliveryChallanItem = {
+  orderMemoNumber: string;
+  date: string;
+  quantity: string;
+  name: string;
+  deviceNumber: string;
+  manufacturingDate: string;
+  warrantyPeriod: string;
+  hsnCode: string;
+};
+
+export type DeliveryChallanDetails = {
+  invoiceNumber: string;
+  date: string;
+  senderName: string;
+  senderBusinessType: string;
+  senderAddress: string;
+  senderMobile: string;
+  billingAddress: string;
+  shippingAddress: string;
+  items: DeliveryChallanItem[];
+  signatoryName: string;
+  signatoryTitle: string;
+  signatureStamp: string;
+};
+
+export type OrderTrackingStageStatus = "Pending" | "In Progress" | "Completed";
+
+export type OrderTrackingStage = {
+  id: string;
+  name: string;
+  sequence: number;
+  expectedHours: number | null;
+  status: OrderTrackingStageStatus;
+  startedAt?: string;
+  dueAt?: string;
+  completedAt?: string;
+  ownerId?: string;
+  notes: string;
+  details: Record<string, string>;
+};
+
+export type OrderTrackingActivity = {
+  id: string;
+  stageId?: string;
+  action: string;
+  previousValue?: string;
+  newValue?: string;
+  updatedBy: string;
+  timestamp: string;
+};
+
+export type OrderTrackingDetails = {
+  invoiceId: string;
+  invoiceDate: string;
+  orderDate: string;
+  assignedUserId: string;
+  contactPerson: string;
+  contactMobile: string;
+  email: string;
+  billingAddress: string;
+  shippingAddress: string;
+  productDetails: string;
+  quantity: string;
+  invoiceValue: number;
+  currency: string;
+  courierName: string;
+  trackingNumber: string;
+  remarks: string;
+  startedAt?: string;
+  completedAt?: string;
+  workflowVersion: string;
+  stages: OrderTrackingStage[];
+  activityHistory: OrderTrackingActivity[];
+};
+
 export type DemoRecord = {
   id: string;
   name: string;
@@ -31,9 +136,14 @@ export type DemoRecord = {
   proformaId?: string;
   moreDevices?: boolean;
   trackingAttachment?: File;
+  eInvoiceFiles?: File[];
+  eWaybillFiles?: File[];
   createdAt?: string;
   issuedAt?: string;
   introductionAttachment?: string;
+  salesOutreach?: SalesOutreachDetails;
+  challanDetails?: DeliveryChallanDetails;
+  orderTracking?: OrderTrackingDetails;
   quotation?: {
     date: string;
     expiry: string;
@@ -409,22 +519,12 @@ export const initialRecords: DemoRecord[] = [
     kind: "E-Invoice",
   },
   {
-    id: "EW-0132",
-    name: "Northstar Medical · DC-0132",
-    detail: "E-Way Bill request",
-    status: "Draft",
-    owner: "Delivery team",
-    amount: 0,
-    updated: "Today",
-    kind: "E-Way Bill",
-  },
-  {
     id: "IN-0061",
     leadId: "LD-2481",
     createdAt: "2026-12-01T11:00:00+05:30",
     introductionAttachment: "Product brochure (sample)",
     name: "CareTrack Pro overview",
-    detail: "Product introduction · Northstar Medical",
+    detail: "Sales outreach · Northstar Medical",
     status: "Viewed",
     owner: "Aarav Shah",
     amount: 0,
@@ -582,7 +682,7 @@ export const orchardRecords: DemoRecord[] = [
     createdAt: "2026-12-01T09:00:00+05:30",
     introductionAttachment: "Product overview (sample)",
     name: "Orchard Clinic Suite overview",
-    detail: "Product introduction · Cobalt Clinics",
+    detail: "Sales outreach · Cobalt Clinics",
     status: "Viewed",
     owner: "Mira Patel",
     amount: 0,
@@ -592,7 +692,7 @@ export const orchardRecords: DemoRecord[] = [
 ];
 
 export const taxInvoiceRelatedRecordIds: Record<string, string[]> = {
-  "TI-0314": ["QT-1182", "PI-0742", "LD-2481", "DC-0132", "OR-0314", "EI-0314", "EW-0132"],
+  "TI-0314": ["QT-1182", "PI-0742", "LD-2481", "DC-0132", "OR-0314", "EI-0314"],
 };
 
 export const groups: Array<{
@@ -640,21 +740,31 @@ export const groups: Array<{
     section: "DOCUMENTS",
     flat: true,
     items: [
-      { label: "Introduction", path: "/sales-documents/introductions", icon: "⚑" },
+      { label: "Sales Outreach", path: "/sales-documents/introductions", icon: "⚑" },
       { label: "Quotations", path: "/sales-documents/quotations", icon: "▤" },
       { label: "Proforma", path: "/sales-documents/proforma-invoices", icon: "▤" },
-      {
-        label: "E-Invoice",
-        path: "/operations/e-invoice",
-        moduleId: "operations",
-        icon: "▤",
-      },
-      {
-        label: "E-Waybill",
-        path: "/operations/e-way-bill",
-        moduleId: "operations",
-        icon: "▣",
-      },
+    ],
+  },
+  {
+    id: "e-invoice-menu",
+    label: "E-Invoice",
+    icon: "₹",
+    section: "DOCUMENTS",
+    moduleId: "operations",
+    items: [
+      { label: "Generate", path: "/operations/e-invoice/generate" },
+      { label: "All E-Invoices", path: "/operations/e-invoice" },
+    ],
+  },
+  {
+    id: "e-waybill-menu",
+    label: "E-Waybill",
+    icon: "▤",
+    section: "DOCUMENTS",
+    moduleId: "operations",
+    items: [
+      { label: "Generate", path: "/operations/e-waybill/generate" },
+      { label: "All E-Waybills", path: "/operations/e-waybill" },
     ],
   },
   {
@@ -665,7 +775,7 @@ export const groups: Array<{
     moduleId: "sales-documents",
     items: [
       { label: "Generate", path: "/sales-documents/tax-invoices/generate" },
-      { label: "Existing", path: "/sales-documents/tax-invoices" },
+      { label: "All invoices", path: "/sales-documents/tax-invoices" },
       { label: "Credit note", path: "/sales-documents/credit-notes" },
       { label: "Payment", path: "/finance/payments", moduleId: "finance" },
     ],
@@ -807,8 +917,8 @@ export const pageDefinitions: Record<
     section: "Customers",
   },
   "/sales-documents/introductions": {
-    title: "Introductions",
-    description: "Share a relevant product introduction with a prospect.",
+    title: "Sales Outreach",
+    description: "Track outreach shared with prospects.",
     kind: "Introduction",
     section: "Sales documents",
   },
@@ -855,15 +965,15 @@ export const pageDefinitions: Record<
     section: "Finance",
   },
   "/operations/e-invoice": {
-    title: "E-Invoice",
+    title: "All E-Invoices",
     description: "Review the illustrative electronic invoice queue.",
     kind: "E-Invoice",
     section: "Operations",
   },
-  "/operations/e-way-bill": {
-    title: "E-Way Bill",
-    description: "Prepare demo transport records for review.",
-    kind: "E-Way Bill",
+  "/operations/e-waybill": {
+    title: "All E-Waybills",
+    description: "Review E-Waybill copies linked to tax invoices.",
+    kind: "E-Waybill",
     section: "Operations",
   },
   "/operations/delivery-challans": {

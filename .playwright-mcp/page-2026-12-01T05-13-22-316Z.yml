@@ -1,0 +1,36 @@
+- generic [active] [ref=e1]:
+  - button "Open Next.js Dev Tools" [ref=e288] [cursor=pointer]
+  - alert [ref=e354]
+  - main [ref=e685]:
+    - generic [ref=e686]:
+      - generic [ref=e687]:
+        - generic [ref=e688]: C
+        - generic [ref=e689]:
+          - text: CRMS
+          - generic [ref=e690]: WORKSPACE SETUP
+      - generic [ref=e691]: STEP 1 OF 5
+      - paragraph [ref=e699]: ORGANIZATION
+      - heading "Tell us about your company" [level=1] [ref=e700]
+      - paragraph [ref=e701]: Add the basics to personalize your workspace.
+      - generic [ref=e702]:
+        - generic [ref=e703]:
+          - generic [ref=e704]: Company name
+          - textbox "Company name" [ref=e705]:
+            - /placeholder: Your company name
+        - generic [ref=e706]:
+          - generic [ref=e707]: Business type
+          - combobox "Business type" [ref=e708]:
+            - option "Healthcare services" [selected]
+            - option "Professional services"
+            - option "Wholesale & distribution"
+            - option "Other"
+        - generic [ref=e709]:
+          - generic [ref=e710]: Country
+          - combobox "Country" [ref=e711]:
+            - option "India" [selected]
+            - option "United Arab Emirates"
+            - option "United Kingdom"
+      - generic [ref=e712]:
+        - button "Cancel" [ref=e713] [cursor=pointer]
+        - button "Continue →" [disabled] [ref=e714]
+      - paragraph [ref=e715]: SIMULATED SETUP · No tenant is created or configured.

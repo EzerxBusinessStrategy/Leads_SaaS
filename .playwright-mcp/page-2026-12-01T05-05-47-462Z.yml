@@ -1,0 +1,159 @@
+- generic [ref=e1]:
+  - generic [ref=e2]:
+    - complementary "Main navigation" [ref=e3]:
+      - link "CRMS workspace home" [ref=e4] [cursor=pointer]:
+        - /url: /dashboard
+        - generic [ref=e5]: C
+        - generic [ref=e6]:
+          - strong [ref=e7]: CRMS
+          - generic [ref=e8]: COMPANY WORKSPACE
+      - generic [ref=e9]: WORKSPACE
+      - generic [ref=e10]:
+        - generic [ref=e11]: NM
+        - combobox "Demo workspace" [ref=e12]:
+          - option "Northstar Medical" [selected]
+          - option "Orchard Systems"
+        - generic [aria-hidden]: ⌄
+      - generic [ref=e13]:
+        - generic [ref=e14]: Growth plan
+        - generic [ref=e15]: DEMO
+      - navigation [ref=e17]:
+        - button "Dashboard" [ref=e19] [cursor=pointer]:
+          - generic [aria-hidden] [ref=e20]: ⌂
+          - generic [aria-hidden] [ref=e22]: ›
+        - button "Leads" [ref=e26] [cursor=pointer]:
+          - generic [aria-hidden] [ref=e27]: ↗
+          - generic [aria-hidden] [ref=e29]: ›
+        - button "Customers" [ref=e31] [cursor=pointer]:
+          - generic [aria-hidden] [ref=e32]: ▣
+          - generic [aria-hidden] [ref=e34]: ›
+        - button "Sales documents" [ref=e36] [cursor=pointer]:
+          - generic [aria-hidden] [ref=e37]: ▤
+          - generic [aria-hidden] [ref=e39]: ›
+        - button "Finance" [ref=e41] [cursor=pointer]:
+          - generic [aria-hidden] [ref=e42]: ₹
+          - generic [aria-hidden] [ref=e44]: ›
+        - button "Operations" [ref=e46] [cursor=pointer]:
+          - generic [aria-hidden] [ref=e47]: ◎
+          - generic [aria-hidden] [ref=e49]: ›
+        - button "Reports & analytics" [ref=e51] [cursor=pointer]:
+          - generic [aria-hidden] [ref=e52]: ▥
+          - generic [aria-hidden] [ref=e54]: ›
+        - generic [ref=e55]:
+          - button "Settings" [expanded] [active] [ref=e56] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e57]: ⚙
+            - generic [aria-hidden] [ref=e59]: ⌄
+          - generic [ref=e292]:
+            - link "Organization" [ref=e293] [cursor=pointer]:
+              - /url: /settings/organization
+            - link "Users & teams" [ref=e294] [cursor=pointer]:
+              - /url: /settings/users
+            - link "Appearance" [ref=e295] [cursor=pointer]:
+              - /url: /settings/appearance
+            - link "Modules & forms" [ref=e296] [cursor=pointer]:
+              - /url: /settings/modules
+            - link "Workflows" [ref=e297] [cursor=pointer]:
+              - /url: /settings/workflows
+            - link "Templates" [ref=e298] [cursor=pointer]:
+              - /url: /settings/templates
+            - link "Integrations" [ref=e299] [cursor=pointer]:
+              - /url: /settings/integrations
+            - link "Billing & audit" [ref=e300] [cursor=pointer]:
+              - /url: /settings/billing
+      - generic [ref=e60]:
+        - generic [ref=e61]:
+          - generic [ref=e62]: "?"
+          - generic [ref=e63]:
+            - strong [ref=e64]: Need a hand?
+            - generic [ref=e65]: Open the help center
+          - button "Open help center" [ref=e66] [cursor=pointer]: ↗
+        - generic [ref=e67]: Preview workspace · changes stay in this session
+    - generic [ref=e68]:
+      - banner [ref=e69]:
+        - generic [ref=e70]:
+          - generic [ref=e71]: Settings
+          - generic [ref=e72]: /
+          - strong [ref=e73]: Organization
+        - generic [ref=e74]:
+          - generic [ref=e76]:
+            - generic [aria-hidden] [ref=e77]: ⌕
+            - textbox "Search workspace" [ref=e78]
+            - generic [ref=e79]: ⌘ K
+          - button "Notifications" [ref=e81] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e82]: ♧
+          - button "Create" [ref=e84] [cursor=pointer]: ＋ Create
+          - button "AS Aarav Shah Company admin" [ref=e86] [cursor=pointer]:
+            - generic [ref=e87]: AS
+            - generic [ref=e88]:
+              - strong [ref=e89]: Aarav Shah
+              - generic [ref=e90]: Company admin
+            - generic [aria-hidden] [ref=e91]: ⌄
+      - main [ref=e92]:
+        - generic [ref=e93]:
+          - strong [ref=e95]: DEMO WORKSPACE
+          - generic [ref=e96]: Fictional records · actions are saved only in this browser session.
+          - button "View setup preview" [ref=e97] [cursor=pointer]: View setup preview →
+        - generic [ref=e301]:
+          - generic [ref=e302]:
+            - paragraph [ref=e303]: COMPANY SETTINGS
+            - heading "Organization" [level=1] [ref=e304]
+            - paragraph [ref=e305]: Company profile, contact details and regional preferences.
+          - button "Save changes" [ref=e307] [cursor=pointer]
+        - generic [ref=e308]:
+          - navigation "Company settings" [ref=e309]:
+            - link "Organization Company profile, contact details and regional preferences." [ref=e310] [cursor=pointer]:
+              - /url: /settings/organization
+              - generic [ref=e311]: Organization
+              - generic [ref=e312]: Company profile, contact details and regional preferences.
+            - link "Users & teams People, teams, roles and invitations for this workspace." [ref=e313] [cursor=pointer]:
+              - /url: /settings/users
+              - generic [ref=e314]: Users & teams
+              - generic [ref=e315]: People, teams, roles and invitations for this workspace.
+            - link "Appearance Brand color, logo preview and workspace identity." [ref=e316] [cursor=pointer]:
+              - /url: /settings/appearance
+              - generic [ref=e317]: Appearance
+              - generic [ref=e318]: Brand color, logo preview and workspace identity.
+            - link "Modules & forms Choose the modules and fields shown in this demo workspace." [ref=e319] [cursor=pointer]:
+              - /url: /settings/modules
+              - generic [ref=e320]: Modules & forms
+              - generic [ref=e321]: Choose the modules and fields shown in this demo workspace.
+            - link "Workflows Review lead stages and operational handoff steps." [ref=e322] [cursor=pointer]:
+              - /url: /settings/workflows
+              - generic [ref=e323]: Workflows
+              - generic [ref=e324]: Review lead stages and operational handoff steps.
+            - link "Templates Preview document and message templates." [ref=e325] [cursor=pointer]:
+              - /url: /settings/templates
+              - generic [ref=e326]: Templates
+              - generic [ref=e327]: Preview document and message templates.
+            - link "Integrations Review connection options; no external services are connected." [ref=e328] [cursor=pointer]:
+              - /url: /settings/integrations
+              - generic [ref=e329]: Integrations
+              - generic [ref=e330]: Review connection options; no external services are connected.
+            - link "Billing & audit Plan summary and sample activity history for this workspace." [ref=e331] [cursor=pointer]:
+              - /url: /settings/billing
+              - generic [ref=e332]: Billing & audit
+              - generic [ref=e333]: Plan summary and sample activity history for this workspace.
+          - generic [ref=e334]:
+            - generic [ref=e336]:
+              - paragraph [ref=e337]: ORGANIZATION
+              - heading "Organization settings" [level=2] [ref=e338]
+              - paragraph [ref=e339]: Company profile, contact details and regional preferences.
+            - generic [ref=e340]:
+              - generic [ref=e341]:
+                - generic [ref=e342]: Company name
+                - textbox "Company name" [ref=e343]: Northstar Medical
+              - generic [ref=e344]:
+                - generic [ref=e345]: Workspace subdomain
+                - textbox "Workspace subdomain" [ref=e346]: northstar-medical.crms.demo
+              - generic [ref=e347]:
+                - generic [ref=e348]: Business email
+                - textbox "Business email" [ref=e349]: hello@example.demo
+              - generic [ref=e350]:
+                - generic [ref=e351]: Primary region
+                - combobox "Primary region" [ref=e352]:
+                  - option "India" [selected]
+                  - option "United Arab Emirates"
+                  - option "United Kingdom"
+              - generic [ref=e353]: Workspace identity is preview data. Domain verification and tenant provisioning are not connected.
+  - button "Open Next.js Dev Tools" [ref=e288] [cursor=pointer]
+  - alert [ref=e354]

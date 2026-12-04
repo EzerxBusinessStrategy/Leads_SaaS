@@ -1,0 +1,24 @@
+- generic [ref=f2e1]:
+  - button "Open Next.js Dev Tools" [ref=f2e288] [cursor=pointer]
+  - alert [ref=f2e292]: CRMS Workspace | Demo
+  - main [ref=f2e984]:
+    - generic [ref=f2e985]:
+      - generic [ref=f2e986]:
+        - generic [ref=f2e987]: C
+        - generic [ref=f2e988]:
+          - text: CRMS
+          - generic [ref=f2e989]: WORKSPACE SETUP
+      - generic [ref=f2e990]: STEP 2 OF 5
+      - paragraph [ref=f2e998]: APPEARANCE
+      - heading "Make the workspace yours" [level=1] [ref=f2e1015]
+      - paragraph [ref=f2e1000]: Choose a brand color for your workspace preview.
+      - generic [ref=f2e1016]:
+        - 'button "Choose #2358a7" [ref=f2e1017] [cursor=pointer]'
+        - 'button "Choose #1d766f" [ref=f2e1018] [cursor=pointer]'
+        - 'button "Choose #6543a5" [ref=f2e1019] [cursor=pointer]'
+        - 'button "Choose #b45a33" [ref=f2e1020] [cursor=pointer]'
+        - paragraph [ref=f2e1021]: Branding is a local preview. You can update it later in Settings.
+      - generic [ref=f2e1011]:
+        - button "Back" [ref=f2e1022] [cursor=pointer]
+        - button "Continue →" [active] [ref=f2e1013] [cursor=pointer]
+      - paragraph [ref=f2e1014]: SIMULATED SETUP · No tenant is created or configured.

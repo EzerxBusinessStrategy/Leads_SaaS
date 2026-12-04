@@ -1,0 +1,185 @@
+- generic [active] [ref=f2e1]:
+  - button "Open Next.js Dev Tools" [ref=f2e305] [cursor=pointer]:
+    - generic [ref=f2e308]:
+      - text: Compiling
+      - generic [ref=f2e309]:
+        - generic [ref=f2e310]: .
+        - generic [ref=f2e311]: .
+        - generic [ref=f2e312]: .
+  - alert [ref=f2e292]: All leads
+  - generic [ref=f2e313]:
+    - complementary "Main navigation" [ref=f2e314]:
+      - link "CRMS workspace home" [ref=f2e315] [cursor=pointer]:
+        - /url: /dashboard
+        - generic [ref=f2e316]: C
+        - generic [ref=f2e317]:
+          - strong [ref=f2e318]: CRMS
+          - generic [ref=f2e319]: COMPANY WORKSPACE
+      - generic [ref=f2e320]: WORKSPACE
+      - generic [ref=f2e321]:
+        - generic [ref=f2e322]: NM
+        - combobox "Demo workspace" [ref=f2e323]:
+          - option "Northstar Medical" [selected]
+          - option "Orchard Systems"
+        - generic [aria-hidden]: ⌄
+      - generic [ref=f2e324]:
+        - generic [ref=f2e325]: Growth plan
+        - generic [ref=f2e326]: DEMO
+      - navigation [ref=f2e328]:
+        - button "Dashboard" [ref=f2e330] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f2e331]: ⌂
+          - generic [aria-hidden] [ref=f2e333]: ›
+        - generic [ref=f2e334]:
+          - button "Leads" [expanded] [ref=f2e335] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f2e336]: ↗
+            - generic [aria-hidden] [ref=f2e338]: ⌄
+          - generic [ref=f2e339]:
+            - link "All leads" [ref=f2e340] [cursor=pointer]:
+              - /url: /leads
+            - link "My leads" [ref=f2e341] [cursor=pointer]:
+              - /url: /leads/mine
+            - link "Follow-ups" [ref=f2e342] [cursor=pointer]:
+              - /url: /leads/follow-ups
+            - link "Pipeline" [ref=f2e343] [cursor=pointer]:
+              - /url: /leads/pipeline
+            - link "Recycle bin" [ref=f2e344] [cursor=pointer]:
+              - /url: /leads/recycle-bin
+        - button "Customers" [ref=f2e346] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f2e347]: ▣
+          - generic [aria-hidden] [ref=f2e349]: ›
+        - button "Sales documents" [ref=f2e351] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f2e352]: ▤
+          - generic [aria-hidden] [ref=f2e354]: ›
+        - button "Finance" [ref=f2e356] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f2e357]: ₹
+          - generic [aria-hidden] [ref=f2e359]: ›
+        - button "Operations" [ref=f2e361] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f2e362]: ◎
+          - generic [aria-hidden] [ref=f2e364]: ›
+        - button "Reports & analytics" [ref=f2e366] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f2e367]: ▥
+          - generic [aria-hidden] [ref=f2e369]: ›
+        - button "Settings" [ref=f2e371] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f2e372]: ⚙
+          - generic [aria-hidden] [ref=f2e374]: ›
+      - generic [ref=f2e375]:
+        - generic [ref=f2e376]:
+          - generic [ref=f2e377]: "?"
+          - generic [ref=f2e378]:
+            - strong [ref=f2e379]: Need a hand?
+            - generic [ref=f2e380]: Open the help center
+          - button "Open help center" [ref=f2e381] [cursor=pointer]: ↗
+        - generic [ref=f2e382]: Preview workspace · changes stay in this session
+    - generic [ref=f2e383]:
+      - banner [ref=f2e384]:
+        - button "Open navigation" [ref=f2e385] [cursor=pointer]: ☰
+        - generic [ref=f2e386]:
+          - generic [ref=f2e387]: /
+          - strong [ref=f2e388]: All leads
+        - generic [ref=f2e389]:
+          - generic [aria-hidden] [ref=f2e392]: ⌕
+          - button "Notifications" [ref=f2e394] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f2e395]: ♧
+          - button "Create" [ref=f2e397] [cursor=pointer]: ＋ Create
+          - button "AS" [ref=f2e399] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f2e401]: ⌄
+      - main [ref=f2e402]:
+        - generic [ref=f2e403]:
+          - strong [ref=f2e405]: DEMO WORKSPACE
+          - generic [ref=f2e406]: Fictional records · actions are saved only in this browser session.
+          - button "View setup preview" [ref=f2e407] [cursor=pointer]: View setup preview →
+        - generic [ref=f2e408]:
+          - generic [ref=f2e409]:
+            - paragraph [ref=f2e410]: LEADS
+            - heading "All leads" [level=1] [ref=f2e411]
+            - paragraph [ref=f2e412]: Keep every opportunity moving with clear ownership and next steps.
+          - button "＋ New lead" [ref=f2e414] [cursor=pointer]
+        - tablist "Lead views" [ref=f2e415]:
+          - tab "All leads" [selected] [ref=f2e416] [cursor=pointer]
+          - tab "My leads" [ref=f2e417] [cursor=pointer]
+          - tab "Follow-ups" [ref=f2e418] [cursor=pointer]
+          - tab "Pipeline" [ref=f2e419] [cursor=pointer]
+        - generic [ref=f2e420]:
+          - generic [ref=f2e421]:
+            - generic [ref=f2e422]:
+              - strong [ref=f2e423]: "6"
+              - text: records · Updated just now
+            - generic [ref=f2e424]:
+              - generic [ref=f2e425]:
+                - generic [aria-hidden] [ref=f2e426]: ⌕
+                - textbox "Search All leads" [ref=f2e427]:
+                  - /placeholder: Search all leads
+              - generic [ref=f2e428]:
+                - generic [ref=f2e429]: Filter by status
+                - combobox "Filter by status" [ref=f2e430]:
+                  - option "All statuses" [selected]
+                  - option "Negotiation"
+                  - option "Quotation"
+                  - option "Demonstration"
+                  - option "Qualified"
+                  - option "Contacted"
+                  - option "Pending"
+              - button "Export" [ref=f2e431] [cursor=pointer]:
+                - generic [aria-hidden] [ref=f2e432]: ↓
+                - text: Export
+          - table [ref=f2e434]:
+            - rowgroup [ref=f2e435]:
+              - row [ref=f2e436]:
+                - columnheader "Name" [ref=f2e437]
+                - columnheader "Status" [ref=f2e438]
+            - rowgroup [ref=f2e439]:
+              - row [ref=f2e440] [cursor=pointer]:
+                - cell [ref=f2e441]:
+                  - button "L Northstar Medical LD-2481 · Clinic network · Pune" [ref=f2e442]:
+                    - generic [ref=f2e443]: L
+                    - generic [ref=f2e444]:
+                      - strong [ref=f2e445]: Northstar Medical
+                      - generic [ref=f2e446]: LD-2481 · Clinic network · Pune
+                - cell "Negotiation" [ref=f2e447]
+              - row [ref=f2e449] [cursor=pointer]:
+                - cell [ref=f2e450]:
+                  - button "L Meridian Diagnostics LD-2476 · Diagnostics · Mumbai" [ref=f2e451]:
+                    - generic [ref=f2e452]: L
+                    - generic [ref=f2e453]:
+                      - strong [ref=f2e454]: Meridian Diagnostics
+                      - generic [ref=f2e455]: LD-2476 · Diagnostics · Mumbai
+                - cell "Quotation" [ref=f2e456]
+              - row [ref=f2e458] [cursor=pointer]:
+                - cell [ref=f2e459]:
+                  - button "L Orchard Health Group LD-2469 · Hospital group · Nashik" [ref=f2e460]:
+                    - generic [ref=f2e461]: L
+                    - generic [ref=f2e462]:
+                      - strong [ref=f2e463]: Orchard Health Group
+                      - generic [ref=f2e464]: LD-2469 · Hospital group · Nashik
+                - cell "Demonstration" [ref=f2e465]
+              - row [ref=f2e467] [cursor=pointer]:
+                - cell [ref=f2e468]:
+                  - button "L Axis Industrial Care LD-2458 · Industrial clinic · Pune" [ref=f2e469]:
+                    - generic [ref=f2e470]: L
+                    - generic [ref=f2e471]:
+                      - strong [ref=f2e472]: Axis Industrial Care
+                      - generic [ref=f2e473]: LD-2458 · Industrial clinic · Pune
+                - cell "Qualified" [ref=f2e474]
+              - row [ref=f2e476] [cursor=pointer]:
+                - cell [ref=f2e477]:
+                  - button "L Cedar Valley Hospital LD-2442 · Hospital · Kolhapur" [ref=f2e478]:
+                    - generic [ref=f2e479]: L
+                    - generic [ref=f2e480]:
+                      - strong [ref=f2e481]: Cedar Valley Hospital
+                      - generic [ref=f2e482]: LD-2442 · Hospital · Kolhapur
+                - cell "Contacted" [ref=f2e483]
+              - row [ref=f2e485] [cursor=pointer]:
+                - cell [ref=f2e486]:
+                  - button "L Bluepeak Diagnostics LD-2435 · Diagnostics · Surat" [ref=f2e487]:
+                    - generic [ref=f2e488]: L
+                    - generic [ref=f2e489]:
+                      - strong [ref=f2e490]: Bluepeak Diagnostics
+                      - generic [ref=f2e491]: LD-2435 · Diagnostics · Surat
+                - cell "Pending" [ref=f2e492]
+          - generic [ref=f2e494]:
+            - generic [ref=f2e495]: Showing 1–6 of 6
+            - generic [ref=f2e496]:
+              - button "Previous" [disabled] [ref=f2e497]
+              - generic [ref=f2e498]: 1 / 1
+              - button "Next" [disabled] [ref=f2e499]
+        - paragraph [ref=f2e500]: Showing illustrative records only. Business rules, approvals and document issuance require connected services.

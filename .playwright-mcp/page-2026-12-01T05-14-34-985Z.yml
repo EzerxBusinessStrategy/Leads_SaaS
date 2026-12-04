@@ -1,0 +1,212 @@
+- generic [active] [ref=e1]:
+  - button "Open Next.js Dev Tools" [ref=e288] [cursor=pointer]
+  - alert [ref=e354]
+  - generic [ref=e772]:
+    - complementary "Main navigation" [ref=e773]:
+      - link "CRMS workspace home" [ref=e774] [cursor=pointer]:
+        - /url: /dashboard
+        - generic [ref=e775]: C
+        - generic [ref=e776]:
+          - strong [ref=e777]: CRMS
+          - generic [ref=e778]: COMPANY WORKSPACE
+      - generic [ref=e779]: WORKSPACE
+      - generic [ref=e780]:
+        - generic [ref=e781]: NM
+        - combobox "Demo workspace" [ref=e782]:
+          - option "Northstar Medical" [selected]
+          - option "Orchard Systems"
+        - generic [aria-hidden]: ⌄
+      - generic [ref=e783]:
+        - generic [ref=e784]: Growth plan
+        - generic [ref=e785]: DEMO
+      - navigation [ref=e787]:
+        - generic [ref=e788]:
+          - button "Dashboard" [expanded] [ref=e789] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e790]: ⌂
+            - generic [aria-hidden] [ref=e792]: ⌄
+          - link "Overview" [ref=e794] [cursor=pointer]:
+            - /url: /dashboard
+        - button "Leads" [ref=e796] [cursor=pointer]:
+          - generic [aria-hidden] [ref=e797]: ↗
+          - generic [aria-hidden] [ref=e799]: ›
+        - button "Customers" [ref=e801] [cursor=pointer]:
+          - generic [aria-hidden] [ref=e802]: ▣
+          - generic [aria-hidden] [ref=e804]: ›
+        - button "Sales documents" [ref=e806] [cursor=pointer]:
+          - generic [aria-hidden] [ref=e807]: ▤
+          - generic [aria-hidden] [ref=e809]: ›
+        - button "Finance" [ref=e811] [cursor=pointer]:
+          - generic [aria-hidden] [ref=e812]: ₹
+          - generic [aria-hidden] [ref=e814]: ›
+        - button "Operations" [ref=e816] [cursor=pointer]:
+          - generic [aria-hidden] [ref=e817]: ◎
+          - generic [aria-hidden] [ref=e819]: ›
+        - button "Reports & analytics" [ref=e821] [cursor=pointer]:
+          - generic [aria-hidden] [ref=e822]: ▥
+          - generic [aria-hidden] [ref=e824]: ›
+        - button "Settings" [ref=e826] [cursor=pointer]:
+          - generic [aria-hidden] [ref=e827]: ⚙
+          - generic [aria-hidden] [ref=e829]: ›
+      - generic [ref=e830]:
+        - generic [ref=e831]:
+          - generic [ref=e832]: "?"
+          - generic [ref=e833]:
+            - strong [ref=e834]: Need a hand?
+            - generic [ref=e835]: Open the help center
+          - button "Open help center" [ref=e836] [cursor=pointer]: ↗
+        - generic [ref=e837]: Preview workspace · changes stay in this session
+    - generic [ref=e838]:
+      - banner [ref=e839]:
+        - button "Open navigation" [ref=e840] [cursor=pointer]: ☰
+        - generic [ref=e841]:
+          - generic [ref=e842]: /
+          - strong [ref=e843]: Overview
+        - generic [ref=e844]:
+          - generic [aria-hidden] [ref=e847]: ⌕
+          - button "Notifications" [ref=e849] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e850]: ♧
+          - button "Create" [ref=e852] [cursor=pointer]: ＋ Create
+          - button "AS" [ref=e854] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e856]: ⌄
+      - main [ref=e857]:
+        - generic [ref=e858]:
+          - strong [ref=e860]: DEMO WORKSPACE
+          - generic [ref=e861]: Fictional records · actions are saved only in this browser session.
+          - button "View setup preview" [ref=e862] [cursor=pointer]: View setup preview →
+        - generic [ref=e863]:
+          - generic [ref=e864]:
+            - paragraph [ref=e865]: Tuesday 1 December · Good morning
+            - heading "Good to see you, Aarav" [level=1] [ref=e866]
+            - paragraph [ref=e867]: Here’s what needs your attention across the workspace today.
+          - generic [ref=e868]:
+            - button "＋ New lead" [ref=e869] [cursor=pointer]
+            - button "View reports" [ref=e870] [cursor=pointer]: View reports ↗
+        - region "Workspace summary" [ref=e871]:
+          - article [ref=e872]:
+            - generic [aria-hidden] [ref=e873]: ↗
+            - paragraph [ref=e874]: Open opportunities
+            - strong [ref=e875]: "06"
+            - generic [ref=e876]: Across active pipeline
+          - article [ref=e877]:
+            - generic [aria-hidden] [ref=e878]: ◷
+            - paragraph [ref=e879]: Pipeline value
+            - strong [ref=e880]: ₹11,19,500
+            - generic [ref=e881]: Illustrative value
+          - article [ref=e882]:
+            - generic [aria-hidden] [ref=e883]: ◷
+            - paragraph [ref=e884]: Follow-ups due
+            - strong [ref=e885]: "04"
+            - generic [ref=e886]: Needs a next step
+          - article [ref=e887]:
+            - generic [aria-hidden] [ref=e888]: ₹
+            - paragraph [ref=e889]: Payments received
+            - strong [ref=e890]: ₹1,24,000
+            - generic [ref=e891]: This demo period
+        - generic [ref=e892]:
+          - generic [ref=e893]:
+            - generic [ref=e894]:
+              - generic [ref=e895]:
+                - paragraph [ref=e896]: KEEP THINGS MOVING
+                - heading "My next actions" [level=2] [ref=e897]
+              - link "All follow-ups" [ref=e898] [cursor=pointer]:
+                - /url: /leads/follow-ups
+                - text: All follow-ups →
+            - generic [ref=e899]:
+              - button "Send revised quotation Northstar Medical · Aarav Shah →" [ref=e900] [cursor=pointer]:
+                - generic [aria-hidden] [ref=e901]: "!"
+                - generic [ref=e902]:
+                  - strong [ref=e903]: Send revised quotation
+                  - generic [ref=e904]: Northstar Medical · Aarav Shah
+                - generic [ref=e905]: →
+              - button "Confirm next meeting Meridian Diagnostics · Mira Patel →" [ref=e906] [cursor=pointer]:
+                - generic [aria-hidden] [ref=e907]: "!"
+                - generic [ref=e908]:
+                  - strong [ref=e909]: Confirm next meeting
+                  - generic [ref=e910]: Meridian Diagnostics · Mira Patel
+                - generic [ref=e911]: →
+              - button "Follow up with contact Cedar Valley Hospital · Mira Patel →" [ref=e912] [cursor=pointer]:
+                - generic [aria-hidden] [ref=e913]: •
+                - generic [ref=e914]:
+                  - strong [ref=e915]: Follow up with contact
+                  - generic [ref=e916]: Cedar Valley Hospital · Mira Patel
+                - generic [ref=e917]: →
+              - button "Follow up with contact Bluepeak Diagnostics · Rohan Mehta →" [ref=e918] [cursor=pointer]:
+                - generic [aria-hidden] [ref=e919]: •
+                - generic [ref=e920]:
+                  - strong [ref=e921]: Follow up with contact
+                  - generic [ref=e922]: Bluepeak Diagnostics · Rohan Mehta
+                - generic [ref=e923]: →
+          - generic [ref=e924]:
+            - generic [ref=e925]:
+              - generic [ref=e926]:
+                - paragraph [ref=e927]: OPPORTUNITIES
+                - heading "Pipeline overview" [level=2] [ref=e928]
+              - button "Open pipeline" [ref=e929] [cursor=pointer]: Open pipeline →
+            - generic [ref=e930]:
+              - generic [ref=e932]:
+                - generic [ref=e933]: Pending
+                - strong [ref=e934]: "1"
+              - generic [ref=e938]:
+                - generic [ref=e939]: Contacted
+                - strong [ref=e940]: "1"
+              - generic [ref=e944]:
+                - generic [ref=e945]: Qualified
+                - strong [ref=e946]: "1"
+              - generic [ref=e950]:
+                - generic [ref=e951]: Demonstration
+                - strong [ref=e952]: "1"
+              - generic [ref=e956]:
+                - generic [ref=e957]: Negotiation
+                - strong [ref=e958]: "1"
+              - generic [ref=e962]:
+                - generic [ref=e963]: Quotation
+                - strong [ref=e964]: "1"
+            - generic [ref=e967]:
+              - generic [ref=e968]: Total open pipeline
+              - strong [ref=e969]: ₹11,19,500
+        - generic [ref=e970]:
+          - generic [ref=e971]:
+            - generic [ref=e972]:
+              - paragraph [ref=e973]: RECENTLY UPDATED
+              - heading "Recent opportunities" [level=2] [ref=e974]
+            - link "View all leads" [ref=e975] [cursor=pointer]:
+              - /url: /leads
+              - text: View all leads →
+          - table [ref=e977]:
+            - rowgroup [ref=e978]:
+              - row [ref=e979]:
+                - columnheader "Name" [ref=e980]
+                - columnheader "Status" [ref=e981]
+            - rowgroup [ref=e982]:
+              - row [ref=e983] [cursor=pointer]:
+                - cell [ref=e984]:
+                  - button "L Northstar Medical LD-2481 · Clinic network · Pune" [ref=e985]:
+                    - generic [ref=e986]: L
+                    - generic [ref=e987]:
+                      - strong [ref=e988]: Northstar Medical
+                      - generic [ref=e989]: LD-2481 · Clinic network · Pune
+                - cell "Negotiation" [ref=e990]
+              - row [ref=e992] [cursor=pointer]:
+                - cell [ref=e993]:
+                  - button "L Meridian Diagnostics LD-2476 · Diagnostics · Mumbai" [ref=e994]:
+                    - generic [ref=e995]: L
+                    - generic [ref=e996]:
+                      - strong [ref=e997]: Meridian Diagnostics
+                      - generic [ref=e998]: LD-2476 · Diagnostics · Mumbai
+                - cell "Quotation" [ref=e999]
+              - row [ref=e1001] [cursor=pointer]:
+                - cell [ref=e1002]:
+                  - button "L Orchard Health Group LD-2469 · Hospital group · Nashik" [ref=e1003]:
+                    - generic [ref=e1004]: L
+                    - generic [ref=e1005]:
+                      - strong [ref=e1006]: Orchard Health Group
+                      - generic [ref=e1007]: LD-2469 · Hospital group · Nashik
+                - cell "Demonstration" [ref=e1008]
+              - row [ref=e1010] [cursor=pointer]:
+                - cell [ref=e1011]:
+                  - button "L Axis Industrial Care LD-2458 · Industrial clinic · Pune" [ref=e1012]:
+                    - generic [ref=e1013]: L
+                    - generic [ref=e1014]:
+                      - strong [ref=e1015]: Axis Industrial Care
+                      - generic [ref=e1016]: LD-2458 · Industrial clinic · Pune
+                - cell "Qualified" [ref=e1017]

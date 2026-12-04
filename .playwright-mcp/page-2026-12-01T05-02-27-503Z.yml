@@ -1,0 +1,31 @@
+- generic [ref=f2e1]:
+  - button "Open Next.js Dev Tools" [ref=f2e288] [cursor=pointer]
+  - alert [ref=f2e292]: CRMS Workspace | Demo
+  - main [ref=f2e984]:
+    - generic [ref=f2e985]:
+      - generic [ref=f2e986]:
+        - generic [ref=f2e987]: C
+        - generic [ref=f2e988]:
+          - text: CRMS
+          - generic [ref=f2e989]: WORKSPACE SETUP
+      - generic [ref=f2e990]: STEP 5 OF 5
+      - paragraph [ref=f2e998]: REVIEW & LAUNCH
+      - heading "Ready to review" [level=1] [ref=f2e1056]
+      - paragraph [ref=f2e1000]: Review your choices before entering the workspace.
+      - generic [ref=f2e1057]:
+        - generic [ref=f2e1058]:
+          - generic [ref=f2e1059]: Organization
+          - strong [ref=f2e1060]: Preview ready
+        - generic [ref=f2e1061]:
+          - generic [ref=f2e1062]: Appearance
+          - strong [ref=f2e1063]: Preview ready
+        - generic [ref=f2e1064]:
+          - generic [ref=f2e1065]: Business setup
+          - strong [ref=f2e1066]: Preview ready
+        - generic [ref=f2e1067]:
+          - generic [ref=f2e1068]: Invite team
+          - strong [ref=f2e1069]: Preview ready
+      - generic [ref=f2e1011]:
+        - button "Back" [ref=f2e1022] [cursor=pointer]
+        - button "Enter demo workspace" [active] [ref=f2e1070] [cursor=pointer]
+      - paragraph [ref=f2e1014]: SIMULATED SETUP · No tenant is created or configured.

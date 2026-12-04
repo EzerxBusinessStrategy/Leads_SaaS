@@ -1,0 +1,163 @@
+- generic [ref=f1e1]:
+  - generic [ref=f1e12]:
+    - complementary "Main navigation" [ref=f1e13]:
+      - link "CRMS workspace home" [ref=f1e14] [cursor=pointer]:
+        - /url: /dashboard
+        - generic [ref=f1e15]: C
+        - generic [ref=f1e16]:
+          - strong [ref=f1e17]: CRMS
+          - generic [ref=f1e18]: COMPANY WORKSPACE
+      - generic [ref=f1e19]: WORKSPACE
+      - generic [ref=f1e20]:
+        - generic [ref=f1e21]: AH
+        - combobox "Demo workspace" [ref=f1e22]:
+          - option "Aster Health Systems" [selected]
+          - option "Orchard Systems"
+      - generic [ref=f1e23]:
+        - generic [ref=f1e24]: Growth plan
+        - generic [ref=f1e25]: DEMO
+      - navigation [ref=f1e27]:
+        - generic [ref=f1e28]:
+          - generic [ref=f1e29]: OVERVIEW
+          - button "Dashboard" [ref=f1e31] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e32]: ⌂
+          - button "Leads" [ref=f1e35] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e36]: ↗
+          - link "Leads journey" [ref=f1e40] [cursor=pointer]:
+            - /url: /lead-journey
+            - generic [aria-hidden] [ref=f1e41]: ↗
+        - generic [ref=f1e43]:
+          - generic [ref=f1e44]: DOCUMENTS
+          - link "Introduction" [ref=f1e46] [cursor=pointer]:
+            - /url: /sales-documents/introductions
+            - generic [aria-hidden] [ref=f1e47]: ⚑
+          - link "Quotations" [ref=f1e50] [cursor=pointer]:
+            - /url: /sales-documents/quotations
+            - generic [aria-hidden] [ref=f1e51]: ▤
+          - link "Proforma" [ref=f1e54] [cursor=pointer]:
+            - /url: /sales-documents/proforma-invoices
+            - generic [aria-hidden] [ref=f1e55]: ▤
+          - link "E-Waybill" [ref=f1e58] [cursor=pointer]:
+            - /url: /operations/e-way-bill
+            - generic [aria-hidden] [ref=f1e59]: ▣
+          - generic [ref=f1e61]:
+            - button "E-Invoice" [expanded] [ref=f1e62] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f1e63]: ₹
+            - generic [ref=f1e66]:
+              - link "Generate" [ref=f1e67] [cursor=pointer]:
+                - /url: /operations/e-invoice/generate
+              - link "Existing" [ref=f1e68] [cursor=pointer]:
+                - /url: /operations/e-invoice
+          - button "Tax invoice" [ref=f1e70] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e71]: ▤
+        - generic [ref=f1e74]:
+          - generic [ref=f1e75]: OPERATIONS
+          - link "Challan" [ref=f1e77] [cursor=pointer]:
+            - /url: /operations/delivery-challans
+            - generic [aria-hidden] [ref=f1e78]: ▣
+          - link "Order tracking" [ref=f1e81] [cursor=pointer]:
+            - /url: /operations/order-tracking
+            - generic [aria-hidden] [ref=f1e82]: ⌖
+          - link "Serials & warranty" [ref=f1e85] [cursor=pointer]:
+            - /url: /operations/warranty
+            - generic [aria-hidden] [ref=f1e86]: ◎
+        - generic [ref=f1e88]:
+          - generic [ref=f1e89]: INSIGHTS
+          - link "Global search" [ref=f1e91] [cursor=pointer]:
+            - /url: /global-search
+            - generic [aria-hidden] [ref=f1e92]: ⌕
+          - button "Analysis" [ref=f1e95] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e96]: ▥
+        - generic [ref=f1e99]:
+          - generic [ref=f1e100]: ADMIN
+          - button "Admin" [ref=f1e102] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e103]: ♙
+        - generic [ref=f1e106]:
+          - generic [ref=f1e107]: CUSTOMERS
+          - button "Customers" [ref=f1e109] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e110]: ▣
+        - generic [ref=f1e113]:
+          - generic [ref=f1e114]: FINANCE
+          - button "Finance" [ref=f1e116] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e117]: ¤
+        - generic [ref=f1e120]:
+          - generic [ref=f1e121]: SETTINGS
+          - button "Settings" [ref=f1e123] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e124]: ⚙
+      - generic [ref=f1e127]:
+        - generic [ref=f1e128]:
+          - generic [ref=f1e129]: "?"
+          - generic [ref=f1e130]:
+            - strong [ref=f1e131]: Need a hand?
+            - generic [ref=f1e132]: Open the help center
+          - button "Open help center" [ref=f1e133] [cursor=pointer]: ↗
+        - generic [ref=f1e134]: Preview only · demo records reset on refresh
+    - generic [ref=f1e135]:
+      - banner [ref=f1e136]:
+        - generic [ref=f1e137]:
+          - generic [ref=f1e138]: E-Invoice
+          - generic [ref=f1e139]: /
+          - strong [ref=f1e140]: Generate
+        - generic [ref=f1e141]:
+          - generic [ref=f1e143]:
+            - generic [aria-hidden] [ref=f1e144]: ⌕
+            - textbox "Search workspace" [ref=f1e145]
+            - generic [ref=f1e146]: ⌘ K
+          - button "Notifications" [ref=f1e148] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e149]: ♧
+          - button "AS Aarav Shah Company admin" [ref=f1e152] [cursor=pointer]:
+            - generic [ref=f1e153]: AS
+            - generic [ref=f1e154]:
+              - strong [ref=f1e155]: Aarav Shah
+              - generic [ref=f1e156]: Company admin
+            - generic [aria-hidden] [ref=f1e157]: ⌄
+      - main [ref=f1e158]:
+        - generic [ref=f1e159]:
+          - strong [ref=f1e161]: DEMO WORKSPACE
+          - generic [ref=f1e162]: Demo records reset on refresh; user access and appearance settings sync across this browser's tabs.
+          - button "View setup preview" [ref=f1e163] [cursor=pointer]: View setup preview →
+        - generic [ref=f1e164]:
+          - generic [ref=f1e165]:
+            - paragraph [ref=f1e166]: OPERATIONS
+            - heading "Generate E-Invoice" [level=1] [ref=f1e167]
+            - paragraph [ref=f1e168]: Link an issued tax invoice and attach its e-invoice copies.
+          - generic [ref=f1e169]:
+            - link "Existing E-Invoices" [ref=f1e170] [cursor=pointer]:
+              - /url: /operations/e-invoice
+            - button "Save E-Invoice" [ref=f1e171] [cursor=pointer]
+        - generic [ref=f1e172]:
+          - generic [ref=f1e173]:
+            - generic [ref=f1e174]: TAX INVOICE
+            - generic [ref=f1e175]:
+              - generic [ref=f1e176]:
+                - generic [ref=f1e177]: Search tax invoice number
+                - textbox "Search tax invoice number" [active] [ref=f1e178]:
+                  - /placeholder: Type invoice number or customer name...
+                  - text: TI-0314
+              - generic [ref=f1e200]:
+                - generic [ref=f1e201]: Matching issued invoices
+                - combobox "Matching issued invoices" [ref=f1e202]:
+                  - option "Select an invoice"
+                  - option "TI-0314 · Northstar Medical · CareTrack Pro" [selected]
+              - button "Load invoice" [ref=f1e179] [cursor=pointer]
+              - generic [ref=f1e180]:
+                - text: "Selected:"
+                - strong [ref=f1e181]: —
+          - generic [ref=f1e182]:
+            - generic [ref=f1e183]: E-INVOICE COPIES
+            - generic [ref=f1e184]:
+              - generic [ref=f1e185]:
+                - generic [ref=f1e186]: Upload one or more PDF or image files (maximum 15 MB each)
+                - button "Upload one or more PDF or image files (maximum 15 MB each)" [ref=f1e187]
+              - paragraph [ref=f1e188]: No files selected yet.
+          - generic [ref=f1e189]:
+            - generic [ref=f1e190]: NOTES (OPTIONAL)
+            - generic [ref=f1e191]:
+              - generic [ref=f1e192]:
+                - generic [ref=f1e193]: Internal notes
+                - textbox "Internal notes" [ref=f1e194]:
+                  - /placeholder: Internal notes about this E-Invoice registration...
+              - paragraph [ref=f1e195]: "Demo workspace: records and attached files remain in this tab and reset on refresh."
+          - button "Cancel" [ref=f1e197] [cursor=pointer]
+  - button "Open Next.js Dev Tools" [ref=f1e8] [cursor=pointer]
+  - alert [ref=f1e199]

@@ -1,0 +1,44 @@
+- generic [ref=e1]:
+  - button "Open Next.js Dev Tools" [ref=e288] [cursor=pointer]
+  - alert [ref=e354]
+  - main [ref=e685]:
+    - generic [ref=e686]:
+      - generic [ref=e687]:
+        - generic [ref=e688]: C
+        - generic [ref=e689]:
+          - text: CRMS
+          - generic [ref=e690]: WORKSPACE SETUP
+      - generic [ref=e691]: STEP 3 OF 5
+      - paragraph [ref=e699]: BUSINESS SETUP
+      - heading "Choose a starting setup" [level=1] [ref=e724]
+      - paragraph [ref=e701]: Start with the modules your team uses day to day.
+      - generic [ref=e725]:
+        - generic [ref=e726]:
+          - checkbox "Leads & pipeline Included in your demo workspace setup" [checked] [ref=e727]
+          - generic [ref=e728]:
+            - strong [ref=e729]: Leads & pipeline
+            - generic [ref=e730]: Included in your demo workspace setup
+        - generic [ref=e731]:
+          - checkbox "Customers & catalog Included in your demo workspace setup" [checked] [ref=e732]
+          - generic [ref=e733]:
+            - strong [ref=e734]: Customers & catalog
+            - generic [ref=e735]: Included in your demo workspace setup
+        - generic [ref=e736]:
+          - checkbox "Sales documents Included in your demo workspace setup" [checked] [ref=e737]
+          - generic [ref=e738]:
+            - strong [ref=e739]: Sales documents
+            - generic [ref=e740]: Included in your demo workspace setup
+        - generic [ref=e741]:
+          - checkbox "Finance Included in your demo workspace setup" [ref=e742]
+          - generic [ref=e743]:
+            - strong [ref=e744]: Finance
+            - generic [ref=e745]: Included in your demo workspace setup
+        - generic [ref=e746]:
+          - checkbox "Operations Included in your demo workspace setup" [ref=e747]
+          - generic [ref=e748]:
+            - strong [ref=e749]: Operations
+            - generic [ref=e750]: Included in your demo workspace setup
+      - generic [ref=e712]:
+        - button "Back" [ref=e723] [cursor=pointer]
+        - button "Continue →" [active] [ref=e714] [cursor=pointer]
+      - paragraph [ref=e715]: SIMULATED SETUP · No tenant is created or configured.

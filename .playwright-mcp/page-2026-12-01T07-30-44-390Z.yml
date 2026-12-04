@@ -1,0 +1,44 @@
+- generic [active] [ref=e1]:
+  - main [ref=e2]:
+    - region "CRMS tenant workspace sign in" [ref=e3]:
+      - complementary [ref=e4]:
+        - generic [ref=e5]:
+          - generic [ref=e6]: C
+          - generic [ref=e7]:
+            - text: CRMS
+            - generic [ref=e8]: COMPANY WORKSPACE
+        - paragraph [ref=e9]: YOUR TEAM'S WORKFLOW
+        - heading "From first conversation to fulfilled order." [level=2] [ref=e10]
+        - paragraph [ref=e11]: Keep customer activity and commercial handoffs together in one workspace.
+        - generic "Leads, documents, fulfillment" [ref=e12]:
+          - generic [ref=e13]: Leads
+          - generic [aria-hidden] [ref=e14]: →
+          - generic [ref=e15]: Documents
+          - generic [aria-hidden] [ref=e16]: →
+          - generic [ref=e17]: Fulfillment
+        - paragraph [ref=e18]: A focused home for your company's daily work.
+      - generic [ref=e19]:
+        - generic [ref=e20]:
+          - paragraph [ref=e21]: DEMO ACCESS
+          - heading "Sign in to your workspace" [level=1] [ref=e22]
+          - paragraph [ref=e23]: Use the demo credentials to explore the tenant workspace.
+        - paragraph [ref=e24]:
+          - text: "Demo credentials:"
+          - code [ref=e25]: admin
+          - text: /
+          - code [ref=e26]: "1234"
+        - generic [ref=e27]:
+          - generic [ref=e28]:
+            - generic [ref=e29]: Username
+            - textbox "Username" [ref=e30]:
+              - /placeholder: Enter username
+          - generic [ref=e31]:
+            - generic [ref=e32]: Password
+            - generic [ref=e33]:
+              - textbox "Password Show password" [ref=e34]:
+                - /placeholder: Enter password
+              - button "Show password" [ref=e35] [cursor=pointer]: Show
+          - button "Sign in to demo workspace" [ref=e36] [cursor=pointer]
+        - paragraph [ref=e37]: DEMO ONLY · Sign-in is simulated; no account service is connected.
+  - button "Open Next.js Dev Tools" [ref=e43] [cursor=pointer]
+  - alert [ref=e47]

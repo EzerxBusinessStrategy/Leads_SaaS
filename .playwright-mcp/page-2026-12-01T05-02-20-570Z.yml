@@ -1,0 +1,44 @@
+- generic [ref=f2e1]:
+  - button "Open Next.js Dev Tools" [ref=f2e288] [cursor=pointer]
+  - alert [ref=f2e292]: CRMS Workspace | Demo
+  - main [ref=f2e984]:
+    - generic [ref=f2e985]:
+      - generic [ref=f2e986]:
+        - generic [ref=f2e987]: C
+        - generic [ref=f2e988]:
+          - text: CRMS
+          - generic [ref=f2e989]: WORKSPACE SETUP
+      - generic [ref=f2e990]: STEP 3 OF 5
+      - paragraph [ref=f2e998]: BUSINESS SETUP
+      - heading "Choose a starting setup" [level=1] [ref=f2e1023]
+      - paragraph [ref=f2e1000]: Start with the modules your team uses day to day.
+      - generic [ref=f2e1024]:
+        - generic [ref=f2e1025]:
+          - checkbox "Leads & pipeline Included in your demo workspace setup" [checked] [ref=f2e1026]
+          - generic [ref=f2e1027]:
+            - strong [ref=f2e1028]: Leads & pipeline
+            - generic [ref=f2e1029]: Included in your demo workspace setup
+        - generic [ref=f2e1030]:
+          - checkbox "Customers & catalog Included in your demo workspace setup" [checked] [ref=f2e1031]
+          - generic [ref=f2e1032]:
+            - strong [ref=f2e1033]: Customers & catalog
+            - generic [ref=f2e1034]: Included in your demo workspace setup
+        - generic [ref=f2e1035]:
+          - checkbox "Sales documents Included in your demo workspace setup" [checked] [ref=f2e1036]
+          - generic [ref=f2e1037]:
+            - strong [ref=f2e1038]: Sales documents
+            - generic [ref=f2e1039]: Included in your demo workspace setup
+        - generic [ref=f2e1040]:
+          - checkbox "Finance Included in your demo workspace setup" [ref=f2e1041]
+          - generic [ref=f2e1042]:
+            - strong [ref=f2e1043]: Finance
+            - generic [ref=f2e1044]: Included in your demo workspace setup
+        - generic [ref=f2e1045]:
+          - checkbox "Operations Included in your demo workspace setup" [ref=f2e1046]
+          - generic [ref=f2e1047]:
+            - strong [ref=f2e1048]: Operations
+            - generic [ref=f2e1049]: Included in your demo workspace setup
+      - generic [ref=f2e1011]:
+        - button "Back" [ref=f2e1022] [cursor=pointer]
+        - button "Continue →" [active] [ref=f2e1013] [cursor=pointer]
+      - paragraph [ref=f2e1014]: SIMULATED SETUP · No tenant is created or configured.
