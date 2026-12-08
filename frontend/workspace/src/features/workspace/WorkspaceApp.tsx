@@ -22,9 +22,33 @@ import { EInvoiceForm } from "./EInvoiceForm";
 import { DeliveryChallanPage } from "./DeliveryChallanPage";
 import { SalesOutreachPage } from "./SalesOutreachPage";
 import { OrderTrackingPage } from "./OrderTrackingPage";
+import { filterDashboardLeads } from "./dashboard-filtering";
+import {
+  canAccessSettingsRoute,
+  hasModuleAccessForRoute,
+  isSettingsRoute,
+} from "./workspace-route-access";
+import AppearanceStudio from "./AppearanceStudio";
 import { usePathname } from "next/navigation";
 import { Button } from "@crms/ui";
+import {
+  readTenantModuleAssignment,
+  readTenantOptionalFeatures,
+  serialsWarrantyFeatureId,
+  type TenantModuleAccessAssignment,
+} from "@crms/utils";
 import { useRouter } from "next/navigation";
+import {
+  defaultTenantAppearance,
+  fontStackFor,
+  tenantFontScale,
+  tenantFontSizePixels,
+  loadAppearanceAsset,
+  saveAppearanceAssets,
+  type AppearanceAssetChanges,
+  type AppearanceAssetUrls,
+  type TenantAppearance,
+} from "./appearance-theme";
 import {
   groups,
   initialRecords,
@@ -39,20 +63,19 @@ import {
   demoAccountForTenant,
   demoCurrencyOptions,
   demoEmployee,
-  demoFontFamilies,
-  demoFontOptions,
   demoPassword,
   demoTenantConfigStorageKey,
   defaultWorkspaceConfiguration,
   findDemoLogin,
   parseWorkspaceConfiguration,
+  orderTrackingWorkflowTemplates,
   tenantConfigId,
   type DemoLogin,
   type DemoCurrencyCode,
-  type DemoFontId,
   type DemoWorkspaceUser,
   type DemoWorkspaceConfiguration,
   type DemoOrderTrackingStageDefinition,
+  type OrderTrackingWorkflowTemplate,
 } from "./demo-tenant-config";
 
 const currencyLocales: Record<DemoCurrencyCode, string> = {
@@ -119,11 +142,8 @@ function moduleForRecordKind(kind: string) {
   )
     return "sales-documents";
   if (["Payment", "Receipt"].includes(kind)) return "finance";
-  if (
-    ["E-Invoice", "E-Waybill", "Delivery challan", "Order", "Order tracking", "Warranty"].includes(
-      kind,
-    )
-  )
+  if (kind === "Warranty") return serialsWarrantyFeatureId;
+  if (["E-Invoice", "E-Waybill", "Delivery challan", "Order", "Order tracking"].includes(kind))
     return "operations";
   return "unavailable";
 }
@@ -161,6 +181,12 @@ function defaultPathForModules() {
 function localToday() {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+function localDateDaysAgo(days: number) {
+  const date = new Date();
+  date.setDate(date.getDate() - days);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
 const organizationDefaults = (tenant: (typeof tenants)[number]): OrganizationSettings => ({
@@ -211,6 +237,7 @@ export function WorkspaceApp() {
   const [workspaceConfig, setWorkspaceConfig] = useState<DemoWorkspaceConfiguration>(
     defaultWorkspaceConfiguration,
   );
+  const [appearanceAssetUrls, setAppearanceAssetUrls] = useState<AppearanceAssetUrls>({});
   const [tenantIndex, setTenantIndex] = useState(0);
   const [recordsByTenant, setRecordsByTenant] = useState<Record<number, DemoRecord[]>>({
     0: initialRecords,
@@ -222,6 +249,9 @@ export function WorkspaceApp() {
   const [quotationFormOpen, setQuotationFormOpen] = useState(false);
   const [proformaFormOpen, setProformaFormOpen] = useState(false);
   const [modules, setModules] = useState<string[]>([...initialTenant.modules]);
+  const [tenantOptionalFeatures, setTenantOptionalFeatures] = useState<string[]>([]);
+  const [tenantModuleAssignment, setTenantModuleAssignment] =
+    useState<TenantModuleAccessAssignment | null>(null);
   const [search, setSearch] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [filter, setFilter] = useState("All statuses");
@@ -246,22 +276,97 @@ export function WorkspaceApp() {
   const [organization, setOrganization] = useState(() => organizationDefaults(initialTenant));
   const [savedSettings, setSavedSettings] = useState<Record<string, string>>({});
 
-  const tenant = tenants[tenantIndex]!;
+  const tenant = {
+    ...tenants[tenantIndex]!,
+    modules:
+      tenantModuleAssignment?.moduleIds ??
+      Array.from(
+        new Set([
+          ...modules,
+          ...(tenantOptionalFeatures.includes(serialsWarrantyFeatureId)
+            ? [serialsWarrantyFeatureId]
+            : []),
+        ]),
+      ),
+  };
+  useEffect(() => {
+    const refreshTenantAccess = () => {
+      const key = tenants[tenantIndex]!.slug;
+      const assignment = readTenantModuleAssignment(key);
+      const optionalFeatures = readTenantOptionalFeatures(key);
+      setTenantModuleAssignment((current) =>
+        JSON.stringify(current) === JSON.stringify(assignment) ? current : assignment,
+      );
+      setTenantOptionalFeatures((current) =>
+        current.join(",") === optionalFeatures.join(",") ? current : optionalFeatures,
+      );
+    };
+    refreshTenantAccess();
+    const interval = window.setInterval(refreshTenantAccess, 750);
+    window.addEventListener("focus", refreshTenantAccess);
+    document.addEventListener("visibilitychange", refreshTenantAccess);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refreshTenantAccess);
+      document.removeEventListener("visibilitychange", refreshTenantAccess);
+    };
+  }, [tenantIndex]);
+  const availableTenantModules = tenant.modules;
   const tenantConfigIdValue = tenantConfigId(tenant);
   const tenantConfiguration =
     workspaceConfig[tenantConfigIdValue] ?? defaultWorkspaceConfiguration()[tenantConfigIdValue]!;
+  const appearance = tenantConfiguration.appearance;
+  useEffect(() => {
+    setOrganization({ name: appearance.workspaceDisplayName, ...tenantConfiguration.organization });
+  }, [tenantConfigIdValue, appearance.workspaceDisplayName, tenantConfiguration.organization]);
   const currentUser = demoAccountForTenant(signedInUsername, tenantIndex, workspaceConfig);
   const role = currentUser?.role ?? "Employee";
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      document.title = `${appearance.workspaceDisplayName} | CRMS Workspace`;
+    }, 0);
+    return () => window.clearTimeout(timeout);
+  }, [appearance]);
+  useEffect(() => {
+    let disposed = false;
+    const objectUrls: string[] = [];
+    const assetIds = [appearance.logoAssetId, appearance.faviconAssetId, appearance.backgroundAssetId];
+    void Promise.all(assetIds.map((assetId) => assetId ? loadAppearanceAsset(assetId) : null))
+      .then((blobs) => {
+        const nextUrls: Record<string, string | undefined> = {};
+        blobs.forEach((blob, index) => {
+          if (!blob) return;
+          const url = URL.createObjectURL(blob);
+          objectUrls.push(url);
+          const assetId = assetIds[index];
+          if (assetId) nextUrls[assetId] = url;
+          if (index === 0) nextUrls.logo = url;
+          if (index === 1) nextUrls.favicon = url;
+          if (index === 2) nextUrls.background = url;
+        });
+        if (disposed) objectUrls.forEach(URL.revokeObjectURL);
+        else setAppearanceAssetUrls(nextUrls);
+      })
+      .catch(() => {
+        if (!disposed) setAppearanceAssetUrls({});
+      });
+    return () => {
+      disposed = true;
+      objectUrls.forEach(URL.revokeObjectURL);
+    };
+  }, [tenantConfigIdValue, appearance.logoAssetId, appearance.faviconAssetId, appearance.backgroundAssetId]);
   const records = recordsByTenant[tenantIndex] ?? [];
   const featureAccessModules = currentUser?.featurePaths?.flatMap((featurePath) => {
     const group = groups.find((item) => item.items.some((entry) => entry.path === featurePath));
     const entry = group?.items.find((item) => item.path === featurePath);
-    return group && entry ? [entry.moduleId ?? group.moduleId ?? group.id] : [];
+    if (!group || !entry) return [];
+    const moduleId = entry.moduleId ?? group.moduleId ?? group.id;
+    return [moduleId === "global-search" ? "reports" : moduleId];
   });
   const effectiveModules = Array.from(
     new Set([
       "dashboard",
-      ...modules.filter(
+      ...availableTenantModules.filter(
         (moduleId) =>
           role === "Company admin" ||
           (currentUser?.featurePaths
@@ -271,11 +376,43 @@ export function WorkspaceApp() {
     ]),
   );
   const homePath = defaultPathForModules();
-  const accent = tenantConfiguration.appearance.accent;
-  const fontFamily = demoFontFamilies[tenantConfiguration.appearance.font];
+  const fontFamily = fontStackFor(appearance.fontFamily);
+  const workspaceThemeStyle = {
+    "--workspace-primary": appearance.primaryColor,
+    "--workspace-accent": appearance.accentColor,
+    "--workspace-button": appearance.primaryButtonColor,
+    "--workspace-canvas": appearance.backgroundColor,
+    "--workspace-background-color": appearance.backgroundColor,
+    "--workspace-surface": appearance.surfaceColor,
+    "--workspace-ink": appearance.textColor,
+    "--workspace-muted": appearance.mutedTextColor,
+    "--workspace-border": appearance.borderColor,
+    "--workspace-sidebar-background": appearance.sidebarBackground,
+    "--workspace-sidebar-foreground": appearance.sidebarForeground,
+    "--workspace-header-background": appearance.headerBackground,
+    "--workspace-nav-active-background": appearance.activeNavigationBackground,
+    "--workspace-font": fontFamily,
+    "--workspace-font-size": `${tenantFontSizePixels[appearance.fontSize]}px`,
+    "--workspace-font-scale": String(tenantFontScale(appearance.fontSize)),
+    "--workspace-body-weight": appearance.bodyFontWeight,
+    "--workspace-heading-weight": appearance.headingFontWeight,
+    "--workspace-custom-radius": `${appearance.customBorderRadius}px`,
+    "--workspace-background-image": appearanceAssetUrls.background
+      ? `url("${appearanceAssetUrls.background}")`
+      : "none",
+    "--workspace-background-position": appearance.backgroundPosition,
+    "--workspace-background-fit": appearance.backgroundFit,
+    "--workspace-background-opacity": String(appearance.backgroundOpacity),
+    "--workspace-overlay-color": appearance.overlayColor,
+    "--workspace-overlay-opacity": String(appearance.overlayOpacity * 100),
+    "--workspace-background-blur": `${appearance.backgroundBlur}px`,
+  } as CSSProperties;
   const visibleRecords =
     role === "Company admin"
-      ? records
+      ? records.filter(
+          (record) =>
+            record.kind !== "Warranty" || tenant.modules.includes(serialsWarrantyFeatureId),
+        )
       : records.filter(
           (record) =>
             effectiveModules.includes(moduleForRecordKind(record.kind)) &&
@@ -287,13 +424,22 @@ export function WorkspaceApp() {
     .map((group) => ({ id: group.moduleId ?? group.id, label: group.label }))
     .filter(
       (module, index, all) =>
-        modules.includes(module.id) && all.findIndex((item) => item.id === module.id) === index,
+        availableTenantModules.includes(module.id) &&
+        all.findIndex((item) => item.id === module.id) === index,
     );
   const assignableFeatures = groups
     .filter((group) => !["admin", "settings"].includes(group.id))
     .flatMap((group) =>
       group.items
-        .filter((item) => modules.includes(item.moduleId ?? group.moduleId ?? group.id))
+        .filter(
+          (item) =>
+            availableTenantModules.includes(
+              (item.moduleId ?? group.moduleId ?? group.id) === "global-search"
+                ? "reports"
+                : (item.moduleId ?? group.moduleId ?? group.id),
+            ) &&
+            (!tenantModuleAssignment || tenantModuleAssignment.featurePaths.includes(item.path)),
+        )
         .map((item) => ({ ...item, section: group.section })),
     )
     .filter(
@@ -317,7 +463,7 @@ export function WorkspaceApp() {
       .map((part) => part[0])
       .join("")
       .toUpperCase() ?? "AS";
-  const isSettings = path.startsWith("/settings/");
+  const isSettings = isSettingsRoute(path);
   const isAdmin = path.startsWith("/admin/");
   const isReports = path.startsWith("/reports/");
   const activeGroup =
@@ -337,15 +483,24 @@ export function WorkspaceApp() {
           groups.find((group) => group.id === activeGroup)?.moduleId ??
           activeGroup);
   const hasFeatureAccess = (groupId: string, featurePath: string, moduleId?: string) => {
+    if (groupId === "settings") return canAccessSettingsRoute(role, featurePath);
+    if (tenantModuleAssignment && !tenantModuleAssignment.featurePaths.includes(featurePath))
+      return false;
+    if (
+      !tenantModuleAssignment &&
+      moduleId === serialsWarrantyFeatureId &&
+      !tenantOptionalFeatures.includes(serialsWarrantyFeatureId)
+    )
+      return false;
     if (role === "Company admin") return true;
     if (groupId === "admin") return false;
-    if (groupId === "settings") return featurePath === "/settings/profile";
     if (featurePath === "/dashboard") return true;
     if (currentUser?.featurePaths) return currentUser.featurePaths.includes(featurePath);
     const group = groups.find((item) => item.id === groupId);
     return effectiveModules.includes(moduleId ?? group?.moduleId ?? groupId);
   };
   const visibleNavGroups = groups
+    .filter((group) => group.id !== "finance")
     .map((group) => ({
       ...group,
       items: group.items.filter((item) => hasFeatureAccess(group.id, item.path, item.moduleId)),
@@ -397,17 +552,32 @@ export function WorkspaceApp() {
     setProfileOpen(false);
   };
 
-  const updateTenantAppearance = (updates: Partial<(typeof tenantConfiguration)["appearance"]>) =>
+  const updateTenantAppearance = (appearance: TenantAppearance) =>
     setWorkspaceConfig((current) => {
       const currentConfiguration = current[tenantConfigIdValue] ?? tenantConfiguration;
       return {
         ...current,
         [tenantConfigIdValue]: {
           ...currentConfiguration,
-          appearance: { ...currentConfiguration.appearance, ...updates },
+          appearance,
         },
       };
     });
+
+  const applyTenantAppearance = async (
+    nextAppearance: TenantAppearance,
+    assetChanges: AppearanceAssetChanges,
+  ) => {
+    if (role !== "Company admin") throw new Error("Only a company admin can change workspace branding.");
+    const assetIds = await saveAppearanceAssets(tenantConfigIdValue, assetChanges);
+    updateTenantAppearance({ ...nextAppearance, ...assetIds });
+  };
+
+  const resetTenantAppearance = async () => {
+    if (role !== "Company admin") throw new Error("Only a company admin can reset workspace branding.");
+    await saveAppearanceAssets(tenantConfigIdValue, { logo: null, favicon: null, background: null });
+    updateTenantAppearance(defaultTenantAppearance(appearance.workspaceDisplayName, tenant.accent));
+  };
 
   const updateTenantCurrency = (currency: DemoCurrencyCode) =>
     setWorkspaceConfig((current) => ({
@@ -417,6 +587,27 @@ export function WorkspaceApp() {
         currency,
       },
     }));
+
+  const saveOrganization = () => {
+    const name = organization.name.trim().slice(0, 120);
+    if (!name) return false;
+    setWorkspaceConfig((current) => {
+      const configuration = current[tenantConfigIdValue] ?? tenantConfiguration;
+      return {
+        ...current,
+        [tenantConfigIdValue]: {
+          ...configuration,
+          appearance: { ...configuration.appearance, workspaceDisplayName: name },
+          organization: {
+            subdomain: organization.subdomain.trim().slice(0, 253),
+            email: organization.email.trim().slice(0, 254),
+            region: organization.region,
+          },
+        },
+      };
+    });
+    return true;
+  };
 
   const updateSalesOutreachSettings = (
     updates: Partial<(typeof tenantConfiguration)["salesOutreach"]>,
@@ -434,7 +625,10 @@ export function WorkspaceApp() {
     });
   };
 
-  const saveOrderTrackingWorkflow = (workflow: DemoOrderTrackingStageDefinition[]) => {
+  const saveOrderTrackingWorkflow = (
+    workflow: DemoOrderTrackingStageDefinition[],
+    template: OrderTrackingWorkflowTemplate,
+  ) => {
     if (role !== "Company admin" || !tenant.modules.includes("operations")) return;
     setWorkspaceConfig((current) => {
       const configuration = current[tenantConfigIdValue] ?? tenantConfiguration;
@@ -442,7 +636,11 @@ export function WorkspaceApp() {
         ...current,
         [tenantConfigIdValue]: {
           ...configuration,
-          orderTrackingWorkflow: workflow.map((stage, index) => ({ ...stage, sequence: index + 1 })),
+          orderTrackingWorkflow: workflow.map((stage, index) => ({
+            ...stage,
+            sequence: index + 1,
+          })),
+          orderTrackingTemplate: template,
           orderTrackingWorkflowVersion: configuration.orderTrackingWorkflowVersion + 1,
         },
       };
@@ -594,17 +792,6 @@ export function WorkspaceApp() {
       ...current,
       [tenantIndex]: transform(current[tenantIndex] ?? []),
     }));
-  };
-
-  const changeTenant = (value: string) => {
-    if (role === "Employee") return;
-    const index = Number(value);
-    const selectedTenant = tenants[index];
-    if (!selectedTenant) return;
-    setTenantIndex(index);
-    setModules([...selectedTenant.modules]);
-    setOrganization(organizationDefaults(selectedTenant));
-    navigate("/dashboard");
   };
 
   const openCreate = (kind = "Lead") => {
@@ -907,17 +1094,21 @@ export function WorkspaceApp() {
   }
 
   if (
-    (!effectiveModules.includes(activeModule) && path !== "/settings/profile") ||
+    !hasModuleAccessForRoute(path, activeModule, effectiveModules) ||
     (() => {
       const group = groups.find((item) => item.items.some((entry) => entry.path === path));
       const feature = group?.items.find((item) => item.path === path);
       return Boolean(group && feature && !hasFeatureAccess(group.id, path, feature.moduleId));
     })() ||
     (role === "Employee" && isSettings && path !== "/settings/profile") ||
+    (isSettings &&
+      path !== "/settings" &&
+      path !== "/settings/profile" &&
+      !settingsCategories.some((category) => settingPath(category.key) === path)) ||
     (role !== "Company admin" && isAdmin)
   ) {
     return (
-      <UnavailablePage tenantName={tenant.name} path={path} onBack={() => navigate(homePath)} />
+      <UnavailablePage tenantName={appearance.workspaceDisplayName} path={path} onBack={() => navigate(homePath)} />
     );
   }
 
@@ -933,7 +1124,13 @@ export function WorkspaceApp() {
     <CurrencyContext.Provider value={tenantConfiguration.currency}>
       <div
         className="workspace-frame"
-        style={{ "--workspace-accent": accent, "--workspace-font": fontFamily } as CSSProperties}
+        data-theme-mode={appearance.themeMode}
+        data-corner-preset={appearance.cornerPreset}
+        data-density={appearance.density}
+        data-background-type={appearance.backgroundType}
+        data-background-scope={appearance.backgroundScope}
+        data-current-page={isDashboard ? "dashboard" : "workspace"}
+        style={workspaceThemeStyle}
         onClickCapture={(event) => {
           const element = event.target;
           if (!(element instanceof Element)) return;
@@ -954,6 +1151,7 @@ export function WorkspaceApp() {
           navigate(`${destination.pathname}${destination.search}${destination.hash}`);
         }}
       >
+        <link rel="icon" href={appearanceAssetUrls.favicon ?? "/favicon.ico"} />
         {mobileNavOpen && (
           <button
             aria-label="Close navigation"
@@ -966,7 +1164,15 @@ export function WorkspaceApp() {
           aria-label="Main navigation"
         >
           <Link className="brand-lockup" href={homePath} aria-label="CRMS workspace home">
-            <span className="brand-mark">C</span>
+            {appearanceAssetUrls.logo ? (
+              <img
+                className="brand-company-logo"
+                src={appearanceAssetUrls.logo}
+                alt={`${appearance.workspaceDisplayName} logo`}
+              />
+            ) : (
+              <span className="brand-mark">C</span>
+            )}
             <span>
               <strong>CRMS</strong>
               <small>COMPANY WORKSPACE</small>
@@ -975,27 +1181,13 @@ export function WorkspaceApp() {
           <label className="tenant-picker-label" htmlFor="tenant-picker">
             WORKSPACE
           </label>
-          <div className="tenant-picker-wrap">
-            <span className="tenant-avatar">{tenant.initials}</span>
-            {role === "Company admin" ? (
-              <>
-                <select
-                  id="tenant-picker"
-                  aria-label="Demo workspace"
-                  value={tenantIndex}
-                  onChange={(event) => changeTenant(event.target.value)}
-                >
-                  {tenants.map((item, index) => (
-                    <option key={item.name} value={index}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
-                <span className="picker-caret" aria-hidden="true" />
-              </>
-            ) : (
-              <strong className="tenant-picker-name">{tenant.name}</strong>
-            )}
+          <div className="tenant-summary">
+            <span className="tenant-avatar">{appearance.workspaceDisplayName.split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase()}</span>
+            <div className="tenant-summary-details">
+              <strong className="tenant-summary-name">{appearance.workspaceDisplayName}</strong>
+              <span title={tenantConfiguration.organization.email}>{tenantConfiguration.organization.region} · {tenantConfiguration.organization.email}</span>
+              <span title={tenantConfiguration.organization.subdomain}>{tenantConfiguration.organization.subdomain}</span>
+            </div>
           </div>
           <div className="plan-row">
             <span>{tenant.plan} plan</span>
@@ -1356,7 +1548,7 @@ export function WorkspaceApp() {
               <DeliveryChallanPage
                 invoices={activeRecords.filter((record) => record.kind === "Tax invoice")}
                 records={activeRecords}
-                companyName={organization.name}
+                companyName={appearance.workspaceDisplayName}
                 owner={currentUser?.name ?? "Workspace user"}
                 stamps={stampsByTenant[tenantIndex] ?? []}
                 onSave={(record) => {
@@ -1457,14 +1649,20 @@ export function WorkspaceApp() {
                 tenant={tenant}
                 organization={organization}
                 setOrganization={setOrganization}
-                accent={accent}
-                setAccent={(value) => updateTenantAppearance({ accent: value })}
-                font={tenantConfiguration.appearance.font}
-                setFont={(value) => updateTenantAppearance({ font: value })}
+                onSaveOrganization={saveOrganization}
+                tenantKey={tenantConfigIdValue}
+                appearance={appearance}
+                appearanceAssetUrls={appearanceAssetUrls}
+                onApplyAppearance={applyTenantAppearance}
+                onResetAppearance={resetTenantAppearance}
                 currency={tenantConfiguration.currency}
                 setCurrency={updateTenantCurrency}
                 orderTrackingWorkflow={tenantConfiguration.orderTrackingWorkflow}
-                canConfigureOrderTrackingWorkflow={role === "Company admin" && tenant.modules.includes("operations")}
+                orderTrackingTemplate={tenantConfiguration.orderTrackingTemplate}
+                moduleAccessManagedByPlatform={Boolean(tenantModuleAssignment)}
+                canConfigureOrderTrackingWorkflow={
+                  role === "Company admin" && tenant.modules.includes("operations")
+                }
                 onSaveOrderTrackingWorkflow={saveOrderTrackingWorkflow}
                 saved={savedSettings}
                 setSaved={setSavedSettings}
@@ -1549,7 +1747,9 @@ export function WorkspaceApp() {
                 isAdmin={role === "Company admin"}
                 currency={tenantConfiguration.currency}
                 workflowStages={tenantConfiguration.orderTrackingWorkflow}
+                workflowTemplate={tenantConfiguration.orderTrackingTemplate}
                 workflowVersion={tenantConfiguration.orderTrackingWorkflowVersion}
+                onSaveWorkflow={saveOrderTrackingWorkflow}
                 onCreate={(record) => {
                   if (
                     records.some(
@@ -1557,7 +1757,8 @@ export function WorkspaceApp() {
                         item.id.trim().toLowerCase() === record.id.trim().toLowerCase() ||
                         (record.orderTracking?.invoiceId &&
                           (item.orderTracking?.invoiceId === record.orderTracking.invoiceId ||
-                            (item.kind === "Order" && item.detail.includes(record.orderTracking.invoiceId)))),
+                            (item.kind === "Order" &&
+                              item.detail.includes(record.orderTracking.invoiceId)))),
                     )
                   ) {
                     notify("This invoice already has an order tracking record.");
@@ -1602,7 +1803,7 @@ export function WorkspaceApp() {
               />
             ) : (
               <UnavailablePage
-                tenantName={tenant.name}
+                tenantName={appearance.workspaceDisplayName}
                 path={path}
                 onBack={() => navigate(homePath)}
               />
@@ -1842,27 +2043,76 @@ function Dashboard({
 }) {
   const money = useMoneyFormatters();
   const [teamFollowUpsOpen, setTeamFollowUpsOpen] = useState(false);
+  const [datePreset, setDatePreset] = useState<"all" | "7" | "30" | "90" | "custom">("all");
+  const [customFromDate, setCustomFromDate] = useState("");
+  const [customToDate, setCustomToDate] = useState("");
+  const [ownerFilter, setOwnerFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [sourceFilter, setSourceFilter] = useState("");
+  const [minimumAmount, setMinimumAmount] = useState("");
+  const [maximumAmount, setMaximumAmount] = useState("");
+  const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(false);
   const teamButtonRef = useRef<HTMLButtonElement>(null);
   const formatMoney = money.format;
   const leads = records.filter((record) => record.kind === "Lead" && !record.deleted);
-  const activeLeads = leads.filter(
+  const fromDate =
+    datePreset === "custom"
+      ? customFromDate
+      : datePreset === "all"
+        ? ""
+        : localDateDaysAgo(Number(datePreset) - 1);
+  const toDate = datePreset === "custom" ? customToDate : "";
+  const filteredLeads = filterDashboardLeads(leads, {
+    fromDate,
+    toDate,
+    owner: ownerFilter,
+    status: statusFilter,
+    source: sourceFilter,
+    minAmount: minimumAmount === "" ? null : Number(minimumAmount),
+    maxAmount: maximumAmount === "" ? null : Number(maximumAmount),
+  });
+  const activeLeads = filteredLeads.filter(
     (record) => !["Converted", "Rejected", "Disqualified", "Deleted"].includes(record.status),
   );
   const pipelineTotal = activeLeads.reduce((sum, lead) => sum + lead.amount, 0);
-  const convertedLeads = leads.filter((lead) => lead.status === "Converted");
-  const conversionRate = leads.length
-    ? Math.round((convertedLeads.length / leads.length) * 100)
+  const convertedLeads = filteredLeads.filter((lead) => lead.status === "Converted");
+  const conversionRate = filteredLeads.length
+    ? Math.round((convertedLeads.length / filteredLeads.length) * 100)
     : 0;
   const today = localToday();
-  const followUpLeads = leads
+  const followUpLeads = filteredLeads
     .filter((lead) => lead.followUp && leadOwnerId(lead) === userId)
     .sort((a, b) => a.followUp!.date.localeCompare(b.followUp!.date));
   const teamFollowUps = isAdmin
-    ? leads
+    ? filteredLeads
         .filter((lead) => lead.followUp && leadOwnerId(lead) !== userId)
         .sort((a, b) => a.followUp!.date.localeCompare(b.followUp!.date))
     : [];
   const followUps = followUpLeads.slice(0, 4);
+  const owners = Array.from(new Set(leads.map((lead) => lead.owner))).sort();
+  const statuses = Array.from(new Set(leads.map((lead) => lead.status))).sort();
+  const sources = Array.from(
+    new Set(
+      leads
+        .map((lead) => lead.leadDetails?.origin)
+        .filter((source): source is string => Boolean(source)),
+    ),
+  ).sort();
+  const hasActiveFilters = Boolean(
+    datePreset !== "all" ||
+      ownerFilter ||
+      statusFilter ||
+      sourceFilter ||
+      minimumAmount ||
+      maximumAmount,
+  );
+  const advancedFilterCount = [
+    ownerFilter,
+    statusFilter,
+    sourceFilter,
+    minimumAmount,
+    maximumAmount,
+  ].filter(Boolean).length;
   const payments = records.filter((record) => record.kind === "Payment");
   const received = payments
     .filter((payment) => payment.status === "Received")
@@ -1885,48 +2135,205 @@ function Dashboard({
           </Button>
         )}
       </PageHeading>
+      {canLeads && (
+        <section className="panel dashboard-filters" aria-label="Dashboard filters">
+          <div className="dashboard-filter-toolbar">
+            <div className="dashboard-filter-heading">
+              <span className="dashboard-filter-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M4 7h16M7 12h10M10 17h4" />
+                </svg>
+              </span>
+              <div>
+                <p className="dashboard-filter-title">Filters</p>
+                <p className="dashboard-filter-summary" aria-live="polite">
+                  {filteredLeads.length} of {leads.length} leads
+                </p>
+              </div>
+            </div>
+            <div className="dashboard-filter-controls">
+              <label className="field dashboard-filter-field">
+                <span>Created date</span>
+                <select
+                  value={datePreset}
+                  onChange={(event) => setDatePreset(event.target.value as typeof datePreset)}
+                >
+                  <option value="all">All time</option>
+                  <option value="7">Last 7 days</option>
+                  <option value="30">Last 30 days</option>
+                  <option value="90">Last 90 days</option>
+                  <option value="custom">Custom range</option>
+                </select>
+              </label>
+              {datePreset === "custom" && (
+                <>
+                  <label className="field dashboard-filter-field">
+                    <span>From</span>
+                    <input
+                      type="date"
+                      value={customFromDate}
+                      max={customToDate || undefined}
+                      onChange={(event) => setCustomFromDate(event.target.value)}
+                    />
+                  </label>
+                  <label className="field dashboard-filter-field">
+                    <span>To</span>
+                    <input
+                      type="date"
+                      value={customToDate}
+                      min={customFromDate || undefined}
+                      onChange={(event) => setCustomToDate(event.target.value)}
+                    />
+                  </label>
+                </>
+              )}
+              <button
+                type="button"
+                className="dashboard-filter-toggle"
+                aria-expanded={advancedFiltersOpen}
+                aria-controls="dashboard-advanced-options"
+                onClick={() => setAdvancedFiltersOpen((open) => !open)}
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                  <path d="M4 7h10m4 0h2M4 17h2m4 0h10" />
+                  <circle cx="16" cy="7" r="2" />
+                  <circle cx="8" cy="17" r="2" />
+                </svg>
+                {advancedFiltersOpen ? "Hide advanced" : "Advanced"}
+                {advancedFilterCount > 0 && (
+                  <span className="dashboard-filter-count" aria-label={`${advancedFilterCount} active advanced filters`}>
+                    {advancedFilterCount}
+                  </span>
+                )}
+              </button>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  className="dashboard-filter-clear"
+                  onClick={() => {
+                    setDatePreset("all");
+                    setCustomFromDate("");
+                    setCustomToDate("");
+                    setOwnerFilter("");
+                    setStatusFilter("");
+                    setSourceFilter("");
+                    setMinimumAmount("");
+                    setMaximumAmount("");
+                  }}
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
+          </div>
+          <div
+            className="dashboard-advanced-grid"
+            id="dashboard-advanced-options"
+            hidden={!advancedFiltersOpen}
+          >
+            <label className="field dashboard-filter-field">
+              <span>Owner</span>
+              <select value={ownerFilter} onChange={(event) => setOwnerFilter(event.target.value)}>
+                <option value="">All owners</option>
+                {owners.map((owner) => (
+                  <option key={owner} value={owner}>
+                    {owner}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field dashboard-filter-field">
+              <span>Lead stage / status</span>
+              <select
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value)}
+              >
+                <option value="">All stages and statuses</option>
+                {statuses.map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field dashboard-filter-field">
+              <span>Lead source</span>
+              <select value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value)}>
+                <option value="">All sources</option>
+                {sources.map((source) => (
+                  <option key={source} value={source}>
+                    {source}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field dashboard-filter-field">
+              <span>Minimum lead value</span>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                inputMode="decimal"
+                value={minimumAmount}
+                onChange={(event) => setMinimumAmount(event.target.value)}
+              />
+            </label>
+            <label className="field dashboard-filter-field">
+              <span>Maximum lead value</span>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                inputMode="decimal"
+                value={maximumAmount}
+                onChange={(event) => setMaximumAmount(event.target.value)}
+              />
+            </label>
+          </div>
+        </section>
+      )}
       {(canLeads || canFinance) && (
         <section className="metric-grid dashboard-metrics" aria-label="Workspace summary">
           {canLeads && (
             <Metric
               label="Total leads"
-              value={String(leads.length)}
-              note="All active and closed leads"
+              value={String(filteredLeads.length)}
+              note="Leads matching the selected filters"
             />
           )}
           {canLeads && (
             <Metric
               label="Open opportunities"
               value={String(activeLeads.length)}
-              note="Leads in the active pipeline"
+              note="Matching leads in the active pipeline"
             />
           )}
           {canLeads && (
             <Metric
               label="Conversion rate"
               value={`${conversionRate}%`}
-              note={`${convertedLeads.length} converted leads`}
+              note={`${convertedLeads.length} converted leads in this view`}
             />
           )}
           {canLeads && (
             <Metric
               label="Pipeline value"
               value={formatMoney(pipelineTotal)}
-              note="Estimated value of open leads"
+              note="Estimated value of matching open leads"
             />
           )}
           {canLeads && (
             <Metric
               label="Scheduled follow-ups"
               value={String(followUpLeads.length)}
-              note="Open follow-ups"
+              note="Matching open follow-ups assigned to you"
             />
           )}
           {canFinance && (
             <Metric
               label="Payments received"
               value={formatMoney(received)}
-              note="Received payments in demo data"
+              note="Workspace-wide demo total; lead filters do not apply"
             />
           )}
         </section>
@@ -2126,7 +2533,7 @@ function Dashboard({
                 View all leads <span aria-hidden="true">→</span>
               </Link>
             </div>
-            <RecordsTable records={leads.slice(0, 4)} onOpen={onOpen} compact />
+            <RecordsTable records={filteredLeads.slice(0, 4)} onOpen={onOpen} compact />
           </section>
         </>
       ) : (
@@ -4286,13 +4693,17 @@ function SettingsPage({
   tenant,
   organization,
   setOrganization,
-  accent,
-  setAccent,
-  font,
-  setFont,
+  onSaveOrganization,
+  tenantKey,
+  appearance,
+  appearanceAssetUrls,
+  onApplyAppearance,
+  onResetAppearance,
   currency,
   setCurrency,
   orderTrackingWorkflow,
+  orderTrackingTemplate,
+  moduleAccessManagedByPlatform,
   canConfigureOrderTrackingWorkflow,
   onSaveOrderTrackingWorkflow,
   saved,
@@ -4305,26 +4716,44 @@ function SettingsPage({
   tenant: (typeof tenants)[number];
   organization: OrganizationSettings;
   setOrganization: (settings: OrganizationSettings) => void;
-  accent: string;
-  setAccent: (color: string) => void;
-  font: DemoFontId;
-  setFont: (font: DemoFontId) => void;
+  onSaveOrganization: () => boolean;
+  tenantKey: string;
+  appearance: TenantAppearance;
+  appearanceAssetUrls: AppearanceAssetUrls;
+  onApplyAppearance: (
+    appearance: TenantAppearance,
+    assetChanges: AppearanceAssetChanges,
+  ) => void | Promise<void>;
+  onResetAppearance: () => void | Promise<void>;
   currency: DemoCurrencyCode;
   setCurrency: (currency: DemoCurrencyCode) => void;
   orderTrackingWorkflow: DemoOrderTrackingStageDefinition[];
+  orderTrackingTemplate: OrderTrackingWorkflowTemplate;
+  moduleAccessManagedByPlatform: boolean;
   canConfigureOrderTrackingWorkflow: boolean;
-  onSaveOrderTrackingWorkflow: (workflow: DemoOrderTrackingStageDefinition[]) => void;
+  onSaveOrderTrackingWorkflow: (
+    workflow: DemoOrderTrackingStageDefinition[],
+    template: OrderTrackingWorkflowTemplate,
+  ) => void;
   saved: Record<string, string>;
   setSaved: (saved: Record<string, string>) => void;
   notify: (message: string) => void;
 }) {
   const [workflowDraft, setWorkflowDraft] = useState(orderTrackingWorkflow);
-  useEffect(() => setWorkflowDraft(orderTrackingWorkflow), [orderTrackingWorkflow]);
+  const [workflowTemplateDraft, setWorkflowTemplateDraft] = useState(orderTrackingTemplate);
+  useEffect(() => {
+    setWorkflowDraft(orderTrackingWorkflow);
+    setWorkflowTemplateDraft(orderTrackingTemplate);
+  }, [orderTrackingTemplate, orderTrackingWorkflow]);
   const save = () => {
+    if (setting.key === "organization" && !onSaveOrganization()) {
+      notify("Enter a company name.");
+      return;
+    }
     if (setting.key === "workflows") {
       const names = workflowDraft.map((stage) => stage.name.trim().toLowerCase());
       if (
-        !workflowDraft.some((stage) => stage.enabled) ||
+        !workflowDraft.some((stage) => stage.enabled && stage.required) ||
         workflowDraft.some((stage) => !stage.name.trim()) ||
         new Set(names).size !== names.length ||
         workflowDraft.some(
@@ -4333,27 +4762,32 @@ function SettingsPage({
             (!Number.isFinite(stage.defaultExpectedHours) || stage.defaultExpectedHours <= 0),
         )
       ) {
-        notify("Use unique stage names, at least one enabled stage, and positive hours or no SLA.");
+        notify(
+          "Use unique stage names, at least one enabled required stage, and positive hours or no SLA.",
+        );
         return;
       }
       if (!canConfigureOrderTrackingWorkflow) {
         notify("Order Tracking workflow settings are not available for this workspace.");
         return;
       }
-      onSaveOrderTrackingWorkflow(workflowDraft);
+      onSaveOrderTrackingWorkflow(workflowDraft, workflowTemplateDraft);
     }
     setSaved({
       ...saved,
       [setting.key]: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     });
-    notify("Saved in this preview until you refresh");
+    notify(setting.key === "organization" ? "Organization settings saved in this browser" : "Saved in this preview until you refresh");
   };
   const enabled = (id: string) => modules.includes(id);
   const toggleModule = (id: string) =>
+    !moduleAccessManagedByPlatform &&
     tenant.modules.includes(id) &&
     setModules(enabled(id) ? modules.filter((item) => item !== id) : [...modules, id]);
   const updateWorkflowStage = (id: string, updates: Partial<DemoOrderTrackingStageDefinition>) =>
-    setWorkflowDraft((current) => current.map((stage) => stage.id === id ? { ...stage, ...updates } : stage));
+    setWorkflowDraft((current) =>
+      current.map((stage) => (stage.id === id ? { ...stage, ...updates } : stage)),
+    );
   const moveWorkflowStage = (index: number, direction: -1 | 1) => {
     const target = index + direction;
     if (target < 0 || target >= workflowDraft.length) return;
@@ -4363,6 +4797,7 @@ function SettingsPage({
   };
   const addWorkflowStage = () => {
     if (workflowDraft.length >= 20) return;
+    setWorkflowTemplateDraft("custom");
     setWorkflowDraft((current) => [
       ...current,
       {
@@ -4374,6 +4809,47 @@ function SettingsPage({
         required: false,
       },
     ]);
+  };
+  const chooseWorkflowTemplate = (template: OrderTrackingWorkflowTemplate) => {
+    if (
+      JSON.stringify(workflowDraft) !== JSON.stringify(orderTrackingWorkflow) &&
+      !window.confirm("Replace the unsaved workflow changes with this template?")
+    )
+      return;
+    const names = orderTrackingWorkflowTemplates[template].stages.length
+      ? orderTrackingWorkflowTemplates[template].stages
+      : ["New stage"];
+    setWorkflowTemplateDraft(template);
+    setWorkflowDraft(
+      names.map((name, index) => ({
+        id:
+          workflowDraft[index]?.id ??
+          `${template}-${index + 1}-${name
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-|-$/g, "")}`,
+        name,
+        sequence: index + 1,
+        defaultExpectedHours: null,
+        enabled: true,
+        required: true,
+      })),
+    );
+  };
+  const removeWorkflowStage = (id: string) => {
+    if (
+      workflowDraft.length <= 1 ||
+      !window.confirm(
+        "Remove this stage from the new workflow version? Existing orders keep their saved stages.",
+      )
+    )
+      return;
+    setWorkflowDraft((current) =>
+      current
+        .filter((stage) => stage.id !== id)
+        .map((stage, index) => ({ ...stage, sequence: index + 1 })),
+    );
+    setWorkflowTemplateDraft("custom");
   };
   return (
     <>
@@ -4391,27 +4867,18 @@ function SettingsPage({
         ) : null}
       </PageHeading>
       <div className="settings-layout">
-        <nav className="settings-menu" aria-label="Company settings">
-          {settingsCategories.map((category) => (
-            <Link
-              className={setting.key === category.key ? "active" : ""}
-              href={settingPath(category.key)}
-              key={category.key}
-            >
-              <span>{category.title}</span>
-              <small>{category.description}</small>
-            </Link>
-          ))}
-        </nav>
+        <SettingsNavigation activeKey={setting.key} includeWorkspaceSettings />
         <section className="panel settings-panel">
-          <div className="settings-panel-title">
-            <div>
-              <p className="eyebrow">{setting.title.toUpperCase()}</p>
-              <h2>{setting.title} settings</h2>
-              <p>{setting.description}</p>
+          {setting.key !== "appearance" && (
+            <div className="settings-panel-title">
+              <div>
+                <p className="eyebrow">{setting.title.toUpperCase()}</p>
+                <h2>{setting.title} settings</h2>
+                <p>{setting.description}</p>
+              </div>
+              {saved[setting.key] && <span className="saved-label">Saved {saved[setting.key]}</span>}
             </div>
-            {saved[setting.key] && <span className="saved-label">Saved {saved[setting.key]}</span>}
-          </div>
+          )}
           {setting.key === "organization" && (
             <div className="settings-form-grid">
               <Field
@@ -4456,8 +4923,8 @@ function SettingsPage({
                 </select>
               </label>
               <div className="settings-note full-span">
-                Workspace identity is preview data. Domain verification and tenant provisioning are
-                not connected.
+                Saved organization details update this workspace and other open tabs. The subdomain
+                is a preview; domain provisioning is not connected.
               </div>
               <div className="settings-note full-span">
                 Currency changes update amount formatting across the workspace and sync to its other
@@ -4466,76 +4933,56 @@ function SettingsPage({
             </div>
           )}
           {setting.key === "appearance" && (
-            <>
-              <div
-                className="appearance-preview"
-                style={{ "--workspace-accent": accent } as CSSProperties}
-              >
-                <span className="brand-mark">{tenant.initials.slice(0, 1)}</span>
-                <div>
-                  <strong>{tenant.name}</strong>
-                  <small>Workspace brand preview</small>
-                </div>
-              </div>
-              <div className="color-options">
-                <strong>Accent color</strong>
-                <div>
-                  {["#2358a7", "#1d766f", "#6543a5", "#b45a33"].map((color) => (
-                    <button
-                      key={color}
-                      className={accent === color ? "selected" : ""}
-                      style={{ background: color }}
-                      aria-label={"Set accent color " + color}
-                      onClick={() => setAccent(color)}
-                    />
-                  ))}
-                </div>
-              </div>
-              <label className="field appearance-font-field">
-                <span>Workspace font</span>
-                <select
-                  value={font}
-                  onChange={(event) => setFont(event.target.value as DemoFontId)}
-                >
-                  {demoFontOptions.map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <p className="settings-note">
-                Accent color and font apply immediately to this organization in this browser. Other
-                users see them when they open or refresh the workspace in the same browser profile.
-              </p>
-            </>
+            <AppearanceStudio
+              tenantKey={tenantKey}
+              tenantName={appearance.workspaceDisplayName}
+              appearance={appearance}
+              assetUrls={appearanceAssetUrls}
+              onApply={onApplyAppearance}
+              onReset={onResetAppearance}
+              notify={notify}
+            />
           )}{" "}
           {setting.key === "modules" && (
             <div className="module-settings">
               {groups
                 .filter((group) => !["admin", "global-search", "settings"].includes(group.id))
-                .map((group) => (
-                  <label key={group.id}>
-                    <span className="module-icon">{group.icon}</span>
-                    <span>
-                      <strong>{group.label}</strong>
-                      <small>
-                        {tenant.modules.includes(group.id)
-                          ? `Included in the ${tenant.plan} plan`
-                          : `Not included in the ${tenant.plan} plan`}
-                      </small>
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={enabled(group.id)}
-                      disabled={!tenant.modules.includes(group.id)}
-                      onChange={() => toggleModule(group.id)}
-                      aria-label={`${enabled(group.id) ? "Disable" : "Enable"} ${group.label}`}
-                    />
-                  </label>
-                ))}
+                .map((group) => {
+                  const moduleId = group.moduleId ?? group.id;
+                  const selected = moduleAccessManagedByPlatform
+                    ? tenant.modules.includes(moduleId)
+                    : enabled(moduleId);
+                  return (
+                    <label key={group.id}>
+                      <span className="module-icon">{group.icon}</span>
+                      <span>
+                        <strong>{group.label}</strong>
+                        <small>
+                          {moduleAccessManagedByPlatform
+                            ? selected
+                              ? "Assigned by Super Admin"
+                              : "Not assigned by Super Admin"
+                            : tenant.modules.includes(moduleId)
+                              ? `Included in the ${tenant.plan} plan`
+                              : `Not included in the ${tenant.plan} plan`}
+                        </small>
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={selected}
+                        disabled={
+                          moduleAccessManagedByPlatform || !tenant.modules.includes(moduleId)
+                        }
+                        onChange={() => toggleModule(moduleId)}
+                        aria-label={`${selected ? "Disable" : "Enable"} ${group.label}`}
+                      />
+                    </label>
+                  );
+                })}
               <p className="settings-note">
-                Changes affect demo navigation only. Plan entitlements are not changed.
+                {moduleAccessManagedByPlatform
+                  ? "Module access is managed by Super Admin in Modules & Features."
+                  : "Changes affect demo navigation only. Plan entitlements are not changed."}
               </p>
             </div>
           )}
@@ -4553,14 +5000,40 @@ function SettingsPage({
               <div className="workflow-preview order-workflow-editor">
                 <div className="order-workflow-heading">
                   <div>
-                    <h3>Order Tracking</h3>
-                    <p>Stages are applied to new orders. Existing records keep their stage history.</p>
+                    <h3>Order Tracking Configuration</h3>
+                    <p>
+                      Customize your company's fulfillment stages. Changes apply to new orders;
+                      existing orders keep their saved stages.
+                    </p>
                   </div>
-                  <Button onClick={addWorkflowStage} disabled={!canConfigureOrderTrackingWorkflow || workflowDraft.length >= 20}>
-                    + Add optional stage
-                  </Button>
                 </div>
+                <label className="field order-workflow-template">
+                  <span>Workflow template</span>
+                  <select
+                    value={workflowTemplateDraft}
+                    disabled={!canConfigureOrderTrackingWorkflow}
+                    onChange={(event) =>
+                      chooseWorkflowTemplate(event.target.value as OrderTrackingWorkflowTemplate)
+                    }
+                  >
+                    {Object.entries(orderTrackingWorkflowTemplates).map(([key, template]) => (
+                      <option value={key} key={key}>
+                        {template.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <div className="order-workflow-stage-list">
+                  <div className="order-workflow-heading">
+                    <h4>Workflow stages</h4>
+                    <Button
+                      className="order-workflow-action-button is-primary"
+                      onClick={addWorkflowStage}
+                      disabled={!canConfigureOrderTrackingWorkflow || workflowDraft.length >= 20}
+                    >
+                      + Add stage
+                    </Button>
+                  </div>
                   {workflowDraft.map((stage, index) => (
                     <div className="order-workflow-stage-row" key={stage.id}>
                       <span className="order-workflow-sequence">{index + 1}</span>
@@ -4570,7 +5043,9 @@ function SettingsPage({
                           value={stage.name}
                           maxLength={80}
                           disabled={!canConfigureOrderTrackingWorkflow}
-                          onChange={(event) => updateWorkflowStage(stage.id, { name: event.target.value })}
+                          onChange={(event) =>
+                            updateWorkflowStage(stage.id, { name: event.target.value })
+                          }
                         />
                       </label>
                       <label className="field">
@@ -4583,30 +5058,94 @@ function SettingsPage({
                           placeholder="No SLA"
                           value={stage.defaultExpectedHours ?? ""}
                           disabled={!canConfigureOrderTrackingWorkflow}
-                          onChange={(event) => updateWorkflowStage(stage.id, {
-                            defaultExpectedHours: event.target.value.trim() ? Number(event.target.value) : null,
-                          })}
+                          onChange={(event) =>
+                            updateWorkflowStage(stage.id, {
+                              defaultExpectedHours: event.target.value.trim()
+                                ? Number(event.target.value)
+                                : null,
+                            })
+                          }
                         />
+                      </label>
+                      <label className="order-workflow-enabled">
+                        <input
+                          type="checkbox"
+                          checked={stage.required}
+                          disabled={!canConfigureOrderTrackingWorkflow}
+                          onChange={(event) =>
+                            updateWorkflowStage(stage.id, {
+                              required: event.target.checked,
+                              enabled: stage.enabled || event.target.checked,
+                            })
+                          }
+                        />
+                        <span>Required</span>
                       </label>
                       <label className="order-workflow-enabled">
                         <input
                           type="checkbox"
                           checked={stage.enabled}
                           disabled={!canConfigureOrderTrackingWorkflow || stage.required}
-                          onChange={(event) => updateWorkflowStage(stage.id, { enabled: event.target.checked })}
+                          onChange={(event) =>
+                            updateWorkflowStage(stage.id, { enabled: event.target.checked })
+                          }
                         />
-                        <span>{stage.required ? "Required" : "Enabled"}</span>
+                        <span>Active</span>
                       </label>
                       <div className="order-workflow-order-actions">
-                        <Button aria-label={`Move ${stage.name} up`} disabled={!canConfigureOrderTrackingWorkflow || index === 0} onClick={() => moveWorkflowStage(index, -1)}>↑</Button>
-                        <Button aria-label={`Move ${stage.name} down`} disabled={!canConfigureOrderTrackingWorkflow || index === workflowDraft.length - 1} onClick={() => moveWorkflowStage(index, 1)}>↓</Button>
+                        <Button
+                          className="order-workflow-action-button is-icon"
+                          aria-label={`Move ${stage.name} up`}
+                          disabled={!canConfigureOrderTrackingWorkflow || index === 0}
+                          onClick={() => moveWorkflowStage(index, -1)}
+                        >
+                          ↑
+                        </Button>
+                        <Button
+                          className="order-workflow-action-button is-icon"
+                          aria-label={`Move ${stage.name} down`}
+                          disabled={
+                            !canConfigureOrderTrackingWorkflow || index === workflowDraft.length - 1
+                          }
+                          onClick={() => moveWorkflowStage(index, 1)}
+                        >
+                          ↓
+                        </Button>
+                        <Button
+                          className="order-workflow-action-button is-danger"
+                          aria-label={`Delete ${stage.name}`}
+                          disabled={!canConfigureOrderTrackingWorkflow || workflowDraft.length <= 1}
+                          onClick={() => removeWorkflowStage(stage.id)}
+                        >
+                          Delete
+                        </Button>
                       </div>
                     </div>
                   ))}
                 </div>
+                <div className="order-workflow-footer">
+                  <Button
+                    className="order-workflow-action-button"
+                    onClick={() => {
+                      setWorkflowDraft(orderTrackingWorkflow);
+                      setWorkflowTemplateDraft(orderTrackingTemplate);
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    className="order-workflow-action-button"
+                    onClick={() => chooseWorkflowTemplate("general-business")}
+                    disabled={!canConfigureOrderTrackingWorkflow}
+                  >
+                    Restore Template Defaults
+                  </Button>
+                </div>
                 <p className="settings-note">
-                  Workflow editing is demo-only. Changes are stored in this browser and affect new orders; plan entitlement checks and API authorization are not connected.
-                  {!canConfigureOrderTrackingWorkflow && " This workspace does not have the Operations module enabled."}
+                  Workflow editing is demo-only. Changes are stored in this browser and affect new
+                  orders; plan entitlement checks and API authorization are not connected.
+                  {!canConfigureOrderTrackingWorkflow &&
+                    " This workspace does not have the Operations module enabled."}
                 </p>
               </div>
             </>
@@ -4625,22 +5164,6 @@ function SettingsPage({
                   </div>
                 ),
               )}
-            </div>
-          )}
-          {setting.key === "integrations" && (
-            <div className="integration-list">
-              {["Email delivery", "E-Invoice provider", "Document storage"].map((name) => (
-                <div key={name}>
-                  <span>
-                    <strong>{name}</strong>
-                    <small>No connection configured</small>
-                  </span>
-                  <span className="connection-state">Not connected</span>
-                  <Button onClick={() => notify("Integration setup is not connected")}>
-                    View setup
-                  </Button>
-                </div>
-              ))}
             </div>
           )}
           {setting.key === "billing" && (
@@ -4899,38 +5422,89 @@ function ProfilePage({
         title="My profile"
         description="Review your workspace account and the modules available to you."
       />
-      <section className="panel profile-settings-panel">
-        <div className="profile-settings-avatar">
-          {user?.name
-            .split(/\s+/)
-            .slice(0, 2)
-            .map((part) => part[0])
-            .join("")
-            .toUpperCase() ?? "U"}
-        </div>
-        <div>
-          <p className="eyebrow">WORKSPACE ACCOUNT</p>
-          <h2>{user?.name ?? "Workspace user"}</h2>
-          <p>{user?.email ?? "No signed-in account"}</p>
-          <span className="person-role">{user?.role ?? "Employee"}</span>
-        </div>
-        <div className="profile-module-access">
-          <strong>Available modules</strong>
-          {modules.length ? (
-            <ul>
-              {modules.map((id) => (
-                <li key={id}>{availableModules.find((module) => module.id === id)?.label ?? id}</li>
-              ))}
-            </ul>
-          ) : (
-            <p>No modules are currently assigned to this account.</p>
-          )}
-        </div>
-        <p className="settings-note">
-          Your company administrator manages your account and module access in this demo workspace.
-        </p>
-      </section>
+      <div className="settings-layout">
+        <SettingsNavigation
+          activeKey="profile"
+          includeWorkspaceSettings={user?.role === "Company admin"}
+        />
+        <section className="panel settings-panel">
+          <div className="settings-panel-title">
+            <div>
+              <p className="eyebrow">ACCOUNT</p>
+              <h2>Profile details</h2>
+              <p>Your workspace identity and assigned access.</p>
+            </div>
+          </div>
+          <div className="profile-settings-panel">
+            <div className="profile-settings-avatar">
+              {user?.name
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((part) => part[0])
+                .join("")
+                .toUpperCase() ?? "U"}
+            </div>
+            <div>
+              <p className="eyebrow">WORKSPACE ACCOUNT</p>
+              <h2>{user?.name ?? "Workspace user"}</h2>
+              <p>{user?.email ?? "No signed-in account"}</p>
+              <span className="person-role">{user?.role ?? "Employee"}</span>
+            </div>
+            <div className="profile-module-access">
+              <strong>Available modules</strong>
+              {modules.length ? (
+                <ul>
+                  {modules.map((id) => (
+                    <li key={id}>
+                      {availableModules.find((module) => module.id === id)?.label ?? id}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>No modules are currently assigned to this account.</p>
+              )}
+            </div>
+            <p className="settings-note">
+              Your company administrator manages your account and module access in this demo
+              workspace.
+            </p>
+          </div>
+        </section>
+      </div>
     </>
+  );
+}
+
+function SettingsNavigation({
+  activeKey,
+  includeWorkspaceSettings,
+}: {
+  activeKey: string;
+  includeWorkspaceSettings: boolean;
+}) {
+  return (
+    <nav className="settings-menu" aria-label="Company settings">
+      {includeWorkspaceSettings &&
+        settingsCategories.map((category) => (
+          <Link
+            className={activeKey === category.key ? "active" : ""}
+            href={settingPath(category.key)}
+            key={category.key}
+            aria-current={activeKey === category.key ? "page" : undefined}
+          >
+            <span>{category.title}</span>
+            <small>{category.description}</small>
+          </Link>
+        ))}
+      <Link
+        className={activeKey === "profile" ? "active" : ""}
+        href="/settings/profile"
+        aria-current={activeKey === "profile" ? "page" : undefined}
+      >
+        <span>My profile</span>
+        <small>Your account details and assigned workspace access.</small>
+      </Link>
+    </nav>
   );
 }
 

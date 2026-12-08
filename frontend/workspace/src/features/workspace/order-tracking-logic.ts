@@ -1,4 +1,24 @@
-import type { OrderTrackingDetails } from "./mock-data";
+import type { OrderTrackingDetails, OrderTrackingStage } from "./mock-data";
+
+export function isValidOrderTrackingWorkflow(
+  stages: Array<{ name: string; required: boolean; expectedHours: number | null; enabled?: boolean }>,
+) {
+  const names = stages.map((stage) => stage.name.trim().toLowerCase());
+  return stages.some((stage) => stage.required && stage.enabled !== false) &&
+    names.every(Boolean) &&
+    new Set(names).size === names.length &&
+    stages.every((stage) => stage.expectedHours === null || (
+      Number.isFinite(stage.expectedHours) && stage.expectedHours > 0 && stage.expectedHours <= 8760
+    ));
+}
+
+export function stageForWorkflowDefinition(
+  stages: OrderTrackingStage[],
+  definition: Pick<OrderTrackingStage, "id" | "sequence">,
+) {
+  return stages.find((stage) => stage.id === definition.id)
+    ?? stages.find((stage) => stage.sequence === definition.sequence);
+}
 
 export function expectedCompletion(details: OrderTrackingDetails) {
   const current = details.stages.find((stage) => stage.status !== "Completed");

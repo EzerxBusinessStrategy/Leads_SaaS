@@ -322,6 +322,9 @@ importers:
       '@crms/design-system':
         specifier: workspace:*
         version: link:../../packages/design-system
+      '@crms/utils':
+        specifier: workspace:*
+        version: link:../../packages/utils
       next:
         specifier: ^16.2.0
         version: 16.4.6(@playwright/test@1.65.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -381,6 +384,9 @@ importers:
       '@crms/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@crms/utils':
+        specifier: workspace:*
+        version: link:../../packages/utils
       '@hookform/resolvers':
         specifier: ^5.2.2
         version: 5.9.2(@standard-schema/spec@1.1.0)(ajv@8.20.0)(react-hook-form@7.92.0(@types/react@19.3.3)(react@19.3.1))(zod@4.6.7)

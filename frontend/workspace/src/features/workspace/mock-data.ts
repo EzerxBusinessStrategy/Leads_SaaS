@@ -68,13 +68,15 @@ export type DeliveryChallanDetails = {
   signatureStamp: string;
 };
 
-export type OrderTrackingStageStatus = "Pending" | "In Progress" | "Completed";
+export type OrderTrackingStageStatus = "Pending" | "In Progress" | "Completed" | "Skipped";
 
 export type OrderTrackingStage = {
   id: string;
   name: string;
   sequence: number;
   expectedHours: number | null;
+  required?: boolean;
+  included?: boolean;
   status: OrderTrackingStageStatus;
   startedAt?: string;
   dueAt?: string;
@@ -158,6 +160,7 @@ export type DemoRecord = {
 
 export type TenantDemo = {
   name: string;
+  slug: string;
   initials: string;
   plan: string;
   accent: string;
@@ -168,6 +171,7 @@ export type TenantDemo = {
 export const tenants: TenantDemo[] = [
   {
     name: "Aster Health Systems",
+    slug: "aster-health-systems",
     initials: "AH",
     plan: "Growth",
     accent: "#2358a7",
@@ -185,11 +189,66 @@ export const tenants: TenantDemo[] = [
   },
   {
     name: "Orchard Systems",
+    slug: "orchard-systems",
     initials: "OS",
     plan: "Starter",
     accent: "#1d766f",
     modules: ["dashboard", "leads", "customers", "sales-documents", "settings"],
     members: 7,
+  },
+  {
+    name: "EzeRx Demonstration",
+    slug: "ezerx-demo",
+    initials: "ED",
+    plan: "Business",
+    accent: "#2358a7",
+    modules: ["dashboard", "profile"],
+    members: 1,
+  },
+  {
+    name: "Northstar Medical",
+    slug: "northstar-med",
+    initials: "NM",
+    plan: "Growth",
+    accent: "#1d766f",
+    modules: ["dashboard", "profile"],
+    members: 1,
+  },
+  {
+    name: "Axis Industrial Supply",
+    slug: "axis-industrial",
+    initials: "AI",
+    plan: "Enterprise",
+    accent: "#47637c",
+    modules: ["dashboard", "profile"],
+    members: 1,
+  },
+  {
+    name: "Meridian Advisory",
+    slug: "meridian-advisory",
+    initials: "MA",
+    plan: "Starter",
+    accent: "#6a5aa6",
+    modules: ["dashboard", "profile"],
+    members: 1,
+  },
+  {
+    name: "Orchard Distribution",
+    slug: "orchard-dist",
+    initials: "OD",
+    plan: "Growth",
+    accent: "#287750",
+    modules: ["dashboard", "profile"],
+    members: 1,
+  },
+  {
+    name: "Terra Instruments",
+    slug: "terra-instruments",
+    initials: "TI",
+    plan: "Starter",
+    accent: "#435f73",
+    modules: ["dashboard", "profile"],
+    members: 1,
   },
 ];
 
@@ -789,7 +848,7 @@ export const groups: Array<{
     items: [
       { label: "Challan", path: "/operations/delivery-challans", icon: "▣" },
       { label: "Order tracking", path: "/operations/order-tracking", icon: "⌖" },
-      { label: "Serials & warranty", path: "/operations/warranty", icon: "◎" },
+      { label: "Serials & warranty", path: "/operations/warranty", icon: "◎", moduleId: "serials-warranty" },
     ],
   },
   {
@@ -858,7 +917,6 @@ export const groups: Array<{
       { label: "Modules & forms", path: "/settings/modules" },
       { label: "Workflows", path: "/settings/workflows" },
       { label: "Templates", path: "/settings/templates" },
-      { label: "Integrations", path: "/settings/integrations" },
       { label: "My profile", path: "/settings/profile", moduleId: "profile" },
     ],
   },
@@ -1035,7 +1093,7 @@ export const settingsCategories = [
   {
     key: "appearance",
     title: "Appearance",
-    description: "Choose the organization accent color and font.",
+    description: "Customize workspace branding, colors, background, typography, and layout.",
   },
   {
     key: "modules",
@@ -1048,11 +1106,6 @@ export const settingsCategories = [
     description: "Review lead stages and operational handoff steps.",
   },
   { key: "templates", title: "Templates", description: "Preview document and message templates." },
-  {
-    key: "integrations",
-    title: "Integrations",
-    description: "Review connection options; no external services are connected.",
-  },
   {
     key: "billing",
     title: "Billing & audit",

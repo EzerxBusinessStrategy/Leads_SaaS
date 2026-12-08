@@ -1,6 +1,6 @@
 # Implementation status
 
-Status reflects files in this repository as of 2026-12-01.
+Status reflects files in this repository as of 2026-12-08.
 
 ## Implemented foundation
 
@@ -20,8 +20,14 @@ Status reflects files in this repository as of 2026-12-01.
   part of local setup and current apps do not connect to these services.
 - Root architecture, engineering, product, database, API, UI, and local-development docs.
 - Tenant workspace frontend preview for admin and employee demo sign-in, creating users with module
-  visibility assignments, and organization accent/font settings. These settings persist in the
-  browser and sync between tabs on the same browser profile; they are not server-backed.
+  visibility assignments, and tenant-scoped Theme & Branding settings. Appearance drafts can be
+  previewed and published in the browser; saved configuration syncs between tabs in the same
+  browser profile, while uploaded assets remain in that browser's IndexedDB and are not server-backed.
+- Organization name, email, region, and preview subdomain are stored per demo tenant and reflected
+  in the workspace; name is shared with branding, and changes synchronize between browser tabs.
+- Super Admin demo module assignment for each tenant, including module-level and individual sidebar
+  page grants. The matching workspace demo reads these grants from host-shared browser cookies and
+  refreshes them while open; this is presentation state, not production authorization.
 
 ## Not implemented
 

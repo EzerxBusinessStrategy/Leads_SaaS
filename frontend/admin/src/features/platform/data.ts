@@ -82,6 +82,30 @@ export const companies = [
     industry: "Industrial equipment",
     email: "maya.sen@example.test",
   },
+  {
+    id: "tnt_demo_aster",
+    name: "Aster Health Systems",
+    slug: "aster-health-systems",
+    owner: "Aarav Shah",
+    plan: "Growth",
+    status: "Active",
+    registered: "01 Dec 2026",
+    renewal: "01 Dec 2027",
+    industry: "Healthcare services",
+    email: "aarav.shah@example.test",
+  },
+  {
+    id: "tnt_demo_orchard",
+    name: "Orchard Systems",
+    slug: "orchard-systems",
+    owner: "Mira Patel",
+    plan: "Starter",
+    status: "Active",
+    registered: "01 Dec 2026",
+    renewal: "01 Dec 2027",
+    industry: "Healthcare services",
+    email: "mira.patel@example.test",
+  },
 ] as const;
 
 export const plans = [
@@ -656,7 +680,7 @@ export const sections: Record<string, PlatformSection> = {
   ),
   modules: define(
     "Modules & Features",
-    "Product capability registry. This is not a tenant business-record manager.",
+    "Assign tenant modules and individual workspace pages, then review the product capability catalog below.",
     rows(moduleRows),
     [
       ["module", "Module"],
@@ -950,6 +974,7 @@ export const navigation = [
 
 export const companyTabs = [
   "Overview",
+  "Optional Features",
   "Organization & Owner",
   "Subscription",
   "Entitlements",

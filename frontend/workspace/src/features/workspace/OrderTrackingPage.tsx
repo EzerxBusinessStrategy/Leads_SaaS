@@ -3,29 +3,35 @@
 import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@crms/ui";
 import type { DemoRecord, OrderTrackingDetails, OrderTrackingStage } from "./mock-data";
-import type { DemoOrderTrackingStageDefinition } from "./demo-tenant-config";
-import { expectedCompletion } from "./order-tracking-logic";
+import { orderTrackingWorkflowTemplates, type DemoOrderTrackingStageDefinition, type OrderTrackingWorkflowTemplate } from "./demo-tenant-config";
+import { expectedCompletion, isValidOrderTrackingWorkflow, stageForWorkflowDefinition } from "./order-tracking-logic";
 
-const STAGE_DEFAULTS = [
-  { id: "courier-booking", name: "Courier Booking", expectedHours: 4 },
-  { id: "device-handover", name: "Device Handover", expectedHours: 8 },
-  { id: "customer-onboarding", name: "Customer Onboarding", expectedHours: 24 },
-  { id: "product-received", name: "Product Received", expectedHours: 72 },
-  { id: "training", name: "Training", expectedHours: 24 },
-  { id: "feedback", name: "Feedback", expectedHours: 48 },
-] as const;
+const STAGE_DESCRIPTIONS: Record<string, string> = {
+  "courier-booking": "Confirm the customer's order.",
+  "device-handover": "Prepare the product or service for fulfillment.",
+  "customer-onboarding": "Dispatch the product or execute the service.",
+  "product-received": "Confirm delivery of the product or service.",
+  training: "Confirm successful fulfillment with the customer.",
+  feedback: "Complete the remaining activities and close the order.",
+};
 
 const PAGE_SIZE = 10;
 const STATUS_OPTIONS = ["All statuses", "Pending", "In Progress", "Completed"] as const;
-const STAGE_FILTER_OPTIONS = ["All", "Pending", "In Progress", "Completed", "Delayed"] as const;
+const STAGE_FILTER_OPTIONS = ["All", "Pending", "In Progress", "Completed", "Delayed", "Not Applicable"] as const;
 const STAGE_DETAIL_LABELS: Record<string, string> = {
-  courierName: "Courier",
-  trackingNumber: "Tracking / AWB number",
+  courierName: "Delivery provider",
+  trackingNumber: "Tracking / reference number",
+  confirmationMethod: "Confirmation method",
+  confirmedWith: "Confirmed with",
+  processingMethod: "Processing method",
+  processedBy: "Processed by",
   onboardingMethod: "Onboarding method",
   onboardingContact: "Onboarding completed with",
   receivedBy: "Received by",
-  deviceSerialNumbers: "Device serial numbers",
-  receiptCondition: "Receipt condition",
+  deviceSerialNumbers: "Items / identifiers",
+  receiptCondition: "Delivery condition",
+  acceptedBy: "Accepted by",
+  acceptanceMethod: "Acceptance method",
   trainingMethod: "Training method",
   trainingParticipants: "Participants",
   feedbackRating: "Feedback rating",
@@ -42,7 +48,9 @@ type Props = {
   isAdmin: boolean;
   currency: string;
   workflowStages: DemoOrderTrackingStageDefinition[];
+  workflowTemplate: OrderTrackingWorkflowTemplate;
   workflowVersion: number;
+  onSaveWorkflow: (stages: DemoOrderTrackingStageDefinition[], template: OrderTrackingWorkflowTemplate) => void;
   onCreate: (record: DemoRecord) => boolean;
   onUpdate: (record: DemoRecord) => void;
   onOpenInvoice: (record: DemoRecord) => void;
@@ -143,7 +151,8 @@ function stageHours(stage: OrderTrackingStage, now = Date.now()) {
 }
 
 function orderStatus(details: OrderTrackingDetails) {
-  if (details.stages.length > 0 && details.stages.every((stage) => stage.status === "Completed"))
+  const included = details.stages.filter((stage) => stage.included !== false && (stage.required !== false || stage.status !== "Skipped"));
+  if (included.length > 0 && included.every((stage) => stage.status === "Completed" || (!stage.required && stage.status === "Skipped")))
     return "Completed";
   return details.stages.some((stage) => stage.status !== "Pending")
     ? "In Progress"
@@ -160,10 +169,11 @@ function activeDelay(details: OrderTrackingDetails, now = Date.now()) {
 }
 
 function progress(details: OrderTrackingDetails) {
-  if (!details.stages.length) return 0;
+  const included = details.stages.filter((stage) => stage.included !== false && (stage.required !== false || stage.status !== "Skipped"));
+  if (!included.length) return 0;
   return Math.round(
-    (details.stages.filter((stage) => stage.status === "Completed").length /
-      details.stages.length) *
+    (included.filter((stage) => stage.status === "Completed" || (!stage.required && stage.status === "Skipped")).length /
+      included.length) *
       100,
   );
 }
@@ -203,7 +213,7 @@ function invoiceProduct(record: DemoRecord) {
     : invoiceField(record, "Subject");
 }
 
-type StageDefinition = { id: string; name: string; expectedHours: number | null };
+type StageDefinition = { id: string; name: string; expectedHours: number | null; required: boolean };
 
 function newOrderDetails(
   invoice: DemoRecord,
@@ -244,6 +254,8 @@ function newOrderDetails(
       name: stage.name,
       sequence: index + 1,
       expectedHours: stage.expectedHours,
+      required: stage.required,
+      included: true,
       status: "Pending" as const,
       notes: "",
       details: {},
@@ -277,14 +289,17 @@ function Modal({
   children,
   onClose,
   wide = false,
+  compact = false,
 }: {
   title: string;
   description?: string;
   children: ReactNode;
   onClose: () => void;
   wide?: boolean;
+  compact?: boolean;
 }) {
   const titleId = useId();
+  const descriptionId = useId();
   return (
     <div
       className="modal-backdrop"
@@ -293,16 +308,17 @@ function Modal({
       }}
     >
       <section
-        className={"modal-card team-followups-modal order-tracking-dialog" + (wide ? " order-tracking-dialog-wide" : "")}
+        className={"modal-card team-followups-modal order-tracking-dialog" + (wide ? " order-tracking-dialog-wide" : "") + (compact ? " order-tracking-confirm-dialog" : "")}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        aria-describedby={description ? descriptionId : undefined}
       >
         <button className="modal-close" type="button" onClick={onClose} aria-label="Close dialog">
           ×
         </button>
         <h2 id={titleId}>{title}</h2>
-        {description && <p className="modal-description">{description}</p>}
+        {description && <p id={descriptionId} className="modal-description">{description}</p>}
         {children}
       </section>
     </div>
@@ -353,20 +369,20 @@ function StageDialog({
   const [stageDetails, setStageDetails] = useState<Record<string, string>>(stage.details);
   const [error, setError] = useState("");
   const completionLabel: Record<string, string> = {
-    "courier-booking": "Booking date and time",
-    "device-handover": "Handover date and time",
-    "customer-onboarding": "Onboarding completed at",
-    "product-received": "Product received at",
-    training: "Training completed at",
-    feedback: "Feedback recorded at",
+    "courier-booking": "Confirmed at",
+    "device-handover": "Processing completed at",
+    "customer-onboarding": "Fulfillment completed at",
+    "product-received": "Delivered at",
+    training: "Accepted at",
+    feedback: "Closed at",
   };
   const remarksLabel: Record<string, string> = {
-    "courier-booking": "Booking remarks",
-    "device-handover": "Handover remarks",
-    "customer-onboarding": "Onboarding remarks",
-    "product-received": "Product receipt remarks",
-    training: "Training notes",
-    feedback: "Customer feedback",
+    "courier-booking": "Confirmation notes",
+    "device-handover": "Processing notes",
+    "customer-onboarding": "Fulfillment notes",
+    "product-received": "Delivery notes",
+    training: "Acceptance notes",
+    feedback: "Closure notes",
   };
 
   const save = (event: FormEvent<HTMLFormElement>) => {
@@ -396,7 +412,7 @@ function StageDialog({
         return;
       }
     }
-    if (status !== "Pending" && status !== stage.status && previousStage && previousStage.status !== "Completed") {
+    if (status !== "Pending" && status !== stage.status && previousStage && previousStage.status !== "Completed" && !(previousStage.status === "Skipped" && !previousStage.required)) {
       setError("Complete the previous stage before starting this one.");
       return;
     }
@@ -409,7 +425,7 @@ function StageDialog({
         return;
     }
     const details = { ...stageDetails };
-    if (stage.id === "courier-booking") {
+    if (stage.id === "customer-onboarding") {
       details.courierName = courierName.trim();
       details.trackingNumber = trackingNumber.trim();
     }
@@ -427,7 +443,7 @@ function StageDialog({
   return (
     <Modal
       title={stage.name}
-      description={"Update fulfillment details for " + order.id + "."}
+      description={STAGE_DESCRIPTIONS[stage.id] ?? ("Update " + stage.name.toLowerCase() + " details for order " + order.id + ".")}
       onClose={onClose}
     >
       <form className="order-tracking-form" onSubmit={save}>
@@ -462,7 +478,7 @@ function StageDialog({
             />
           </label>
           <label className="field">
-              <span>{stage.id === "courier-booking" ? "Booking started at" : "Stage started at"}</span>
+              <span>{stage.id === "courier-booking" ? "Confirmation started at" : "Started at"}</span>
             <input type="datetime-local" value={startedAt} onChange={(event) => setStartedAt(event.target.value)} />
           </label>
           {status === "Completed" && (
@@ -474,24 +490,36 @@ function StageDialog({
           {stage.id === "courier-booking" && (
             <>
               <label className="field">
-                <span>Courier name</span>
-                <input value={courierName} onChange={(event) => setCourierName(event.target.value)} maxLength={120} />
+                <span>Confirmation method</span>
+                <input value={stageDetails.confirmationMethod ?? ""} onChange={(event) => setStageDetails((current) => ({ ...current, confirmationMethod: event.target.value }))} maxLength={120} />
               </label>
               <label className="field">
-                <span>Tracking / AWB number</span>
-                <input value={trackingNumber} onChange={(event) => setTrackingNumber(event.target.value)} maxLength={120} />
+                <span>Confirmed with</span>
+                <input value={stageDetails.confirmedWith ?? ""} onChange={(event) => setStageDetails((current) => ({ ...current, confirmedWith: event.target.value }))} maxLength={120} />
+              </label>
+            </>
+          )}
+          {stage.id === "device-handover" && (
+            <>
+              <label className="field">
+                <span>Processing method</span>
+                <input value={stageDetails.processingMethod ?? ""} onChange={(event) => setStageDetails((current) => ({ ...current, processingMethod: event.target.value }))} maxLength={120} />
+              </label>
+              <label className="field">
+                <span>Processed by</span>
+                <input value={stageDetails.processedBy ?? ""} onChange={(event) => setStageDetails((current) => ({ ...current, processedBy: event.target.value }))} maxLength={120} />
               </label>
             </>
           )}
           {stage.id === "customer-onboarding" && (
             <>
               <label className="field">
-                <span>Onboarding method</span>
-                <input value={stageDetails.onboardingMethod ?? ""} onChange={(event) => setStageDetails((current) => ({ ...current, onboardingMethod: event.target.value }))} maxLength={120} />
+                <span>Delivery provider</span>
+                <input value={courierName} onChange={(event) => setCourierName(event.target.value)} maxLength={120} />
               </label>
               <label className="field">
-                <span>Onboarding completed with</span>
-                <input value={stageDetails.onboardingContact ?? ""} onChange={(event) => setStageDetails((current) => ({ ...current, onboardingContact: event.target.value }))} maxLength={120} />
+                <span>Tracking / reference number</span>
+                <input value={trackingNumber} onChange={(event) => setTrackingNumber(event.target.value)} maxLength={120} />
               </label>
             </>
           )}
@@ -502,11 +530,11 @@ function StageDialog({
                 <input value={stageDetails.receivedBy ?? ""} onChange={(event) => setStageDetails((current) => ({ ...current, receivedBy: event.target.value }))} maxLength={120} />
               </label>
               <label className="field">
-                <span>Device serial numbers</span>
+                <span>Items / identifiers</span>
                 <input value={stageDetails.deviceSerialNumbers ?? ""} onChange={(event) => setStageDetails((current) => ({ ...current, deviceSerialNumbers: event.target.value }))} maxLength={500} />
               </label>
               <label className="field order-tracking-form-full">
-                <span>Receipt condition</span>
+                <span>Delivery condition</span>
                 <textarea value={stageDetails.receiptCondition ?? ""} onChange={(event) => setStageDetails((current) => ({ ...current, receiptCondition: event.target.value }))} rows={2} maxLength={500} />
               </label>
             </>
@@ -514,27 +542,12 @@ function StageDialog({
           {stage.id === "training" && (
             <>
               <label className="field">
-                <span>Training method</span>
-                <input value={stageDetails.trainingMethod ?? ""} onChange={(event) => setStageDetails((current) => ({ ...current, trainingMethod: event.target.value }))} maxLength={120} />
+                <span>Acceptance method</span>
+                <input value={stageDetails.acceptanceMethod ?? ""} onChange={(event) => setStageDetails((current) => ({ ...current, acceptanceMethod: event.target.value }))} maxLength={120} />
               </label>
               <label className="field">
-                <span>Participants</span>
-                <input value={stageDetails.trainingParticipants ?? ""} onChange={(event) => setStageDetails((current) => ({ ...current, trainingParticipants: event.target.value }))} maxLength={240} />
-              </label>
-            </>
-          )}
-          {stage.id === "feedback" && (
-            <>
-              <label className="field">
-                <span>Feedback rating (1–5)</span>
-                <select value={stageDetails.feedbackRating ?? ""} onChange={(event) => setStageDetails((current) => ({ ...current, feedbackRating: event.target.value }))}>
-                  <option value="">Not recorded</option>
-                  {[1, 2, 3, 4, 5].map((rating) => <option value={rating} key={rating}>{rating}</option>)}
-                </select>
-              </label>
-              <label className="field">
-                <span>Feedback received from</span>
-                <input value={stageDetails.feedbackContact ?? ""} onChange={(event) => setStageDetails((current) => ({ ...current, feedbackContact: event.target.value }))} maxLength={120} />
+                <span>Accepted by</span>
+                <input value={stageDetails.acceptedBy ?? ""} onChange={(event) => setStageDetails((current) => ({ ...current, acceptedBy: event.target.value }))} maxLength={120} />
               </label>
             </>
           )}
@@ -561,7 +574,9 @@ export function OrderTrackingPage({
   isAdmin,
   currency,
   workflowStages,
+  workflowTemplate,
   workflowVersion,
+  onSaveWorkflow,
   onCreate,
   onUpdate,
   onOpenInvoice,
@@ -574,14 +589,14 @@ export function OrderTrackingPage({
   const [createCourier, setCreateCourier] = useState("");
   const [createTrackingNumber, setCreateTrackingNumber] = useState("");
   const [createRemarks, setCreateRemarks] = useState("");
-  const [createExpectedHours, setCreateExpectedHours] = useState(
-    Object.fromEntries(STAGE_DEFAULTS.map((stage) => [stage.id, String(stage.expectedHours)])) as Record<string, string>,
-  );
+  const [createExpectedHours, setCreateExpectedHours] = useState<Record<string, string>>({});
+  const [createOptionalIncluded, setCreateOptionalIncluded] = useState<Record<string, boolean>>({});
   const [createError, setCreateError] = useState("");
   const [detailsRecord, setDetailsRecord] = useState<DemoRecord | null>(null);
   const [stageDialog, setStageDialog] = useState<{ record: DemoRecord; stageId: string } | null>(null);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<(typeof STATUS_OPTIONS)[number]>("All statuses");
+  const [workflowVersionFilter, setWorkflowVersionFilter] = useState("");
   const [currentStageFilter, setCurrentStageFilter] = useState("");
   const [assignedFilter, setAssignedFilter] = useState("");
   const [delayFilter, setDelayFilter] = useState("All");
@@ -611,18 +626,35 @@ export function OrderTrackingPage({
   const [sortBy, setSortBy] = useState("orderDate");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
   const [visibleColumns, setVisibleColumns] = useState<string[]>([]);
+  const [workflowDraft, setWorkflowDraft] = useState(workflowStages);
+  const [workflowTemplateDraft, setWorkflowTemplateDraft] = useState(workflowTemplate);
+  const [workflowError, setWorkflowError] = useState("");
+  const [workflowStageToDelete, setWorkflowStageToDelete] = useState<string | null>(null);
   const stageDefaults = useMemo(
     () => workflowStages
       .filter((stage) => stage.enabled)
       .sort((left, right) => left.sequence - right.sequence)
-      .map((stage) => ({ id: stage.id, name: stage.name, expectedHours: stage.defaultExpectedHours })),
+      .map((stage) => ({ id: stage.id, name: stage.name, expectedHours: stage.defaultExpectedHours, required: stage.required })),
     [workflowStages],
   );
+  const visibleWorkflowStages = useMemo(
+    () => (isAdmin ? workflowDraft : workflowStages)
+      .filter((stage) => stage.enabled)
+      .sort((left, right) => left.sequence - right.sequence)
+      .map((stage) => ({ id: stage.id, name: stage.name, expectedHours: stage.defaultExpectedHours, required: stage.required })),
+    [isAdmin, workflowDraft, workflowStages],
+  );
+
+  useEffect(() => {
+    setWorkflowDraft(workflowStages);
+    setWorkflowTemplateDraft(workflowTemplate);
+  }, [workflowStages, workflowTemplate]);
 
   useEffect(() => {
     setCreateExpectedHours((current) => Object.fromEntries(
       stageDefaults.map((stage) => [stage.id, current[stage.id] ?? String(stage.expectedHours ?? "")]),
     ));
+    setCreateOptionalIncluded((current) => Object.fromEntries(stageDefaults.filter((stage) => !stage.required).map((stage) => [stage.id, current[stage.id] ?? true])));
   }, [stageDefaults]);
 
   useEffect(() => {
@@ -654,18 +686,13 @@ export function OrderTrackingPage({
     return [{ ...record, kind: "Order tracking", status: "Pending", owner: "Unassigned", orderTracking: details }];
   }), [records, invoices, currency]);
   const orderStageDefinitions = useMemo(() => {
-    const byId = new Map(stageDefaults.map((stage, index) => [stage.id, { ...stage, sequence: index + 1 }]));
-    for (const order of orders) {
-      for (const stage of order.orderTracking?.stages ?? []) {
-        if (!byId.has(stage.id)) byId.set(stage.id, stage);
-      }
-    }
-    return Array.from(byId.values()).sort((left, right) => left.sequence - right.sequence);
-  }, [orders, stageDefaults]);
+    return visibleWorkflowStages.map((stage, index) => ({ ...stage, sequence: index + 1 }));
+  }, [visibleWorkflowStages]);
   const duplicateInvoiceIds = useMemo(
     () => new Set(orders.map((order) => order.orderTracking!.invoiceId)),
     [orders],
   );
+  const workflowVersions = useMemo(() => Array.from(new Set(orders.map((order) => order.orderTracking!.workflowVersion))).sort(), [orders]);
   const eligibleInvoices = useMemo(
     () =>
       invoices.filter(
@@ -696,7 +723,7 @@ export function OrderTrackingPage({
     const details = record.orderTracking!;
     const currentStatus = orderStatus(details);
     const percent = progress(details);
-    const activeStage = details.stages.find((stage) => stage.status !== "Completed");
+    const activeStage = details.stages.find((stage) => stage.status !== "Completed" && stage.status !== "Skipped");
     const haystack = [
       record.id,
       details.invoiceId,
@@ -710,6 +737,7 @@ export function OrderTrackingPage({
     ].join(" ").toLowerCase();
     if (query.trim() && !haystack.includes(query.trim().toLowerCase())) return false;
     if (statusFilter !== "All statuses" && currentStatus !== statusFilter) return false;
+    if (workflowVersionFilter && details.workflowVersion !== workflowVersionFilter) return false;
     if (currentStageFilter && activeStage?.id !== currentStageFilter) return false;
     if (assignedFilter && details.assignedUserId !== assignedFilter) return false;
     if (delayFilter === "Delayed" && !activeDelay(details, now)) return false;
@@ -729,12 +757,18 @@ export function OrderTrackingPage({
     if (awbFilter && !details.trackingNumber.toLowerCase().includes(awbFilter.trim().toLowerCase())) return false;
     if (minProgress !== "" && percent < Number(minProgress)) return false;
     if (maxProgress !== "" && percent > Number(maxProgress)) return false;
+    for (const [id, filter] of Object.entries(stageFilters)) {
+      const stage = details.stages.find((item) => item.id === id);
+      const applicable = stage?.included !== false && stage?.status !== "Skipped";
+      if (filter === "Not Applicable" && applicable) return false;
+      if (filter !== "All" && filter !== "Not Applicable" && (!stage || !applicable)) return false;
+    }
     for (const stage of details.stages) {
       const filter = stageFilters[stage.id] ?? "All";
       if (filter === "Delayed") {
         const timing = stageHours(stage, now);
         if (stage.status !== "In Progress" || timing.delay === null || timing.delay <= 0) return false;
-      } else if (filter !== "All" && stage.status !== filter) return false;
+      } else if (filter !== "All" && filter !== "Not Applicable" && stage.status !== filter) return false;
     }
     if (timingStage) {
       const stage = details.stages.find((item) => item.id === timingStage);
@@ -778,7 +812,7 @@ export function OrderTrackingPage({
     setPage(1);
     setSelectedIds([]);
   }, [
-    query, statusFilter, currentStageFilter, assignedFilter, delayFilter,
+    query, statusFilter, workflowVersionFilter, currentStageFilter, assignedFilter, delayFilter,
     orderDateRange, invoiceDateRange, completionDateRange, customerFilter,
     productFilter, invoiceFilter, courierFilter, awbFilter, minProgress,
     maxProgress, timingStage, timingMetric, minHours, maxHours, stageFilters,
@@ -787,7 +821,7 @@ export function OrderTrackingPage({
   const usersById = (id: string) => users.find((user) => user.id === id)?.name ?? "Unassigned";
   const latestStage = (record: DemoRecord) =>
     [...record.orderTracking!.stages].sort((left, right) => left.sequence - right.sequence)
-      .find((stage) => stage.status !== "Completed");
+      .find((stage) => stage.status !== "Completed" && stage.status !== "Skipped");
   const create = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setCreateError("");
@@ -807,7 +841,12 @@ export function OrderTrackingPage({
       setCreateError("Order date cannot be in the future.");
       return;
     }
-    const stages = stageDefaults.map((stage, index) => {
+    if (!isValidOrderTrackingWorkflow(visibleWorkflowStages)) {
+      setCreateError("Fix the workflow: it needs one active required stage and unique, non-empty stage names.");
+      return;
+    }
+    const selectedStages = visibleWorkflowStages.filter((stage) => stage.required || createOptionalIncluded[stage.id] !== false);
+    const stages = selectedStages.map((stage, index) => {
       const raw = createExpectedHours[stage.id] ?? "";
       const expectedHours = raw.trim() ? Number(raw) : null;
       if (expectedHours !== null && (!Number.isFinite(expectedHours) || expectedHours <= 0)) {
@@ -819,6 +858,8 @@ export function OrderTrackingPage({
         name: stage.name,
         sequence: index + 1,
         expectedHours,
+        required: stage.required,
+        included: true,
         status: "Pending" as const,
         notes: "",
         details: {},
@@ -830,8 +871,8 @@ export function OrderTrackingPage({
       selectedInvoice,
       createAssignee,
       createOrderDate,
-      stageDefaults,
-      String(workflowVersion),
+      selectedStages,
+      String(workflowVersion + (isAdmin && (JSON.stringify(workflowDraft) !== JSON.stringify(workflowStages) || workflowTemplateDraft !== workflowTemplate) ? 1 : 0)),
       currency,
     );
     details.stages = stages as OrderTrackingStage[];
@@ -873,6 +914,18 @@ export function OrderTrackingPage({
     setDetailsRecord((current) => current?.id === record.id ? updated : current);
   };
 
+  const skipOptionalStage = (record: DemoRecord, stageId: string) => {
+    const details = record.orderTracking;
+    const stage = details?.stages.find((item) => item.id === stageId);
+    if (!details || !stage || stage.required || stage.status !== "Pending" || !window.confirm(`Skip optional stage "${stage.name}"? This will be recorded in order history.`)) return;
+    updateOrder(record, {
+      ...details,
+      stages: details.stages.map((item) => item.id === stageId ? { ...item, status: "Skipped" } : item),
+      activityHistory: [activity("Optional stage skipped", currentUser, stageId, "Pending", "Skipped"), ...details.activityHistory],
+    });
+    setMessage(stage.name + " skipped.");
+  };
+
   const saveStage = (updates: {
     status: OrderTrackingStage["status"];
     startedAt: string;
@@ -889,7 +942,7 @@ export function OrderTrackingPage({
     const stage = details.stages.find((item) => item.id === stageId);
     if (!stage) return;
     const previousStage = details.stages.find((item) => item.sequence === stage.sequence - 1);
-    if (updates.status !== "Pending" && previousStage && previousStage.status !== "Completed") {
+    if (updates.status !== "Pending" && previousStage && previousStage.status !== "Completed" && !(previousStage.status === "Skipped" && !previousStage.required)) {
       setMessage("Complete the previous stage before continuing.");
       return;
     }
@@ -916,8 +969,8 @@ export function OrderTrackingPage({
     const sameStatus = stage.status === changedStage.status;
     const detailsNext: OrderTrackingDetails = {
       ...details,
-      courierName: stageId === "courier-booking" ? updates.details.courierName ?? details.courierName : details.courierName,
-      trackingNumber: stageId === "courier-booking" ? updates.details.trackingNumber ?? details.trackingNumber : details.trackingNumber,
+      courierName: stageId === "customer-onboarding" ? updates.details.courierName ?? details.courierName : details.courierName,
+      trackingNumber: stageId === "customer-onboarding" ? updates.details.trackingNumber ?? details.trackingNumber : details.trackingNumber,
       ...(details.startedAt || (stageId === stageDefaults[0]?.id && updates.status !== "Pending" && updates.startedAt)
         ? { startedAt: details.startedAt || updates.startedAt }
         : {}),
@@ -958,14 +1011,15 @@ export function OrderTrackingPage({
   const currentFilters: FilterToken[] = [];
   if (query) currentFilters.push({ label: "Search: " + query, clear: () => setQuery("") });
   if (statusFilter !== "All statuses") currentFilters.push({ label: "Status: " + statusFilter, clear: () => setStatusFilter("All statuses") });
+  if (workflowVersionFilter) currentFilters.push({ label: "Workflow version: " + workflowVersionFilter, clear: () => setWorkflowVersionFilter("") });
   if (currentStageFilter) currentFilters.push({ label: "Current stage: " + (orderStageDefinitions.find((stage) => stage.id === currentStageFilter)?.name ?? currentStageFilter), clear: () => setCurrentStageFilter("") });
   if (assignedFilter) currentFilters.push({ label: "Assigned: " + usersById(assignedFilter), clear: () => setAssignedFilter("") });
   if (delayFilter !== "All") currentFilters.push({ label: "Delay: " + delayFilter, clear: () => setDelayFilter("All") });
   if (customerFilter) currentFilters.push({ label: "Customer: " + customerFilter, clear: () => setCustomerFilter("") });
   if (productFilter) currentFilters.push({ label: "Product: " + productFilter, clear: () => setProductFilter("") });
   if (invoiceFilter) currentFilters.push({ label: "Invoice: " + invoiceFilter, clear: () => setInvoiceFilter("") });
-  if (courierFilter) currentFilters.push({ label: "Courier: " + courierFilter, clear: () => setCourierFilter("") });
-  if (awbFilter) currentFilters.push({ label: "AWB: " + awbFilter, clear: () => setAwbFilter("") });
+  if (courierFilter) currentFilters.push({ label: "Delivery provider: " + courierFilter, clear: () => setCourierFilter("") });
+  if (awbFilter) currentFilters.push({ label: "Tracking reference: " + awbFilter, clear: () => setAwbFilter("") });
   if (minProgress) currentFilters.push({ label: "Progress from " + minProgress + "%", clear: () => setMinProgress("") });
   if (maxProgress) currentFilters.push({ label: "Progress to " + maxProgress + "%", clear: () => setMaxProgress("") });
   if (orderDateRange.from) currentFilters.push({ label: "Order from " + orderDateRange.from, clear: () => setOrderDateRange((range) => ({ ...range, from: "" })) });
@@ -990,6 +1044,7 @@ export function OrderTrackingPage({
   const clearFilters = () => {
     setQuery("");
     setStatusFilter("All statuses");
+    setWorkflowVersionFilter("");
     setCurrentStageFilter("");
     setAssignedFilter("");
     setDelayFilter("All");
@@ -1019,7 +1074,7 @@ export function OrderTrackingPage({
     const headers = [
       "Order ID", "Tax invoice", "Invoice date", "Order date", "Customer", "Contact person",
       "Contact mobile", "Email", "Product", "Quantity", "Invoice value", "Currency",
-      "Assigned to", "Courier", "Tracking / AWB", "Progress", "Order status", "Delay status",
+      "Assigned to", "Delivery provider", "Tracking reference", "Progress", "Order status", "Delay status",
       ...orderStageDefinitions.flatMap((stage) => [
         stage.name + " status",
         stage.name + " expected hours",
@@ -1163,8 +1218,8 @@ export function OrderTrackingPage({
 
   const stageSummary = orderStageDefinitions.map((definition) => {
     const applicable = filteredOrders.flatMap((record) => {
-      const stage = record.orderTracking!.stages.find((item) => item.id === definition.id);
-      return stage ? [{ record, stage }] : [];
+      const stage = stageForWorkflowDefinition(record.orderTracking!.stages, definition);
+      return stage && stage.included !== false && (stage.required !== false || stage.status !== "Skipped") ? [{ record, stage }] : [];
     });
     const completed = applicable.filter(({ stage }) => stage.status === "Completed").length;
     const inProgress = applicable.filter(({ stage }) => stage.status === "In Progress").length;
@@ -1179,9 +1234,67 @@ export function OrderTrackingPage({
       inProgress,
       pending: applicable.filter(({ stage }) => stage.status === "Pending").length,
       delayed,
-      percent: applicable.length ? Math.round(completed / applicable.length * 100) : 0,
+      percent: applicable.length ? Math.round(completed / applicable.length * 100) : null,
     };
   });
+  const updateWorkflowStage = (id: string, updates: Partial<DemoOrderTrackingStageDefinition>) => {
+    setWorkflowDraft((current) => current.map((stage) => stage.id === id ? { ...stage, ...updates } : stage));
+    setWorkflowTemplateDraft("custom");
+  };
+  const addWorkflowStage = () => {
+    if (workflowDraft.length >= 20) return;
+    setWorkflowTemplateDraft("custom");
+    setWorkflowDraft((current) => [...current, {
+      id: "optional-" + window.crypto.randomUUID(),
+      name: "New stage",
+      sequence: current.length + 1,
+      defaultExpectedHours: null,
+      enabled: true,
+      required: false,
+    }]);
+  };
+  const deleteWorkflowStage = () => {
+    if (!workflowStageToDelete || workflowDraft.length <= 1) return;
+    setWorkflowTemplateDraft("custom");
+    setWorkflowDraft((current) => current.filter((stage) => stage.id !== workflowStageToDelete).map((stage, index) => ({ ...stage, sequence: index + 1 })));
+    setWorkflowStageToDelete(null);
+  };
+  const moveWorkflowStage = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= workflowDraft.length) return;
+    const reordered = [...workflowDraft];
+    [reordered[index], reordered[target]] = [reordered[target]!, reordered[index]!];
+    setWorkflowDraft(reordered.map((stage, sequence) => ({ ...stage, sequence: sequence + 1 })));
+    setWorkflowTemplateDraft("custom");
+  };
+  const chooseWorkflowTemplate = (template: OrderTrackingWorkflowTemplate) => {
+    setWorkflowTemplateDraft(template);
+    const names = orderTrackingWorkflowTemplates[template].stages;
+    if (!names.length) return;
+    setWorkflowDraft(names.map((name, index) => ({
+      id: workflowDraft[index]?.id ?? `${template}-${index + 1}-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`,
+      name,
+      sequence: index + 1,
+      defaultExpectedHours: null,
+      enabled: true,
+      required: true,
+    })));
+  };
+  const saveWorkflow = () => {
+    const names = workflowDraft.map((stage) => stage.name.trim().toLowerCase());
+    if (
+      !workflowDraft.some((stage) => stage.enabled && stage.required) ||
+      workflowDraft.some((stage) => !stage.name.trim()) ||
+      new Set(names).size !== names.length ||
+      workflowDraft.some((stage) => stage.defaultExpectedHours !== null && (!Number.isFinite(stage.defaultExpectedHours) || stage.defaultExpectedHours <= 0))
+    ) {
+      setWorkflowError("Enter unique stage names, keep at least one active required stage, and use positive SLA hours or no SLA.");
+      return;
+    }
+    onSaveWorkflow(workflowDraft.map((stage, sequence) => ({ ...stage, sequence: sequence + 1 })), workflowTemplateDraft);
+    setWorkflowError("");
+    setMessage("Workflow saved. Stage names are updated in Order Tracking.");
+  };
   const counts = {
     total: filteredOrders.length,
     pending: filteredOrders.filter((record) => orderStatus(record.orderTracking!) === "Pending").length,
@@ -1198,8 +1311,8 @@ export function OrderTrackingPage({
     { id: "quantity", label: "Quantity" },
     { id: "invoiceValue", label: "Invoice value" },
     { id: "currency", label: "Currency" },
-    { id: "courier", label: "Courier" },
-    { id: "awb", label: "Tracking / AWB number" },
+    { id: "courier", label: "Delivery provider" },
+    { id: "awb", label: "Tracking / reference number" },
     { id: "currentStage", label: "Current stage" },
     { id: "expectedCompletion", label: "Expected completion" },
     { id: "actualCompletion", label: "Actual completion" },
@@ -1215,18 +1328,22 @@ export function OrderTrackingPage({
           <h1>Order tracking</h1>
           <p>Track invoice-linked fulfillment, stage ownership, and SLA progress.</p>
         </div>
-        <Button
-          className="primary-button"
-          onClick={() => {
-            setCreating(true);
-            setCreateError("");
-            setSelectedInvoice(null);
-            setInvoiceSearch("");
-            setCreateAssignee(users.find((user) => user.name === currentUser)?.id ?? "");
-          }}
-        >
-          + Create order
-        </Button>
+        <div className="order-tracking-heading-actions">
+          <Button
+            className="primary-button order-tracking-create-button"
+            onClick={() => {
+              setCreateExpectedHours(Object.fromEntries(visibleWorkflowStages.map((stage) => [stage.id, String(stage.expectedHours ?? "")])));
+              setCreateOptionalIncluded(Object.fromEntries(visibleWorkflowStages.filter((stage) => !stage.required).map((stage) => [stage.id, true])));
+              setCreating(true);
+              setCreateError("");
+              setSelectedInvoice(null);
+              setInvoiceSearch("");
+              setCreateAssignee(users.find((user) => user.name === currentUser)?.id ?? "");
+            }}
+          >
+            + Create order
+          </Button>
+        </div>
       </div>
       <p className="order-tracking-demo-note">Demo workspace only. Order changes are held in the current browser session.</p>
 
@@ -1250,6 +1367,59 @@ export function OrderTrackingPage({
           </button>
         ))}
       </div>
+
+      {isAdmin && (
+        <section className="panel order-tracking-summary order-tracking-workflow-editor" aria-labelledby="order-workflow-editor-heading">
+          <header className="order-tracking-section-heading">
+            <div>
+              <h2 id="order-workflow-editor-heading">Order tracking configuration</h2>
+              <p>Choose a template, then add, rename, reorder, or delete stages for your business.</p>
+            </div>
+            <div className="order-workflow-footer">
+              <Button className="order-workflow-action-button" onClick={() => { setWorkflowDraft(workflowStages); setWorkflowTemplateDraft(workflowTemplate); setWorkflowError(""); }}>Cancel</Button>
+              <Button className="order-workflow-action-button is-primary" onClick={saveWorkflow}>Save workflow</Button>
+            </div>
+          </header>
+          <div className="order-tracking-workflow-controls">
+            <label className="field order-workflow-template">
+              <span>Workflow template</span>
+              <select value={workflowTemplateDraft} onChange={(event) => chooseWorkflowTemplate(event.target.value as OrderTrackingWorkflowTemplate)}>
+                {Object.entries(orderTrackingWorkflowTemplates).map(([key, template]) => <option value={key} key={key}>{template.name}</option>)}
+              </select>
+            </label>
+            <Button className="order-workflow-action-button is-primary" onClick={addWorkflowStage} disabled={workflowDraft.length >= 20}>+ Add stage</Button>
+          </div>
+          <div className="order-workflow-stage-list">
+            {workflowDraft.map((stage, index) => (
+              <div className="order-workflow-stage-row" key={stage.id}>
+                <span className="order-workflow-sequence">{String(index + 1).padStart(2, "0")}</span>
+                <label className="field">
+                  <span>Stage name</span>
+                  <input value={stage.name} maxLength={80} onChange={(event) => updateWorkflowStage(stage.id, { name: event.target.value })} />
+                </label>
+                <label className="field">
+                  <span>Expected hours</span>
+                  <input type="number" min="0.1" max="8760" step="0.5" placeholder="No SLA" value={stage.defaultExpectedHours ?? ""} onChange={(event) => updateWorkflowStage(stage.id, { defaultExpectedHours: event.target.value.trim() ? Number(event.target.value) : null })} />
+                </label>
+                <label className="order-workflow-enabled">
+                  <input type="checkbox" checked={stage.required} onChange={(event) => updateWorkflowStage(stage.id, { required: event.target.checked, enabled: stage.enabled || event.target.checked })} />
+                  <span>Required</span>
+                </label>
+                <label className="order-workflow-enabled">
+                  <input type="checkbox" checked={stage.enabled} disabled={stage.required} onChange={(event) => updateWorkflowStage(stage.id, { enabled: event.target.checked })} />
+                  <span>Active</span>
+                </label>
+                <div className="order-workflow-order-actions">
+                  <Button className="order-workflow-action-button is-icon" aria-label={`Move ${stage.name} up`} disabled={index === 0} onClick={() => moveWorkflowStage(index, -1)}>↑</Button>
+                  <Button className="order-workflow-action-button is-icon" aria-label={`Move ${stage.name} down`} disabled={index === workflowDraft.length - 1} onClick={() => moveWorkflowStage(index, 1)}>↓</Button>
+                  <Button className="order-workflow-action-button is-danger" aria-label={`Delete ${stage.name}`} disabled={workflowDraft.length <= 1} onClick={() => setWorkflowStageToDelete(stage.id)}>Delete</Button>
+                </div>
+              </div>
+            ))}
+          </div>
+          {workflowError && <p className="form-error" role="alert">{workflowError}</p>}
+        </section>
+      )}
 
       <section className="panel order-tracking-summary" aria-labelledby="order-stage-summary-heading">
         <header className="order-tracking-section-heading">
@@ -1277,7 +1447,7 @@ export function OrderTrackingPage({
                   <th scope="row">
                     <button
                       type="button"
-                      className="invoice-row-action"
+                      className="order-tracking-stage-filter-button"
                       aria-pressed={currentStageFilter === stage.id}
                       onClick={() => { setCurrentStageFilter(currentStageFilter === stage.id ? "" : stage.id); setPage(1); }}
                     >
@@ -1289,7 +1459,7 @@ export function OrderTrackingPage({
                   <td>{stage.inProgress}</td>
                   <td>{stage.pending}</td>
                   <td>{stage.delayed}</td>
-                  <td>{stage.percent}%</td>
+                  <td>{stage.percent === null ? "—" : stage.percent + "%"}</td>
                 </tr>
               ))}
             </tbody>
@@ -1340,7 +1510,7 @@ export function OrderTrackingPage({
             <input
               value={query}
               onChange={(event) => { setQuery(event.target.value); setPage(1); }}
-              placeholder="Order, invoice, customer, product, contact, courier, AWB"
+              placeholder="Order, invoice, customer, product, contact, provider, tracking reference"
               aria-label="Search order tracking records"
             />
           </label>
@@ -1348,6 +1518,13 @@ export function OrderTrackingPage({
             <span>Order status</span>
             <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value as (typeof STATUS_OPTIONS)[number]); setPage(1); }}>
               {STATUS_OPTIONS.map((value) => <option key={value}>{value}</option>)}
+            </select>
+          </label>
+          <label className="field">
+            <span>Workflow version</span>
+            <select value={workflowVersionFilter} onChange={(event) => setWorkflowVersionFilter(event.target.value)}>
+              <option value="">All versions</option>
+              {workflowVersions.map((version) => <option key={version} value={version}>Version {version}</option>)}
             </select>
           </label>
           <label className="field">
@@ -1391,11 +1568,11 @@ export function OrderTrackingPage({
               <input value={productFilter} onChange={(event) => setProductFilter(event.target.value)} />
             </label>
             <label className="field">
-              <span>Courier</span>
+              <span>Delivery provider</span>
               <input value={courierFilter} onChange={(event) => setCourierFilter(event.target.value)} />
             </label>
             <label className="field">
-              <span>AWB number</span>
+              <span>Tracking reference</span>
               <input value={awbFilter} onChange={(event) => setAwbFilter(event.target.value)} />
             </label>
             {[
@@ -1538,8 +1715,8 @@ export function OrderTrackingPage({
                 {visibleColumns.includes("quantity") && <th scope="col">Quantity</th>}
                 {visibleColumns.includes("invoiceValue") && <th scope="col">Invoice value</th>}
                 {visibleColumns.includes("currency") && <th scope="col">Currency</th>}
-                {visibleColumns.includes("courier") && <th scope="col">Courier</th>}
-                {visibleColumns.includes("awb") && <th scope="col">Tracking / AWB</th>}
+                {visibleColumns.includes("courier") && <th scope="col">Delivery provider</th>}
+                {visibleColumns.includes("awb") && <th scope="col">Tracking reference</th>}
                 {visibleColumns.includes("currentStage") && <th scope="col">Current stage</th>}
                 {visibleColumns.includes("expectedCompletion") && <th scope="col">Expected completion</th>}
                 {visibleColumns.includes("actualCompletion") && <th scope="col">Actual completion</th>}
@@ -1592,8 +1769,8 @@ export function OrderTrackingPage({
                       </select>
                     </td>
                     {orderStageDefinitions.map((definition) => {
-                      const stage = details.stages.find((item) => item.id === definition.id);
-                      if (!stage) return <td key={definition.id}>Not configured</td>;
+                      const stage = stageForWorkflowDefinition(details.stages, definition);
+                      if (!stage) return <td key={definition.id}>Not Applicable</td>;
                       const timing = stageHours(stage, now);
                       const delayed = stage.status === "In Progress" && timing.delay !== null && timing.delay > 0;
                       return (
@@ -1654,7 +1831,7 @@ export function OrderTrackingPage({
             <div className="order-tracking-empty">
               <h3>{orders.length ? "No orders match these filters" : "No order tracking records yet"}</h3>
               <p>{orders.length ? "Clear a filter or change the search to see more records." : eligibleInvoices.length ? "Create an order from an issued tax invoice to begin tracking its six fulfillment stages." : "There are no unused issued tax invoices available to link to a new order."}</p>
-              {orders.length > 0 ? <Button onClick={clearFilters}>Clear filters</Button> : <Button className="primary-button" onClick={() => setCreating(true)}>+ Create order</Button>}
+              {orders.length > 0 ? <Button onClick={clearFilters}>Clear filters</Button> : <Button className="primary-button order-tracking-create-button" onClick={() => setCreating(true)}>+ Create order</Button>}
             </div>
           )}
         </div>
@@ -1780,11 +1957,11 @@ export function OrderTrackingPage({
                   </select>
                 </label>
                 <label className="field">
-                  <span>Courier name</span>
+                  <span>Delivery provider</span>
                   <input value={createCourier} onChange={(event) => setCreateCourier(event.target.value)} maxLength={120} />
                 </label>
                 <label className="field">
-                  <span>Tracking / AWB number</span>
+                  <span>Tracking / reference number</span>
                   <input value={createTrackingNumber} onChange={(event) => setCreateTrackingNumber(event.target.value)} maxLength={120} />
                 </label>
                 <label className="field order-tracking-form-full">
@@ -1796,11 +1973,12 @@ export function OrderTrackingPage({
             </section>
             <section className="order-tracking-create-section">
               <h3>Expected hours by stage</h3>
-              <p className="order-tracking-help">Set a positive SLA in hours, or leave a stage blank when no SLA applies.</p>
+              <p className="order-tracking-help">Stages and default hours follow the workflow configuration above. Set a positive SLA in hours, or leave a stage blank when no SLA applies.</p>
               <div className="order-tracking-form-grid">
-                {stageDefaults.map((stage) => (
+                {visibleWorkflowStages.map((stage) => (
                   <label className="field" key={stage.id}>
                     <span>{stage.name}</span>
+                    <small className="order-tracking-help">{STAGE_DESCRIPTIONS[stage.id] ?? "Complete the work required for this stage."}</small>
                     <input
                       type="number"
                       min="0.1"
@@ -1808,6 +1986,7 @@ export function OrderTrackingPage({
                       value={createExpectedHours[stage.id] ?? ""}
                       onChange={(event) => setCreateExpectedHours((current) => ({ ...current, [stage.id]: event.target.value }))}
                     />
+                    {!stage.required && <span className="order-tracking-optional-toggle"><input type="checkbox" checked={createOptionalIncluded[stage.id] !== false} onChange={(event) => setCreateOptionalIncluded((current) => ({ ...current, [stage.id]: event.target.checked }))} /> Include this optional stage</span>}
                   </label>
                 ))}
               </div>
@@ -1831,6 +2010,7 @@ export function OrderTrackingPage({
           onClose={() => setDetailsRecord(null)}
           onOpenInvoice={onOpenInvoice}
           onUpdateStage={(stageId) => setStageDialog({ record: detailsRecord, stageId })}
+          onSkipStage={(stageId) => skipOptionalStage(detailsRecord, stageId)}
         />
       )}
 
@@ -1838,6 +2018,7 @@ export function OrderTrackingPage({
         const details = stageDialog.record.orderTracking!;
         const stage = details.stages.find((item) => item.id === stageDialog.stageId);
         if (!stage) return null;
+        const definition = orderStageDefinitions.find((item) => item.sequence === stage.sequence);
         const previous = details.stages.find((item) => item.sequence === stage.sequence - 1);
         const followingStagesCompleted = details.stages.some(
           (item) => item.sequence > stage.sequence && item.status === "Completed",
@@ -1846,7 +2027,7 @@ export function OrderTrackingPage({
           <StageDialog
             key={stageDialog.record.id + stage.id}
             order={stageDialog.record}
-            stage={stage}
+            stage={definition ? { ...stage, name: definition.name } : stage}
             {...(previous ? { previousStage: previous } : {})}
             followingStagesCompleted={followingStagesCompleted}
             isAdmin={isAdmin}
@@ -1856,6 +2037,20 @@ export function OrderTrackingPage({
           />
         );
       })()}
+
+      {workflowStageToDelete && (
+        <Modal
+          title="Delete workflow stage?"
+          description="Delete this stage from the workflow? Existing order history will be retained."
+          onClose={() => setWorkflowStageToDelete(null)}
+          compact
+        >
+          <div className="modal-footer">
+            <Button type="button" autoFocus onClick={() => setWorkflowStageToDelete(null)}>Cancel</Button>
+            <Button type="button" className="order-workflow-confirm-delete" onClick={deleteWorkflowStage}>Delete stage</Button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }
@@ -1869,6 +2064,7 @@ function OrderDetailsDialog({
   onClose,
   onOpenInvoice,
   onUpdateStage,
+  onSkipStage,
 }: {
   record: DemoRecord;
   records: DemoRecord[];
@@ -1878,6 +2074,7 @@ function OrderDetailsDialog({
   onClose: () => void;
   onOpenInvoice: (record: DemoRecord) => void;
   onUpdateStage: (stageId: string) => void;
+  onSkipStage: (stageId: string) => void;
 }) {
   const details = record.orderTracking!;
   const invoice = invoices.find((item) => item.id === details.invoiceId);
@@ -1911,7 +2108,7 @@ function OrderDetailsDialog({
           <div><span>Shipping address</span><strong>{details.shippingAddress || "Not available"}</strong></div>
           <div><span>Product / quantity</span><strong>{[details.productDetails, details.quantity].filter(Boolean).join(" · ") || "Not available"}</strong></div>
           <div><span>Invoice value</span><strong>{details.invoiceValue ? money(details.invoiceValue, details.currency) : "Not available"}</strong></div>
-          <div><span>Courier / AWB</span><strong>{[details.courierName, details.trackingNumber].filter(Boolean).join(" · ") || "Not available"}</strong></div>
+          <div><span>Delivery provider / tracking reference</span><strong>{[details.courierName, details.trackingNumber].filter(Boolean).join(" · ") || "Not available"}</strong></div>
         </section>
 
         <section className="order-tracking-detail-section">
@@ -1940,7 +2137,7 @@ function OrderDetailsDialog({
                       <td>{timing.actual === null ? "—" : timing.actual.toFixed(1) + " h"}</td>
                       <td>{timing.delay === null ? "—" : timing.delay.toFixed(1) + " h"}</td>
                       <td>{stage.status}{stage.status === "In Progress" && timing.delay !== null && timing.delay > 0 ? " · Delayed" : ""}</td>
-                      <td><Button onClick={() => onUpdateStage(stage.id)} disabled={!available && stage.status !== "Completed"}>{stage.status === "Pending" ? "Start" : "Edit stage"}</Button></td>
+                      <td className="order-tracking-stage-actions"><Button onClick={() => onUpdateStage(stage.id)} disabled={!available && stage.status !== "Completed"}>{stage.status === "Pending" ? "Start" : "Edit stage"}</Button>{!stage.required && stage.status === "Pending" && <Button onClick={() => onSkipStage(stage.id)}>Skip</Button>}</td>
                     </tr>
                   );
                 })}

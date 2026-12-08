@@ -35,6 +35,16 @@ import {
 } from "./tenant-preview";
 import { platformDemoSessionKey } from "./demo-session";
 import {
+  defaultTenantModuleAssignment,
+  readTenantModuleAssignment,
+  readTenantOptionalFeatures,
+  saveTenantModuleAssignment,
+  saveTenantSerialsWarranty,
+  tenantWorkspaceModules,
+  type TenantModuleAccessAssignment,
+  type TenantWorkspaceModule,
+} from "@crms/utils";
+import {
   filterRows,
   filterPresets,
   filterSchemas,
@@ -2457,6 +2467,14 @@ function SectionPage({
     (tableQuery.trim() ? 1 : 0) +
     Object.values(quickFilters).filter(Boolean).length +
     flattenConditions(groups).length;
+  const tenantAccessOptions = [
+    ...companies.map((company) => ({
+      id: company.id,
+      name: company.name,
+      slug: company.slug,
+      plan: company.plan,
+    })),
+  ];
 
   useEffect(() => {
     if (page > pageCount) {
@@ -2764,6 +2782,9 @@ function SectionPage({
           fictional sample. It is not connected to an API or authorization service.
         </span>
       </div>
+      {slug[0] === "modules" && (
+        <TenantModuleAccessEditor tenants={tenantAccessOptions} setToast={setToast} />
+      )}
       {slug[0] === "plans" && <PlanMatrix setDrawer={setDrawer} />}
       {slug[0] === "health" && (
         <div className="integration-state">
@@ -3214,6 +3235,179 @@ function SectionPage({
         />
       )}
     </main>
+  );
+}
+
+function TenantModuleAccessEditor({
+  tenants,
+  setToast,
+}: {
+  tenants: Array<{ id: string; name: string; slug: string; plan: string }>;
+  setToast: (message: string) => void;
+}) {
+  const [tenantSlug, setTenantSlug] = useState("");
+  const [draft, setDraft] = useState<TenantModuleAccessAssignment | null>(null);
+  const [savedDraft, setSavedDraft] = useState("");
+  const [error, setError] = useState("");
+  const serializedDraft = draft ? JSON.stringify(draft) : "";
+  const dirty = Boolean(tenantSlug && serializedDraft !== savedDraft);
+
+  useEffect(() => {
+    if (!tenantSlug) {
+      setDraft(null);
+      setSavedDraft("");
+      setError("");
+      return;
+    }
+    const assignment =
+      readTenantModuleAssignment(tenantSlug) ??
+      defaultTenantModuleAssignment(tenantSlug, readTenantOptionalFeatures(tenantSlug));
+    setDraft(assignment);
+    setSavedDraft(JSON.stringify(assignment));
+    setError("");
+  }, [tenantSlug]);
+
+  const updateModule = (module: TenantWorkspaceModule, enabled: boolean) => {
+    setDraft((current) => {
+      if (!current) return current;
+      const moduleIds = new Set(current.moduleIds);
+      const featurePaths = new Set(current.featurePaths);
+      if (enabled) {
+        moduleIds.add(module.id);
+        module.features.forEach((feature) => featurePaths.add(feature.path));
+      } else {
+        moduleIds.delete(module.id);
+        module.features.forEach((feature) => featurePaths.delete(feature.path));
+      }
+      return { moduleIds: [...moduleIds], featurePaths: [...featurePaths] };
+    });
+  };
+
+  const updateFeature = (module: TenantWorkspaceModule, path: string, enabled: boolean) => {
+    setDraft((current) => {
+      if (!current || !current.moduleIds.includes(module.id)) return current;
+      const featurePaths = new Set(current.featurePaths);
+      if (enabled) featurePaths.add(path);
+      else featurePaths.delete(path);
+      return { ...current, featurePaths: [...featurePaths] };
+    });
+  };
+
+  const save = () => {
+    if (!tenantSlug || !draft) return;
+    if (!saveTenantModuleAssignment(tenantSlug, draft)) {
+      setError(
+        "Could not save module access in this browser. Check browser cookie settings and try again.",
+      );
+      return;
+    }
+    const saved = JSON.stringify(draft);
+    setSavedDraft(saved);
+    setError("");
+    setToast("Tenant module access saved. The matching open workspace updates within a second.");
+  };
+
+  return (
+    <section className="panel tenant-module-access" aria-labelledby="tenant-module-access-title">
+      <div className="tenant-module-access-heading">
+        <div>
+          <h2 id="tenant-module-access-title">Tenant module access</h2>
+          <p>Select a tenant, then choose the modules and individual workspace pages it can use.</p>
+        </div>
+        <div className="tenant-module-access-actions">
+          {dirty && draft && (
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => {
+                setDraft(JSON.parse(savedDraft) as TenantModuleAccessAssignment);
+                setError("");
+              }}
+            >
+              Discard changes
+            </button>
+          )}
+          <button className="primary-button" type="button" onClick={save} disabled={!dirty}>
+            Save access
+          </button>
+        </div>
+      </div>
+      <label
+        className="field-label tenant-module-tenant-select"
+        htmlFor="tenant-module-access-select"
+      >
+        Tenant
+        <select
+          id="tenant-module-access-select"
+          value={tenantSlug}
+          disabled={dirty}
+          onChange={(event) => setTenantSlug(event.target.value)}
+        >
+          <option value="">Select a tenant</option>
+          {tenants.map((tenant) => (
+            <option key={tenant.id} value={tenant.slug}>
+              {tenant.name} · {tenant.plan}
+            </option>
+          ))}
+        </select>
+      </label>
+      {!tenantSlug ? (
+        <p className="tenant-module-empty">Choose a tenant to review its current module access.</p>
+      ) : draft ? (
+        <>
+          <div className="tenant-module-grid">
+            {tenantWorkspaceModules.map((module) => {
+              const moduleEnabled = draft.moduleIds.includes(module.id);
+              const selectedCount = module.features.filter((feature) =>
+                draft.featurePaths.includes(feature.path),
+              ).length;
+              return (
+                <fieldset className="tenant-module-card" key={module.id}>
+                  <legend>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={moduleEnabled}
+                        disabled={module.id === "dashboard"}
+                        onChange={(event) => updateModule(module, event.target.checked)}
+                      />
+                      <span>{module.label}</span>
+                    </label>
+                    <small>
+                      {selectedCount}/{module.features.length} pages
+                    </small>
+                  </legend>
+                  <div className="tenant-module-features">
+                    {module.features.map((feature) => (
+                      <label key={feature.path}>
+                        <input
+                          type="checkbox"
+                          checked={draft.featurePaths.includes(feature.path)}
+                          disabled={!moduleEnabled || feature.path === "/dashboard"}
+                          onChange={(event) =>
+                            updateFeature(module, feature.path, event.target.checked)
+                          }
+                        />
+                        <span>{feature.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              );
+            })}
+          </div>
+          <p className="tenant-module-access-footnote">
+            Dashboard is required. Changes are stored in this browser and apply to the matching demo
+            workspace.
+          </p>
+        </>
+      ) : null}
+      {error && (
+        <p className="setting-form-error" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -3962,6 +4156,8 @@ function DetailView({
 function detailDescription(tab: string, area: string) {
   if (tab === "Overview")
     return "Administrative summary and safe metadata for this platform resource.";
+  if (area === "companies" && tab === "Optional Features")
+    return "Choose optional workspace features for this company.";
   if (area === "companies" && tab === "Users & Memberships")
     return "Identity and membership metadata only; this does not provide tenant employee administration.";
   if (tab.includes("Billing") || tab.includes("Invoice") || tab.includes("Payments"))
@@ -3988,6 +4184,8 @@ function DetailTabBody({
 }) {
   const company = companies.find((item) => item.name === row.company || item.name === row.name);
   const usage = company ? sections.usage!.rows.find((item) => item.id === company.id) : undefined;
+  if (activeTab === "Optional Features" && current === "companies")
+    return <TenantOptionalFeatures tenantKey={row.slug ?? ""} />;
   if (activeTab === "Provisioning History" && current === "companies")
     return (
       <RelatedRecords
@@ -4270,6 +4468,37 @@ function DetailTabBody({
       >
         View data requirements
       </button>
+    </div>
+  );
+}
+
+function TenantOptionalFeatures({ tenantKey }: { tenantKey: string }) {
+  const [serialsWarrantyEnabled, setSerialsWarrantyEnabled] = useState(false);
+  useEffect(() => {
+    setSerialsWarrantyEnabled(readTenantOptionalFeatures(tenantKey).includes("serials-warranty"));
+  }, [tenantKey]);
+
+  return (
+    <div className="tenant-optional-features">
+      <label className="tenant-optional-feature">
+        <span>
+          <strong>Serials &amp; warranty</strong>
+          <small>Show Serial numbers &amp; warranty in this tenant’s Operations menu.</small>
+        </span>
+        <input
+          type="checkbox"
+          checked={serialsWarrantyEnabled}
+          onChange={(event) => {
+            const enabled = event.target.checked;
+            saveTenantSerialsWarranty(tenantKey, enabled);
+            setSerialsWarrantyEnabled(enabled);
+          }}
+          aria-label="Enable Serials and warranty for this tenant"
+        />
+      </label>
+      <p className="muted-note">
+        This demo setting is shared with the matching local workspace tenant.
+      </p>
     </div>
   );
 }

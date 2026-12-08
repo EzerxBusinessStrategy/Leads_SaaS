@@ -1,0 +1,381 @@
+- generic [active] [ref=f5e1]:
+  - button "Open Next.js Dev Tools" [ref=f5e8] [cursor=pointer]
+  - alert [ref=f5e410]
+  - generic [ref=f5e817]:
+    - complementary "Main navigation" [ref=f5e818]:
+      - link "CRMS workspace home" [ref=f5e819] [cursor=pointer]:
+        - /url: /dashboard
+        - generic [ref=f5e820]: C
+        - generic [ref=f5e821]:
+          - strong [ref=f5e822]: CRMS
+          - generic [ref=f5e823]: COMPANY WORKSPACE
+      - generic [ref=f5e824]: WORKSPACE
+      - generic [ref=f5e825]:
+        - generic [ref=f5e826]: AH
+        - strong [ref=f5e827]: Aster Health Systems
+      - generic [ref=f5e828]:
+        - generic [ref=f5e829]: Growth plan
+        - generic [ref=f5e830]: DEMO
+      - navigation [ref=f5e832]:
+        - generic [ref=f5e833]:
+          - generic [ref=f5e834]: OVERVIEW
+          - button "Dashboard" [ref=f5e836] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f5e837]: ⌂
+          - button "Leads" [ref=f5e840] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f5e841]: ↗
+          - link "Leads journey" [ref=f5e845] [cursor=pointer]:
+            - /url: /lead-journey
+            - generic [aria-hidden] [ref=f5e846]: ↗
+        - generic [ref=f5e848]:
+          - generic [ref=f5e849]: DOCUMENTS
+          - link "Sales Outreach" [ref=f5e851] [cursor=pointer]:
+            - /url: /sales-documents/introductions
+            - generic [aria-hidden] [ref=f5e852]: ⚑
+          - link "Quotations" [ref=f5e855] [cursor=pointer]:
+            - /url: /sales-documents/quotations
+            - generic [aria-hidden] [ref=f5e856]: ▤
+          - link "Proforma" [ref=f5e859] [cursor=pointer]:
+            - /url: /sales-documents/proforma-invoices
+            - generic [aria-hidden] [ref=f5e860]: ▤
+          - button "E-Invoice" [ref=f5e863] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f5e864]: ₹
+          - button "E-Waybill" [ref=f5e868] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f5e869]: ▤
+          - button "Tax invoice" [ref=f5e873] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f5e874]: ▤
+        - generic [ref=f5e877]:
+          - generic [ref=f5e878]: OPERATIONS
+          - link "Challan" [ref=f5e880] [cursor=pointer]:
+            - /url: /operations/delivery-challans
+            - generic [aria-hidden] [ref=f5e881]: ▣
+          - link "Order tracking" [ref=f5e884] [cursor=pointer]:
+            - /url: /operations/order-tracking
+            - generic [aria-hidden] [ref=f5e885]: ⌖
+        - generic [ref=f5e887]:
+          - generic [ref=f5e888]: INSIGHTS
+          - link "Global search" [ref=f5e890] [cursor=pointer]:
+            - /url: /global-search
+            - generic [aria-hidden] [ref=f5e891]: ⌕
+          - button "Analysis" [ref=f5e894] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f5e895]: ▥
+        - generic [ref=f5e898]:
+          - generic [ref=f5e899]: ADMIN
+          - button "Admin" [ref=f5e901] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f5e902]: ♙
+        - generic [ref=f5e905]:
+          - generic [ref=f5e906]: CUSTOMERS
+          - button "Customers" [ref=f5e908] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f5e909]: ▣
+        - generic [ref=f5e912]:
+          - generic [ref=f5e913]: SETTINGS
+          - generic [ref=f5e914]:
+            - button "Settings" [expanded] [ref=f5e915] [cursor=pointer]:
+              - generic [aria-hidden] [ref=f5e916]: ⚙
+            - generic [ref=f5e919]:
+              - link "Organization" [ref=f5e920] [cursor=pointer]:
+                - /url: /settings/organization
+              - link "Appearance" [ref=f5e921] [cursor=pointer]:
+                - /url: /settings/appearance
+              - link "Modules & forms" [ref=f5e922] [cursor=pointer]:
+                - /url: /settings/modules
+              - link "Workflows" [ref=f5e923] [cursor=pointer]:
+                - /url: /settings/workflows
+              - link "Templates" [ref=f5e924] [cursor=pointer]:
+                - /url: /settings/templates
+              - link "Integrations" [ref=f5e925] [cursor=pointer]:
+                - /url: /settings/integrations
+              - link "My profile" [ref=f5e926] [cursor=pointer]:
+                - /url: /settings/profile
+      - generic [ref=f5e927]:
+        - generic [ref=f5e928]:
+          - generic [ref=f5e929]: "?"
+          - generic [ref=f5e930]:
+            - strong [ref=f5e931]: Need a hand?
+            - generic [ref=f5e932]: Open the help center
+          - button "Open help center" [ref=f5e933] [cursor=pointer]: ↗
+        - generic [ref=f5e934]: Preview only · demo records reset on refresh
+    - generic [ref=f5e935]:
+      - banner [ref=f5e936]:
+        - button "Open navigation" [ref=f5e937] [cursor=pointer]: ☰
+        - generic [ref=f5e938]:
+          - generic [ref=f5e939]: /
+          - strong [ref=f5e940]: Appearance
+        - generic [ref=f5e941]:
+          - generic [aria-hidden] [ref=f5e944]: ⌕
+          - button "Notifications" [ref=f5e946] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f5e947]: ♧
+          - button "AS" [ref=f5e950] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f5e952]: ⌄
+      - main [ref=f5e953]:
+        - generic [ref=f5e954]:
+          - strong [ref=f5e956]: DEMO WORKSPACE
+          - generic [ref=f5e957]: Demo records reset on refresh; user access and appearance settings sync across this browser's tabs.
+          - button "View setup preview" [ref=f5e958] [cursor=pointer]: View setup preview →
+        - generic [ref=f5e959]:
+          - generic [ref=f5e960]:
+            - paragraph [ref=f5e961]: COMPANY SETTINGS
+            - heading "Appearance" [level=1] [ref=f5e962]
+            - paragraph [ref=f5e963]: Customize workspace branding, colors, background, typography, and layout.
+          - generic [ref=f5e964]: Applied in this browser
+        - generic [ref=f5e966]:
+          - navigation "Company settings" [ref=f5e967]:
+            - link "Organization" [ref=f5e968] [cursor=pointer]:
+              - /url: /settings/organization
+            - link "Appearance" [ref=f5e970] [cursor=pointer]:
+              - /url: /settings/appearance
+            - link "Modules & forms" [ref=f5e972] [cursor=pointer]:
+              - /url: /settings/modules
+            - link "Workflows" [ref=f5e974] [cursor=pointer]:
+              - /url: /settings/workflows
+            - link "Templates" [ref=f5e976] [cursor=pointer]:
+              - /url: /settings/templates
+            - link "Integrations" [ref=f5e978] [cursor=pointer]:
+              - /url: /settings/integrations
+            - link "Billing & audit" [ref=f5e980] [cursor=pointer]:
+              - /url: /settings/billing
+          - generic [ref=f5e983]:
+            - generic [ref=f5e984]:
+              - generic [ref=f5e985]:
+                - paragraph [ref=f5e986]: THEME & BRANDING
+                - heading "Theme & Branding Studio" [level=2] [ref=f5e987]
+                - paragraph [ref=f5e988]: Customize Aster Health Systems's workspace and review the changes before applying them.
+              - generic [ref=f5e989]: Browser-local demo
+            - generic [ref=f5e990]:
+              - status [ref=f5e991]: Draft is saved in this browser as you edit.
+              - generic [ref=f5e992]:
+                - button "Cancel" [ref=f5e993] [cursor=pointer]
+                - button "Restore defaults" [ref=f5e994] [cursor=pointer]
+                - button "Save & apply" [ref=f5e995] [cursor=pointer]
+            - generic [ref=f5e996]:
+              - generic [ref=f5e997]:
+                - region "Company branding" [ref=f5e998]:
+                  - generic [ref=f5e1000]:
+                    - heading "Company branding" [level=2] [ref=f5e1001]
+                    - paragraph [ref=f5e1002]: Set the company name and brand images used in the workspace.
+                  - generic [ref=f5e1003]:
+                    - generic [ref=f5e1004]:
+                      - generic [ref=f5e1005]: Workspace name
+                      - textbox "Workspace name" [ref=f5e1006]: Aster Health Systems
+                    - generic [ref=f5e1007]:
+                      - generic [ref=f5e1008]: Company logo
+                      - generic [ref=f5e1009]:
+                        - generic [aria-hidden] [ref=f5e1011]: A
+                        - generic [ref=f5e1012] [cursor=pointer]:
+                          - text: Upload logo
+                          - button "Upload logo" [ref=f5e1013]
+                      - generic [ref=f5e1014]: PNG, JPEG or WebP; up to 2 MB.
+                    - generic [ref=f5e1015]:
+                      - generic [ref=f5e1016]: Favicon
+                      - generic [ref=f5e1017]:
+                        - generic [aria-hidden] [ref=f5e1019]: A
+                        - generic [ref=f5e1020] [cursor=pointer]:
+                          - text: Upload favicon
+                          - button "Upload favicon" [ref=f5e1021]
+                      - generic [ref=f5e1022]: PNG, JPEG or WebP; up to 2 MB.
+                - region "Theme colors" [ref=f5e1023]:
+                  - generic [ref=f5e1025]:
+                    - heading "Theme colors" [level=2] [ref=f5e1026]
+                    - paragraph [ref=f5e1027]: Use a preset or enter a precise color. Text contrast is checked before applying.
+                  - generic "Brand color presets" [ref=f5e1028]:
+                    - 'button "Use #2358A7 brand palette" [pressed] [ref=f5e1029] [cursor=pointer]'
+                    - 'button "Use #C90F24 brand palette" [ref=f5e1030] [cursor=pointer]'
+                    - 'button "Use #167953 brand palette" [ref=f5e1031] [cursor=pointer]'
+                    - 'button "Use #6843A6 brand palette" [ref=f5e1032] [cursor=pointer]'
+                    - 'button "Use #B85A2A brand palette" [ref=f5e1033] [cursor=pointer]'
+                    - 'button "Use #172B43 brand palette" [ref=f5e1034] [cursor=pointer]'
+                    - 'button "Use #0795AE brand palette" [ref=f5e1035] [cursor=pointer]'
+                    - 'button "Use #D52D76 brand palette" [ref=f5e1036] [cursor=pointer]'
+                  - generic [ref=f5e1037]:
+                    - generic [ref=f5e1038]:
+                      - generic [ref=f5e1039]: Primary color
+                      - generic [ref=f5e1040]:
+                        - 'textbox "Primary color #2358A7" [ref=f5e1041] [cursor=pointer]': "#2358a7"
+                        - generic [ref=f5e1042]: "#2358A7"
+                    - generic [ref=f5e1043]:
+                      - generic [ref=f5e1044]: Custom HEX
+                      - textbox "Custom HEX" [ref=f5e1045]: "#2358A7"
+                    - generic [ref=f5e1046]:
+                      - generic [ref=f5e1047]: RGB color
+                      - textbox "RGB color" [ref=f5e1048]: rgb(35, 88, 167)
+                    - generic [ref=f5e1049]:
+                      - generic [ref=f5e1050]: HSL color
+                      - textbox "HSL color" [ref=f5e1051]: hsl(215.9, 65.3%, 39.6%)
+                  - generic [ref=f5e1052]:
+                    - generic [ref=f5e1053]:
+                      - generic [ref=f5e1054]: Accent color
+                      - generic [ref=f5e1055]:
+                        - textbox "Accent color color" [ref=f5e1056] [cursor=pointer]: "#2358a7"
+                        - code [ref=f5e1057]: "#2358A7"
+                    - generic [ref=f5e1058]:
+                      - generic [ref=f5e1059]: Workspace background
+                      - generic [ref=f5e1060]:
+                        - textbox "Workspace background color" [ref=f5e1061] [cursor=pointer]: "#f3f6f9"
+                        - code [ref=f5e1062]: "#F3F6F9"
+                    - generic [ref=f5e1063]:
+                      - generic [ref=f5e1064]: Surface
+                      - generic [ref=f5e1065]:
+                        - textbox "Surface color" [ref=f5e1066] [cursor=pointer]: "#ffffff"
+                        - code [ref=f5e1067]: "#FFFFFF"
+                    - generic [ref=f5e1068]:
+                      - generic [ref=f5e1069]: Text
+                      - generic [ref=f5e1070]:
+                        - textbox "Text color" [ref=f5e1071] [cursor=pointer]: "#182536"
+                        - code [ref=f5e1072]: "#182536"
+                    - generic [ref=f5e1073]:
+                      - generic [ref=f5e1074]: Muted text
+                      - generic [ref=f5e1075]:
+                        - textbox "Muted text color" [ref=f5e1076] [cursor=pointer]: "#66758a"
+                        - code [ref=f5e1077]: "#66758A"
+                    - generic [ref=f5e1078]:
+                      - generic [ref=f5e1079]: Borders
+                      - generic [ref=f5e1080]:
+                        - textbox "Borders color" [ref=f5e1081] [cursor=pointer]: "#dce4ed"
+                        - code [ref=f5e1082]: "#DCE4ED"
+                    - generic [ref=f5e1083]:
+                      - generic [ref=f5e1084]: Button background
+                      - generic [ref=f5e1085]:
+                        - textbox "Button background color" [ref=f5e1086] [cursor=pointer]: "#2358a7"
+                        - code [ref=f5e1087]: "#2358A7"
+                  - paragraph [ref=f5e1088]: "Text contrast: 14.3:1 on the workspace, 15.5:1 on surfaces, and 15.5:1 on the sidebar; 13.7:1 on active navigation and 6.9:1 on buttons."
+                - region "Background" [ref=f5e1089]:
+                  - generic [ref=f5e1091]:
+                    - heading "Background" [level=2] [ref=f5e1092]
+                    - paragraph [ref=f5e1093]: Choose a solid color or a company image for the workspace preview.
+                  - group "Workspace background type" [ref=f5e1094]:
+                    - button "Solid color" [pressed] [ref=f5e1095] [cursor=pointer]
+                    - button "Image" [ref=f5e1096] [cursor=pointer]
+                - region "Typography" [ref=f5e1097]:
+                  - generic [ref=f5e1099]:
+                    - heading "Typography" [level=2] [ref=f5e1100]
+                    - paragraph [ref=f5e1101]: Choose a local or system font and set readable weights.
+                  - generic [ref=f5e1102]:
+                    - generic [ref=f5e1103]:
+                      - generic [ref=f5e1104]: Font family
+                      - combobox "Font family" [ref=f5e1105]:
+                        - option "System default"
+                        - option "Inter"
+                        - option "Poppins"
+                        - option "Roboto"
+                        - option "Open Sans"
+                        - option "Lato"
+                        - option "Montserrat"
+                        - option "Manrope"
+                        - option "DM Sans"
+                        - option "Plus Jakarta Sans"
+                        - option "Nunito Sans"
+                        - option "Source Sans 3"
+                        - option "IBM Plex Sans"
+                        - option "Work Sans"
+                        - option "Outfit"
+                        - option "Urbanist"
+                        - option "Arial" [selected]
+                        - option "Verdana"
+                        - option "Georgia"
+                    - generic [ref=f5e1106]:
+                      - generic [ref=f5e1107]: Font size
+                      - combobox "Font size" [ref=f5e1108]:
+                        - option "Small"
+                        - option "Medium" [selected]
+                        - option "Large"
+                        - option "Extra large"
+                    - generic [ref=f5e1109]:
+                      - generic [ref=f5e1110]: Body font weight
+                      - combobox "Body font weight" [ref=f5e1111]:
+                        - option "400" [selected]
+                        - option "500"
+                        - option "600"
+                    - generic [ref=f5e1112]:
+                      - generic [ref=f5e1113]: Heading font weight
+                      - combobox "Heading font weight" [ref=f5e1114]:
+                        - option "500"
+                        - option "600" [selected]
+                        - option "700"
+                - region "Layout and components" [ref=f5e1115]:
+                  - generic [ref=f5e1117]:
+                    - heading "Layout and components" [level=2] [ref=f5e1118]
+                    - paragraph [ref=f5e1119]: Adjust control corners and the amount of space between workspace items.
+                  - group "Component corner style" [ref=f5e1120]:
+                    - generic [ref=f5e1122]:
+                      - button "Rectangular" [ref=f5e1123] [cursor=pointer]
+                      - button "Default" [pressed] [ref=f5e1125] [cursor=pointer]
+                      - button "Rounded" [ref=f5e1127] [cursor=pointer]
+                      - button "Fully rounded" [ref=f5e1129] [cursor=pointer]
+                      - button "Custom" [ref=f5e1131] [cursor=pointer]
+                  - group "Layout density" [ref=f5e1133]:
+                    - generic [ref=f5e1135]:
+                      - button "Compact" [ref=f5e1136] [cursor=pointer]
+                      - button "Comfortable" [pressed] [ref=f5e1137] [cursor=pointer]
+                      - button "Spacious" [ref=f5e1138] [cursor=pointer]
+                - region "Sidebar and theme mode" [ref=f5e1139]:
+                  - generic [ref=f5e1141]:
+                    - heading "Sidebar and theme mode" [level=2] [ref=f5e1142]
+                    - paragraph [ref=f5e1143]: Configure navigation surfaces and the preferred color mode.
+                  - generic [ref=f5e1144]:
+                    - generic [ref=f5e1145]:
+                      - generic [ref=f5e1146]: Sidebar background
+                      - generic [ref=f5e1147]:
+                        - 'textbox "Sidebar background #FFFFFF" [ref=f5e1148] [cursor=pointer]': "#ffffff"
+                        - generic [ref=f5e1149]: "#FFFFFF"
+                    - generic [ref=f5e1150]:
+                      - generic [ref=f5e1151]: Sidebar text
+                      - generic [ref=f5e1152]:
+                        - 'textbox "Sidebar text #182536" [ref=f5e1153] [cursor=pointer]': "#182536"
+                        - generic [ref=f5e1154]: "#182536"
+                    - generic [ref=f5e1155]:
+                      - generic [ref=f5e1156]: Header background
+                      - generic [ref=f5e1157]:
+                        - 'textbox "Header background #FFFFFF" [ref=f5e1158] [cursor=pointer]': "#ffffff"
+                        - generic [ref=f5e1159]: "#FFFFFF"
+                    - generic [ref=f5e1160]:
+                      - generic [ref=f5e1161]: Active navigation background
+                      - generic [ref=f5e1162]:
+                        - 'textbox "Active navigation background #EAF2FF" [ref=f5e1163] [cursor=pointer]': "#eaf2ff"
+                        - generic [ref=f5e1164]: "#EAF2FF"
+                  - group "Theme mode" [ref=f5e1165]:
+                    - generic [ref=f5e1167]:
+                      - button "Light" [pressed] [ref=f5e1168] [cursor=pointer]
+                      - button "Dark" [ref=f5e1169] [cursor=pointer]
+                      - button "System default" [ref=f5e1170] [cursor=pointer]
+              - complementary "Workspace preview" [ref=f5e1171]:
+                - generic [ref=f5e1172]:
+                  - generic [ref=f5e1173]:
+                    - generic [ref=f5e1174]:
+                      - paragraph [ref=f5e1175]: LIVE PREVIEW
+                      - heading "Workspace" [level=2] [ref=f5e1176]
+                    - generic [ref=f5e1177]: light
+                  - generic [ref=f5e1179]:
+                    - generic [ref=f5e1180]:
+                      - generic [ref=f5e1181]:
+                        - generic [ref=f5e1182]: A
+                        - strong [ref=f5e1184]: Aster Health Systems
+                      - generic [ref=f5e1185]: WORKSPACE
+                      - generic [ref=f5e1186]: Dashboard
+                      - generic [ref=f5e1187]: Leads
+                      - generic [ref=f5e1188]: Customers
+                    - generic [ref=f5e1189]:
+                      - generic [ref=f5e1190]:
+                        - generic [ref=f5e1191]: Workspace overview
+                        - generic [ref=f5e1192]: A
+                      - generic [ref=f5e1193]:
+                        - text: OVERVIEW
+                        - heading "Good morning" [level=3] [ref=f5e1194]
+                        - paragraph [ref=f5e1195]: A quick view of work in this company.
+                        - generic [ref=f5e1196]:
+                          - generic [ref=f5e1197]:
+                            - generic [ref=f5e1198]: Open leads
+                            - strong [ref=f5e1199]: "24"
+                          - generic [ref=f5e1200]:
+                            - generic [ref=f5e1201]: Follow-ups
+                            - strong [ref=f5e1202]: "8"
+                        - button "Create new" [ref=f5e1203] [cursor=pointer]
+                  - paragraph [ref=f5e1204]: Preview updates while you edit. Applying changes saves the theme in this browser demo.
+                - generic [ref=f5e1205]:
+                  - generic [ref=f5e1206]: Primary
+                  - generic [ref=f5e1208]: Surface
+                  - generic [ref=f5e1210]: Active nav
+            - generic [ref=f5e1212]:
+              - button "Cancel" [ref=f5e1213] [cursor=pointer]
+              - button "Save & apply appearance" [ref=f5e1214] [cursor=pointer]
+    - status [ref=f5e1215]:
+      - generic [ref=f5e1216]: ✓
+      - text: Workspace appearance restored to defaults.

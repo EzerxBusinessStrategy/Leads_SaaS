@@ -1,6 +1,14 @@
-import { groups, tenants, type SalesOutreachDocument } from "./mock-data";
+import { tenantWorkspaceModules } from "@crms/utils";
+import { tenants, type SalesOutreachDocument } from "./mock-data";
+import {
+  defaultTenantAppearance,
+  parseTenantAppearance,
+  type TenantAppearance,
+} from "./appearance-theme";
 
 export const demoTenantConfigStorageKey = "crms-workspace-tenant-config-v1";
+const knownModuleIds = new Set(tenantWorkspaceModules.map((module) => module.id));
+const knownFeaturePaths = new Set(tenantWorkspaceModules.flatMap((module) => module.features.map((feature) => feature.path)));
 
 export const demoCurrencyOptions = [
   { code: "INR", label: "Indian Rupee (INR)" },
@@ -14,20 +22,6 @@ export const demoCurrencyOptions = [
 ] as const;
 
 export type DemoCurrencyCode = (typeof demoCurrencyOptions)[number]["code"];
-
-export const demoFontFamilies = {
-  arial: "Arial, Helvetica, sans-serif",
-  verdana: "Verdana, Arial, sans-serif",
-  georgia: 'Georgia, "Times New Roman", serif',
-} as const;
-
-export type DemoFontId = keyof typeof demoFontFamilies;
-
-export const demoFontOptions: Array<{ id: DemoFontId; label: string }> = [
-  { id: "arial", label: "Arial" },
-  { id: "verdana", label: "Verdana" },
-  { id: "georgia", label: "Georgia" },
-];
 
 export type DemoWorkspaceUser = {
   id: string;
@@ -64,6 +58,18 @@ export type DemoOrderTrackingStageDefinition = {
   required: boolean;
 };
 
+export const orderTrackingWorkflowTemplates = {
+  "general-business": { name: "General Business", stages: ["Order Confirmation", "Processing", "Fulfillment", "Delivery / Handover", "Customer Acceptance", "Closure"] },
+  "medical-devices": { name: "Medical Devices", stages: ["Courier Booking", "Device Handover", "Customer Onboarding", "Product Received", "Training", "Feedback"] },
+  manufacturing: { name: "Manufacturing", stages: ["Order Confirmation", "Production", "Quality Check", "Packaging", "Dispatch", "Delivery"] },
+  "wholesale-distribution": { name: "Wholesale & Distribution", stages: ["Order Confirmation", "Stock Allocation", "Packing", "Dispatch", "Delivery"] },
+  "professional-services": { name: "Professional Services", stages: ["Order Confirmation", "Requirement Collection", "Service Execution", "Review", "Client Acceptance", "Closure"] },
+  "software-it": { name: "Software & IT Services", stages: ["Order Confirmation", "Account Setup", "Implementation", "Testing", "Go Live", "Closure"] },
+  "retail-ecommerce": { name: "Retail & E-commerce", stages: ["Order Confirmed", "Processing", "Packed", "Shipped", "Delivered"] },
+  custom: { name: "Custom Workflow", stages: [] },
+} as const;
+export type OrderTrackingWorkflowTemplate = keyof typeof orderTrackingWorkflowTemplates;
+
 export type DemoLogin = DemoWorkspaceUser & {
   role: "Company admin" | "Employee";
   tenantIndex: number;
@@ -71,10 +77,12 @@ export type DemoLogin = DemoWorkspaceUser & {
 
 export type DemoTenantConfiguration = {
   users: DemoWorkspaceUser[];
-  appearance: { accent: string; font: DemoFontId };
+  appearance: TenantAppearance;
+  organization: { subdomain: string; email: string; region: string };
   currency: DemoCurrencyCode;
   salesOutreach: DemoSalesOutreachConfiguration;
   orderTrackingWorkflow: DemoOrderTrackingStageDefinition[];
+  orderTrackingTemplate: OrderTrackingWorkflowTemplate;
   orderTrackingWorkflowVersion: number;
 };
 
@@ -90,13 +98,20 @@ export const demoEmployee: DemoWorkspaceUser = {
 export const demoPassword = "1234";
 
 const defaultOrderTrackingWorkflow: DemoOrderTrackingStageDefinition[] = [
-  { id: "courier-booking", name: "Courier Booking", sequence: 1, defaultExpectedHours: 4, enabled: true, required: true },
-  { id: "device-handover", name: "Device Handover", sequence: 2, defaultExpectedHours: 8, enabled: true, required: true },
-  { id: "customer-onboarding", name: "Customer Onboarding", sequence: 3, defaultExpectedHours: 24, enabled: true, required: true },
-  { id: "product-received", name: "Product Received", sequence: 4, defaultExpectedHours: 72, enabled: true, required: true },
-  { id: "training", name: "Training", sequence: 5, defaultExpectedHours: 24, enabled: true, required: true },
-  { id: "feedback", name: "Feedback", sequence: 6, defaultExpectedHours: 48, enabled: true, required: true },
+  ...orderTrackingWorkflowTemplates["general-business"].stages.map((name, index) => ({
+    id: "general-business-" + (index + 1),
+    name, sequence: index + 1, defaultExpectedHours: null, enabled: true, required: true,
+  })),
 ];
+
+const legacyOrderTrackingStageNames: Record<string, string> = {
+  "courier-booking": "Courier Booking",
+  "device-handover": "Device Handover",
+  "customer-onboarding": "Customer Onboarding",
+  "product-received": "Product Received",
+  training: "Training",
+  feedback: "Feedback",
+};
 
 export function tenantConfigId(tenant: (typeof tenants)[number]) {
   return tenant.initials.toLowerCase();
@@ -149,7 +164,12 @@ export function defaultWorkspaceConfiguration(): DemoWorkspaceConfiguration {
       tenantConfigId(tenant),
       {
         users: [],
-        appearance: { accent: tenant.accent, font: "arial" },
+        appearance: defaultTenantAppearance(tenant.name, tenant.accent),
+        organization: {
+          subdomain: `${tenant.name.toLowerCase().replaceAll(" ", "-")}.crms.demo`,
+          email: "hello@example.demo",
+          region: "India",
+        },
         currency: "INR",
         salesOutreach: {
           headerImage: "",
@@ -167,6 +187,7 @@ export function defaultWorkspaceConfiguration(): DemoWorkspaceConfiguration {
           documents: [],
         },
         orderTrackingWorkflow: defaultOrderTrackingWorkflow.map((stage) => ({ ...stage })),
+        orderTrackingTemplate: "general-business",
         orderTrackingWorkflowVersion: 1,
       },
     ]),
@@ -175,10 +196,6 @@ export function defaultWorkspaceConfiguration(): DemoWorkspaceConfiguration {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isDemoFontId(value: unknown): value is DemoFontId {
-  return typeof value === "string" && Object.hasOwn(demoFontFamilies, value);
 }
 
 function isDemoCurrencyCode(value: unknown): value is DemoCurrencyCode {
@@ -272,20 +289,22 @@ function readOrderTrackingWorkflow(value: unknown, defaults: DemoOrderTrackingSt
       return [];
     seen.add(candidate.id);
     const defaultStage = defaults.find((stage) => stage.id === candidate.id);
-    const required = defaultStage?.required ?? candidate.required;
+    const required = candidate.required;
+    const storedName = candidate.name.trim();
+    const legacyIndex = ["courier-booking", "device-handover", "customer-onboarding", "product-received", "training", "feedback"].indexOf(candidate.id);
+    const migratedLegacyStage = legacyIndex >= 0 && defaults[legacyIndex];
     return [{
-      id: candidate.id,
-      name: candidate.name.trim(),
+      id: migratedLegacyStage ? defaults[legacyIndex]!.id : candidate.id,
+      name: storedName === legacyOrderTrackingStageNames[candidate.id]
+        ? defaults[legacyIndex]?.name ?? defaultStage?.name ?? storedName
+        : storedName,
       sequence: candidate.sequence,
       defaultExpectedHours: candidate.defaultExpectedHours,
-      enabled: required || candidate.enabled,
+      enabled: candidate.enabled,
       required,
     }];
   });
-  if (!stages.length || !stages.some((stage) => stage.enabled)) return defaults;
-  for (const stage of defaults) {
-    if (stage.required && !seen.has(stage.id)) stages.push({ ...stage });
-  }
+  if (!stages.length || !stages.some((stage) => stage.enabled && stage.required)) return defaults;
   return stages.sort((left, right) => left.sequence - right.sequence)
     .slice(0, 20)
     .map((stage, index) => ({ ...stage, sequence: index + 1 }));
@@ -306,9 +325,18 @@ export function parseWorkspaceConfiguration(raw: string | null): DemoWorkspaceCo
         if (!isRecord(stored)) return [key, defaults[key]!];
 
         const storedAppearance = isRecord(stored.appearance) ? stored.appearance : {};
-        const accent = storedAppearance.accent;
-        const font = storedAppearance.font;
+        const appearanceDefaults = defaultTenantAppearance(tenant.name, tenant.accent);
+        const legacyFont =
+          typeof storedAppearance.font === "string"
+            ? ({
+                arial: "Arial",
+                verdana: "Verdana",
+                georgia: "Georgia",
+              }[storedAppearance.font.toLowerCase()] ?? storedAppearance.font)
+            : undefined;
         const currency = stored.currency;
+        const storedOrganization = isRecord(stored.organization) ? stored.organization : {};
+        const organizationDefaults = defaults[key]!.organization;
         const outreachDefault = defaults[key]!.salesOutreach;
         const workflowDefault = defaults[key]!.orderTrackingWorkflow;
         const users = Array.isArray(stored.users)
@@ -323,21 +351,13 @@ export function parseWorkspaceConfiguration(raw: string | null): DemoWorkspaceCo
                 return [];
               const modules = candidate.modules.filter(
                 (module): module is string =>
-                  typeof module === "string" && tenant.modules.includes(module),
+                  typeof module === "string" && knownModuleIds.has(module),
               );
               const featurePaths = Array.isArray(candidate.featurePaths)
                 ? candidate.featurePaths.filter(
                     (featurePath): featurePath is string =>
                       typeof featurePath === "string" &&
-                      groups.some(
-                        (group) =>
-                          !["admin", "settings"].includes(group.id) &&
-                          group.items.some(
-                            (item) =>
-                              item.path === featurePath &&
-                              tenant.modules.includes(item.moduleId ?? group.moduleId ?? group.id),
-                          ),
-                      ),
+                      knownFeaturePaths.has(featurePath),
                   )
                 : undefined;
               return [
@@ -356,16 +376,26 @@ export function parseWorkspaceConfiguration(raw: string | null): DemoWorkspaceCo
           key,
           {
             users,
-            appearance: {
-              accent:
-                typeof accent === "string" && /^#[\da-f]{6}$/i.test(accent)
-                  ? accent
-                  : tenant.accent,
-              font: isDemoFontId(font) ? font : "arial",
-            },
+            appearance: parseTenantAppearance(
+              {
+                ...storedAppearance,
+                primaryColor: storedAppearance.primaryColor ?? storedAppearance.accent,
+                accentColor: storedAppearance.accentColor ?? storedAppearance.accent,
+                fontFamily: storedAppearance.fontFamily ?? legacyFont,
+              },
+              appearanceDefaults,
+            ),
             currency: isDemoCurrencyCode(currency) ? currency : "INR",
+            organization: {
+              subdomain: typeof storedOrganization.subdomain === "string" ? storedOrganization.subdomain.slice(0, 253) : organizationDefaults.subdomain,
+              email: typeof storedOrganization.email === "string" ? storedOrganization.email.slice(0, 254) : organizationDefaults.email,
+              region: typeof storedOrganization.region === "string" && ["India", "United Arab Emirates", "United Kingdom"].includes(storedOrganization.region) ? storedOrganization.region : organizationDefaults.region,
+            },
             salesOutreach: readSalesOutreachConfiguration(stored.salesOutreach, outreachDefault),
             orderTrackingWorkflow: readOrderTrackingWorkflow(stored.orderTrackingWorkflow, workflowDefault),
+            orderTrackingTemplate: typeof stored.orderTrackingTemplate === "string" && Object.hasOwn(orderTrackingWorkflowTemplates, stored.orderTrackingTemplate)
+              ? stored.orderTrackingTemplate as OrderTrackingWorkflowTemplate
+              : defaults[key]!.orderTrackingTemplate,
             orderTrackingWorkflowVersion:
               typeof stored.orderTrackingWorkflowVersion === "number" &&
               Number.isInteger(stored.orderTrackingWorkflowVersion) &&
