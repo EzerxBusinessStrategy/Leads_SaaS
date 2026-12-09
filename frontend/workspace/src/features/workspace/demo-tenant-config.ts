@@ -10,16 +10,20 @@ export const demoTenantConfigStorageKey = "crms-workspace-tenant-config-v1";
 const knownModuleIds = new Set(tenantWorkspaceModules.map((module) => module.id));
 const knownFeaturePaths = new Set(tenantWorkspaceModules.flatMap((module) => module.features.map((feature) => feature.path)));
 
+const currencyNames = new Intl.DisplayNames(["en"], { type: "currency" });
+const commonCurrencyCodes = ["INR", "USD", "EUR", "GBP", "AED", "CAD", "AUD", "SGD"];
+const commonCurrencyCodeSet = new Set(commonCurrencyCodes);
+const currencyOption = (code: string) => ({
+  code,
+  label: `${currencyNames.of(code) ?? code} (${code})`,
+});
+
 export const demoCurrencyOptions = [
-  { code: "INR", label: "Indian Rupee (INR)" },
-  { code: "USD", label: "US Dollar (USD)" },
-  { code: "EUR", label: "Euro (EUR)" },
-  { code: "GBP", label: "British Pound (GBP)" },
-  { code: "AED", label: "UAE Dirham (AED)" },
-  { code: "CAD", label: "Canadian Dollar (CAD)" },
-  { code: "AUD", label: "Australian Dollar (AUD)" },
-  { code: "SGD", label: "Singapore Dollar (SGD)" },
-] as const;
+  ...commonCurrencyCodes.map(currencyOption),
+  ...Intl.supportedValuesOf("currency")
+    .filter((code) => !commonCurrencyCodeSet.has(code))
+    .map(currencyOption),
+];
 
 export type DemoCurrencyCode = (typeof demoCurrencyOptions)[number]["code"];
 

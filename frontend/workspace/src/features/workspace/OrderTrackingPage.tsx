@@ -41,6 +41,7 @@ const STAGE_DETAIL_LABELS: Record<string, string> = {
 type StageFilter = (typeof STAGE_FILTER_OPTIONS)[number];
 type TimingMetric = "Expected hours" | "Actual hours" | "Delay hours";
 type Props = {
+  onCreateTourChange: (open: boolean) => void;
   records: DemoRecord[];
   invoices: DemoRecord[];
   users: { id: string; name: string }[];
@@ -567,6 +568,7 @@ function StageDialog({
 }
 
 export function OrderTrackingPage({
+  onCreateTourChange,
   records,
   invoices,
   users,
@@ -582,6 +584,7 @@ export function OrderTrackingPage({
   onOpenInvoice,
 }: Props) {
   const [creating, setCreating] = useState(false);
+  useEffect(() => { onCreateTourChange(creating); }, [creating, onCreateTourChange]);
   const [invoiceSearch, setInvoiceSearch] = useState("");
   const [selectedInvoice, setSelectedInvoice] = useState<DemoRecord | null>(null);
   const [createOrderDate, setCreateOrderDate] = useState(localDate);

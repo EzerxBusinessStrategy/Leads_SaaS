@@ -666,7 +666,7 @@ export function QuotationsList({
           <h1>Quotations</h1>
           <p>Review and manage quotation drafts.</p>
         </div>
-        <Button className="primary-button" onClick={onCreate}>
+        <Button className="primary-button" data-tour="quotation-create" onClick={onCreate}>
           + Generate quotation
         </Button>
       </div>

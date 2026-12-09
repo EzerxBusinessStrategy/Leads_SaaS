@@ -22,6 +22,11 @@ import { EInvoiceForm } from "./EInvoiceForm";
 import { DeliveryChallanPage } from "./DeliveryChallanPage";
 import { SalesOutreachPage } from "./SalesOutreachPage";
 import { OrderTrackingPage } from "./OrderTrackingPage";
+import { AnalysisReport } from "./AnalysisReport";
+import { PaymentReport } from "./PaymentReport";
+import { CustomerReport } from "./CustomerReport";
+import { GeographicReport } from "./GeographicReport";
+import { WorkspaceTour } from "./WorkspaceTour";
 import { filterDashboardLeads } from "./dashboard-filtering";
 import {
   canAccessSettingsRoute,
@@ -78,7 +83,7 @@ import {
   type OrderTrackingWorkflowTemplate,
 } from "./demo-tenant-config";
 
-const currencyLocales: Record<DemoCurrencyCode, string> = {
+const currencyLocales: Partial<Record<DemoCurrencyCode, string>> = {
   INR: "en-IN",
   USD: "en-US",
   EUR: "en-IE",
@@ -205,7 +210,7 @@ function titleFor(path: string) {
 function useMoneyFormatters() {
   const currencyCode = useContext(CurrencyContext);
   return useMemo(() => {
-    const locale = currencyLocales[currencyCode];
+    const locale = currencyLocales[currencyCode] ?? "en";
     const standard = new Intl.NumberFormat(locale, {
       style: "currency",
       currency: currencyCode,
@@ -247,6 +252,8 @@ export function WorkspaceApp() {
   const [invoiceFormOpen, setInvoiceFormOpen] = useState(false);
   const [creditNoteFormOpen, setCreditNoteFormOpen] = useState(false);
   const [quotationFormOpen, setQuotationFormOpen] = useState(false);
+  const [outreachFormOpen, setOutreachFormOpen] = useState(false);
+  const [orderFormOpen, setOrderFormOpen] = useState(false);
   const [proformaFormOpen, setProformaFormOpen] = useState(false);
   const [modules, setModules] = useState<string[]>([...initialTenant.modules]);
   const [tenantOptionalFeatures, setTenantOptionalFeatures] = useState<string[]>([]);
@@ -261,9 +268,11 @@ export function WorkspaceApp() {
   const [selectedKind, setSelectedKind] = useState("Lead");
   const [toast, setToast] = useState("");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [tourReplay, setTourReplay] = useState(0);
   const [onboardingStep, setOnboardingStep] = useState(0);
   const [onboardingDone, setOnboardingDone] = useState<string[]>([]);
   const [onboardingDraft, setOnboardingDraft] = useState<OnboardingDraft>({
@@ -275,6 +284,11 @@ export function WorkspaceApp() {
   });
   const [organization, setOrganization] = useState(() => organizationDefaults(initialTenant));
   const [savedSettings, setSavedSettings] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (path !== "/sales-documents/introductions") setOutreachFormOpen(false);
+    if (path !== "/operations/order-tracking") setOrderFormOpen(false);
+  }, [path]);
 
   const tenant = {
     ...tenants[tenantIndex]!,
@@ -1114,6 +1128,7 @@ export function WorkspaceApp() {
 
   const pageDefinition = pageDefinitions[path];
   const isDashboard = path === "/dashboard";
+  const tourPage = isDashboard ? "dashboard" : path === "/leads" ? "leads" : path === "/lead-journey" ? "journey" : path === "/sales-documents/introductions" ? outreachFormOpen ? "outreach-form" : "outreach" : path === "/sales-documents/quotations" ? quotationFormOpen ? "quotation-form" : "quotation" : path === "/sales-documents/proforma-invoices" ? proformaFormOpen ? "proforma-form" : "proforma" : path === "/sales-documents/tax-invoices/generate" || (path === "/sales-documents/tax-invoices" && invoiceFormOpen) ? "tax-form" : path === "/sales-documents/tax-invoices" ? "tax" : path === "/operations/e-invoice" ? "einvoice" : path === "/operations/e-invoice/generate" ? "einvoice-form" : path === "/operations/e-waybill" ? "ewaybill" : path === "/operations/e-waybill/generate" ? "ewaybill-form" : path === "/operations/delivery-challans" ? "challan" : path === "/operations/order-tracking" ? orderFormOpen ? "order-form" : "order" : "general";
   const isGlobalSearch = path === "/global-search";
   const isSettingsRoot = path === "/settings";
   const settingKey = settingKeyFromPath(path);
@@ -1124,6 +1139,7 @@ export function WorkspaceApp() {
     <CurrencyContext.Provider value={tenantConfiguration.currency}>
       <div
         className="workspace-frame"
+        data-sidebar-collapsed={sidebarCollapsed}
         data-theme-mode={appearance.themeMode}
         data-corner-preset={appearance.cornerPreset}
         data-density={appearance.density}
@@ -1160,9 +1176,11 @@ export function WorkspaceApp() {
           />
         )}
         <aside
+          id="workspace-sidebar"
           className={`workspace-sidebar ${mobileNavOpen ? "is-mobile-open" : ""}`}
           aria-label="Main navigation"
         >
+          <div className="sidebar-heading">
           <Link className="brand-lockup" href={homePath} aria-label="CRMS workspace home">
             {appearanceAssetUrls.logo ? (
               <img
@@ -1171,16 +1189,18 @@ export function WorkspaceApp() {
                 alt={`${appearance.workspaceDisplayName} logo`}
               />
             ) : (
-              <span className="brand-mark">C</span>
+              <span className="brand-mark">{appearance.workspaceDisplayName.slice(0, 1).toUpperCase()}</span>
             )}
             <span>
-              <strong>CRMS</strong>
-              <small>COMPANY WORKSPACE</small>
+              <strong title={appearance.workspaceDisplayName}>{appearance.workspaceDisplayName}</strong>
+              <small>{tenant.plan} plan · Demo</small>
             </span>
           </Link>
-          <label className="tenant-picker-label" htmlFor="tenant-picker">
-            WORKSPACE
-          </label>
+          <button className="sidebar-toggle" type="button" aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} aria-controls="workspace-sidebar" aria-expanded={!sidebarCollapsed} onClick={() => setSidebarCollapsed(!sidebarCollapsed)}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9 4v16" /><path className="sidebar-toggle-arrow" d="m15 9-3 3 3 3" /></svg>
+          </button>
+          <button className="sidebar-mobile-close" type="button" aria-label="Close navigation" onClick={() => setMobileNavOpen(false)}>×</button>
+          </div>
           <div className="tenant-summary">
             <span className="tenant-avatar">{appearance.workspaceDisplayName.split(/\s+/).slice(0, 2).map((word) => word[0]).join("").toUpperCase()}</span>
             <div className="tenant-summary-details">
@@ -1188,10 +1208,6 @@ export function WorkspaceApp() {
               <span title={tenantConfiguration.organization.email}>{tenantConfiguration.organization.region} · {tenantConfiguration.organization.email}</span>
               <span title={tenantConfiguration.organization.subdomain}>{tenantConfiguration.organization.subdomain}</span>
             </div>
-          </div>
-          <div className="plan-row">
-            <span>{tenant.plan} plan</span>
-            <span className="demo-pill">DEMO</span>
           </div>
           <div className="sidebar-divider" />
           <nav className="nav-groups">
@@ -1215,25 +1231,32 @@ export function WorkspaceApp() {
                             className="nav-group-trigger"
                             href={item.path}
                             aria-current={path === item.path ? "page" : undefined}
+                            title={item.label}
                             onClick={() => setMobileNavOpen(false)}
                           >
                             <span className="nav-icon" aria-hidden="true">
                               {item.icon ?? group.icon}
                             </span>
-                            <span>{item.label}</span>
+                            <span className="nav-label">{item.label}</span>
                           </Link>
                         </section>
                       ));
                     }
                     const isActive = activeGroup === group.id;
                     const hasSubitems = items.length > 1;
-                    const expanded = isActive && hasSubitems;
+                    const expanded = isActive && hasSubitems && !sidebarCollapsed;
                     return (
                       <section className={`nav-group ${isActive ? "active" : ""}`} key={group.id}>
                         <button
                           className="nav-group-trigger"
                           aria-expanded={hasSubitems ? expanded : undefined}
+                          title={group.label}
                           onClick={() => {
+                            if (sidebarCollapsed && hasSubitems) {
+                              setSidebarCollapsed(false);
+                              if (!isActive) navigate(items[0]?.path ?? "/dashboard");
+                              return;
+                            }
                             if (items.length === 1) navigate(items[0]!.path);
                             else if (isActive) navigate("/dashboard");
                             else navigate(items[0]?.path ?? "/dashboard");
@@ -1243,7 +1266,7 @@ export function WorkspaceApp() {
                           <span className="nav-icon" aria-hidden="true">
                             {group.icon}
                           </span>
-                          <span>{group.label}</span>
+                          <span className="nav-label">{group.label}</span>
                           {hasSubitems && <span className="nav-chevron" aria-hidden="true" />}
                         </button>
                         {expanded && (
@@ -1296,7 +1319,10 @@ export function WorkspaceApp() {
             <button
               className="mobile-menu-button"
               aria-label="Open navigation"
-              onClick={() => setMobileNavOpen(true)}
+              onClick={() => {
+                setSidebarCollapsed(false);
+                setMobileNavOpen(true);
+              }}
             >
               ☰
             </button>
@@ -1312,6 +1338,7 @@ export function WorkspaceApp() {
               </strong>
             </div>
             <div className="topbar-actions">
+              <button type="button" className="workspace-tour-help" onClick={() => setTourReplay((value) => value + 1)}>Take a tour</button>
               {effectiveModules.includes("reports") && (
                 <div className="global-search-wrap">
                   <label className="global-search" onClick={() => setSearchOpen(true)}>
@@ -1359,7 +1386,8 @@ export function WorkspaceApp() {
               {effectiveModules.includes("leads") && (
                 <div className="popover-anchor">
                   <button
-                    className={`icon-button ${notificationsOpen ? "is-open" : ""}`}
+                    type="button"
+                    className={`icon-button notification-button ${notificationsOpen ? "is-open" : ""}`}
                     aria-label="Notifications"
                     aria-expanded={notificationsOpen}
                     onClick={() => {
@@ -1367,8 +1395,11 @@ export function WorkspaceApp() {
                       setProfileOpen(false);
                     }}
                   >
-                    <span aria-hidden="true">♧</span>
-                    <i className="notification-dot" />
+                    <svg className="notification-bell" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+                      <path d="M10 20a2 2 0 0 0 4 0" />
+                    </svg>
+                    <i className="notification-dot" aria-hidden="true" />
                   </button>
                   {notificationsOpen && (
                     <div className="small-popover">
@@ -1668,6 +1699,14 @@ export function WorkspaceApp() {
                 setSaved={setSavedSettings}
                 notify={notify}
               />
+            ) : path === "/reports/leads" || path === "/reports/sales" ? (
+              <AnalysisReport key={`${path}:${tenantConfiguration.currency}`} type={path.endsWith("leads") ? "leads" : "sales"} records={activeRecords} currency={tenantConfiguration.currency} onExport={exportCsv} onOpen={openRecord} />
+            ) : path === "/reports/payments" ? (
+              <PaymentReport workspaceReport={<ReportPage definition={pageDefinition} records={activeRecords} onExport={() => exportCsv(activeRecords.filter((record) => record.kind === "Payment"))} />} />
+            ) : path === "/reports/customers" ? (
+              <CustomerReport workspaceReport={<ReportPage definition={pageDefinition} records={activeRecords} onExport={() => exportCsv(activeRecords.filter((record) => record.kind === "Account"))} />} />
+            ) : path === "/reports/geography" ? (
+              <GeographicReport key={tenantConfigIdValue} records={activeRecords} currency={tenantConfiguration.currency} onExport={exportCsv} onOpen={openRecord} workspaceReport={<ReportPage definition={pageDefinition} records={activeRecords} onExport={() => exportCsv(activeRecords.filter((record) => record.kind === "Account"))} />} />
             ) : isReports ? (
               <ReportPage
                 definition={pageDefinition}
@@ -1706,6 +1745,7 @@ export function WorkspaceApp() {
               />
             ) : path === "/sales-documents/introductions" ? (
               <SalesOutreachPage
+                onFormChange={setOutreachFormOpen}
                 records={activeRecords}
                 leads={activeRecords.filter((record) => record.kind === "Lead")}
                 currency={tenantConfiguration.currency}
@@ -1738,6 +1778,7 @@ export function WorkspaceApp() {
               />
             ) : path === "/operations/order-tracking" ? (
               <OrderTrackingPage
+                onCreateTourChange={setOrderFormOpen}
                 records={activeRecords}
                 invoices={activeRecords.filter(
                   (record) => record.kind === "Tax invoice" && record.status === "Issued",
@@ -1809,6 +1850,7 @@ export function WorkspaceApp() {
               />
             )}
           </main>
+          <WorkspaceTour key={`${tenant.slug}:${signedInUsername}:${activeModule}:${tourPage}`} storageKey={`crms-tour-v1:${tenant.slug}:${signedInUsername}:${activeModule}${tourPage === "dashboard" ? ":dashboard-v2" : tourPage === "general" ? "" : `:${tourPage}-v1`}`} replay={tourReplay} page={tourPage} />
         </div>
 
         {(dialog === "create" || dialog === "edit") && (
@@ -2125,12 +2167,12 @@ function Dashboard({
         description="Here’s what needs your attention across the workspace today."
       >
         {canLeads && (
-          <Button onClick={() => onCreate("Lead")} className="primary-button">
+          <Button onClick={() => onCreate("Lead")} className="primary-button" data-tour="dashboard-new-lead">
             ＋ New lead
           </Button>
         )}
         {canReports && (
-          <Button onClick={() => navigate("/reports/sales")}>
+          <Button onClick={() => navigate("/reports/sales")} data-tour="dashboard-reports">
             View reports <span aria-hidden="true">↗</span>
           </Button>
         )}
@@ -3122,7 +3164,7 @@ function LeadFilters({
   const owners = Array.from(new Set(leadRecords.map((record) => record.owner)));
   return (
     <div className="lead-filter-controls">
-      <label className="filter-search">
+      <label className="filter-search" data-tour="leads-search">
         <span aria-hidden="true">⌕</span>
         <input
           placeholder="Search name, email, phone..."
@@ -3134,7 +3176,7 @@ function LeadFilters({
           }}
         />
       </label>
-      <label className="lead-filter-select">
+      <label className="lead-filter-select" data-tour="leads-status">
         <span className="sr-only">Filter by status</span>
         <select
           value={filter}
@@ -3149,7 +3191,7 @@ function LeadFilters({
           ))}
         </select>
       </label>
-      <label className="lead-filter-select">
+      <label className="lead-filter-select" data-tour="leads-origin">
         <span className="sr-only">Filter by origin</span>
         <select
           value={originFilter}
@@ -3164,7 +3206,7 @@ function LeadFilters({
           ))}
         </select>
       </label>
-      <label className="lead-filter-select">
+      <label className="lead-filter-select" data-tour="leads-date">
         <span className="sr-only">Filter by created date</span>
         <select
           value={dateRange}
@@ -3179,7 +3221,7 @@ function LeadFilters({
           <option>Last 30 days</option>
         </select>
       </label>
-      <label className="lead-filter-select">
+      <label className="lead-filter-select" data-tour="leads-owner">
         <span className="sr-only">Filter by assigned user</span>
         <select
           value={ownerFilter}
@@ -3194,7 +3236,7 @@ function LeadFilters({
           ))}
         </select>
       </label>
-      <label className="lead-filter-select lead-page-size">
+      <label className="lead-filter-select lead-page-size" data-tour="leads-page-size">
         <span className="sr-only">Rows per page</span>
         <select
           value={pageSize}
@@ -3210,11 +3252,12 @@ function LeadFilters({
           ))}
         </select>
       </label>
-      <button className="export-button" onClick={onReset}>
+      <button className="export-button" data-tour="leads-clear" onClick={onReset}>
         Clear
       </button>
       <button
         className="export-button"
+        data-tour="leads-export"
         onClick={() => {
           if (
             window.confirm(`Export ${rows.length} ${rows.length === 1 ? "lead" : "leads"} to CSV?`)
@@ -3224,7 +3267,7 @@ function LeadFilters({
       >
         ↓ Export
       </button>
-      <Button className="primary-button lead-add-button" onClick={() => onCreate("Lead")}>
+      <Button className="primary-button lead-add-button" data-tour="leads-add" onClick={() => onCreate("Lead")}>
         ＋ Add lead
       </Button>
     </div>
@@ -3592,6 +3635,7 @@ function LinkedRecordChain({
         <button
           type="button"
           className="text-action"
+          data-tour="journey-archive"
           onClick={() => {
             setShowArchive(!showArchive);
             setSelectedId("");
@@ -3600,7 +3644,7 @@ function LinkedRecordChain({
           {showArchive ? "Active journeys" : "Archive"}
         </button>
       </div>
-      <label className="field">
+      <label className="field" data-tour="journey-select">
         <span>{showArchive ? "Archived lead" : "Select lead"}</span>
         <select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}>
           <option value="">Choose a lead</option>

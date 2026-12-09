@@ -10,6 +10,7 @@ import {
 import type { DemoRecord, SalesOutreachDetails } from "./mock-data";
 
 type SalesOutreachPageProps = {
+  onFormChange: (open: boolean) => void;
   records: DemoRecord[];
   leads: DemoRecord[];
   currency: string;
@@ -84,6 +85,7 @@ function formatPrice(amount: string, currency: string) {
 }
 
 export function SalesOutreachPage({
+  onFormChange,
   records,
   leads,
   currency,
@@ -320,10 +322,12 @@ export function SalesOutreachPage({
           </div>
           <Button
             className="primary-button"
+            data-tour="outreach-create"
             onClick={() => {
               setDraft(newDraft(settings));
               setLeadSearch("");
               setCreating(true);
+              onFormChange(true);
             }}
           >
             + New outreach
@@ -434,18 +438,19 @@ export function SalesOutreachPage({
           <h1>Generate sales outreach</h1>
         </div>
         <div className="sales-outreach-actions">
-          <Button onClick={() => setCreating(false)}>Back to outreach</Button>
-          <Button className="primary-button" onClick={() => saveDraft()}>
+          <Button onClick={() => { setCreating(false); onFormChange(false); }}>Back to outreach</Button>
+          <Button className="primary-button" data-tour="outreach-save" onClick={() => saveDraft()}>
             Save
           </Button>
           <Button
+            data-tour="outreach-preview-action"
             onClick={() =>
               previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
             }
           >
             Preview
           </Button>
-          <button className="sales-outreach-send" type="button" onClick={send}>
+          <button className="sales-outreach-send" data-tour="outreach-send" type="button" onClick={send}>
             ➤ Send mail
           </button>
         </div>
