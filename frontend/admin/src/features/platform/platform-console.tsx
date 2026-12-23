@@ -1,49 +1,112 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
-  actions,
   companies,
   companyTabs,
-  grants,
-  invoices,
-  jobs,
   navigation,
   plans,
   sections,
-  subscriptions,
-  tickets,
   type PlatformRow,
   type PlatformSection,
 } from "./data";
-import { AdvancedFilterDrawer } from "./filter-controls";
 import {
-  createPlatformSettingRow,
-  parsePlatformSettings,
-  platformSettingsStorageKey,
-  settingCapabilities,
-  type PlatformSettingDraft,
-} from "./platform-settings";
-import {
-  createTenantPreviewRow,
-  parseTenantPreviewRows,
-  tenantPreviewStorageKey,
+  createTenantTemporaryPassword,
+  tenantMobileNumberError,
+  tenantTemporaryPasswordError,
   tenantWorkspaceSlug,
   type TenantPreviewDraft,
 } from "./tenant-preview";
-import { platformDemoSessionKey } from "./demo-session";
+import { isTenantCode, isTenantId, parsePlatformTenantList, tenantDirectoryRow } from "./tenant-directory";
+import { parsePlatformProvisioningList, provisioningDirectoryRow } from "./provisioning-directory";
+import { parsePlatformIdentityList, identityDirectoryRow } from "./identity-directory";
+import { parsePlatformUsageList, usageDirectoryRow } from "./usage-directory";
+import { healthDirectoryRow, parsePlatformHealthList } from "./health-directory";
 import {
-  defaultTenantModuleAssignment,
-  readTenantModuleAssignment,
-  readTenantOptionalFeatures,
+  backupDirectoryRow,
+  formatBackupInstant,
+  formatBackupInstantParts,
+  parsePlatformBackupReport,
+  type PlatformBackupPolicy,
+  type PlatformBackupSummary,
+} from "./backup-directory";
+import { CompanyEntitlementsEditor } from "./company-entitlements";
+import { CompanyUsagePanel } from "./company-usage";
+import { CompanyBillingHistory } from "./company-billing";
+import { CompanySupportHistory } from "./company-support";
+import { CompanyAuditHistory } from "./company-audit";
+import { AccountSecurity } from "./account-security";
+import {
+  liveTenantDefaultAssignment,
+  parseTenantModuleAccess,
   saveTenantModuleAssignment,
-  saveTenantSerialsWarranty,
   tenantWorkspaceModules,
   type TenantModuleAccessAssignment,
   type TenantWorkspaceModule,
 } from "@crms/utils";
+import { moduleCatalogRows } from "./module-catalog";
+import { parsePlatformPlanList, planDirectoryRow, type PlatformPlan } from "./plan-directory";
+import {
+  invoiceDirectoryRow,
+  parsePlatformInvoiceDetail,
+  parsePlatformInvoiceList,
+} from "./invoice-directory";
+import {
+  parsePlatformPaymentDetail,
+  parsePlatformPaymentList,
+  paymentDirectoryRow,
+} from "./payment-directory";
+import { TenantBillingLookup } from "./tenant-billing-lookup";
+import { TenantUsageLookup } from "./tenant-usage-lookup";
+import type { TenantBillingLookupOption } from "./tenant-lookup";
+import { loadPlatformBranding, usePlatformBranding } from "./platform-branding";
+import { PlatformSettingsWorkspace } from "./platform-settings-workspace";
+import { InvoiceRowActions, InvoiceViewerDialog, useInvoiceActions } from "./invoice-actions";
+import {
+  parsePlatformSubscriptionList,
+  subscriptionDirectoryRow,
+} from "./subscription-directory";
+import {
+  parsePlatformTicketList,
+  ticketDirectoryRow,
+  type PlatformSupportTicket,
+  type TicketTenantOption,
+} from "./ticket-directory";
+import { TicketCreateDialog, TicketKpis, TicketLiveDetail } from "./ticket-workspace";
+import {
+  announcementDirectoryRow,
+  parsePlatformAnnouncementList,
+  type AnnouncementTenantOption,
+  type PlatformAnnouncement,
+} from "./announcement-directory";
+import { auditDirectoryRow, parsePlatformAuditDirectoryList } from "./audit-directory";
+import {
+  AnnouncementComposeDialog,
+  AnnouncementKpis,
+  AnnouncementLiveDetail,
+} from "./announcement-workspace";
+import {
+  administratorDirectoryRow,
+  parseAdministratorRoles,
+  parseAdministratorViewer,
+  parsePlatformAdministratorList,
+  type AdministratorRoleCard,
+  type AdministratorViewer,
+  type PlatformAdministrator,
+} from "./administrator-directory";
+import {
+  AdministratorInviteDialog,
+  AdministratorKpis,
+  AdministratorLiveDetail,
+  AdministratorRoleCatalog,
+} from "./administrator-workspace";
+import {
+  DeletePlanDialog,
+  PlanEditorDialog,
+  TenantPlanAssignments,
+} from "./plan-catalog-panel";
 import {
   filterRows,
   filterPresets,
@@ -128,7 +191,15 @@ function useDialogFocus<T extends HTMLElement>() {
   return ref;
 }
 
-function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
+function Icon({
+  name,
+  size = 18,
+  className,
+}: {
+  name: IconName;
+  size?: number;
+  className?: string;
+}) {
   const common = {
     width: size,
     height: size,
@@ -139,6 +210,7 @@ function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
     strokeLinecap: "round" as const,
     strokeLinejoin: "round" as const,
     "aria-hidden": true as const,
+    ...(className ? { className } : {}),
   };
   const paths: Record<string, React.ReactNode> = {
     grid: (
@@ -198,8 +270,8 @@ function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
     ),
     refresh: (
       <>
-        <path d="M20 7v5h-5M4 17v-5h5" />
-        <path d="M5.6 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.4-3" />
+        <path d="M21 12a9 9 0 1 1-2.6-6.3" />
+        <path d="M21 3v6h-6" />
       </>
     ),
     receipt: (
@@ -338,6 +410,18 @@ function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
       </>
     ),
+    eye: (
+      <>
+        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+        <circle cx="12" cy="12" r="3" />
+      </>
+    ),
+    mail: (
+      <>
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="m3 7 9 6 9-6" />
+      </>
+    ),
     plus: (
       <>
         <path d="M12 5v14M5 12h14" />
@@ -349,6 +433,10 @@ function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
 
 const statusTone = (value: string) => {
   const normalized = value.toLowerCase();
+  if (normalized === "connected" || normalized === "healthy") return "good";
+  if (normalized === "down" || normalized === "severe") return "bad";
+  if (normalized === "degraded" || normalized === "warning" || normalized === "not connected")
+    return "warn";
   if (
     /active|paid|verified|succeeded|completed|published|resolved|within limit|enabled/.test(
       normalized,
@@ -357,8 +445,10 @@ const statusTone = (value: string) => {
     return "good";
   if (/trial|pending|waiting|running|grace|monitoring|draft|near|pilot|paused/.test(normalized))
     return "warn";
-  if (/not connected|unavailable|future|planned|preview/.test(normalized)) return "neutral";
-  if (/failed|suspend|overdue|exceeded|major|investigating/.test(normalized)) return "bad";
+  if (/unavailable|future|planned|preview/.test(normalized)) return "neutral";
+  if (/failed|suspend|overdue|exceeded|major|investigating|mismatch/.test(normalized)) return "bad";
+  if (/blocked|not verified|changed since backup|limited/.test(normalized)) return "warn";
+  if (normalized === "ready") return "good";
   return "neutral";
 };
 
@@ -404,78 +494,19 @@ function Stat({
   );
 }
 
-function MiniChart({ title, note }: { title: string; note: string }) {
-  const points =
-    "0,82 12,74 24,78 36,60 48,65 60,48 72,54 84,39 96,44 108,23 120,31 132,15 144,19 156,5";
-  return (
-    <section className="panel chart-panel">
-      <div className="panel-heading">
-        <div>
-          <h3>{title}</h3>
-          <p>{note}</p>
-        </div>
-        <span className="quiet-button chart-period">Demo period</span>
-      </div>
-      <div className="chart-wrap">
-        <div className="chart-y">
-          <span>₹80k</span>
-          <span>₹60k</span>
-          <span>₹40k</span>
-          <span>₹20k</span>
-          <span>₹0</span>
-        </div>
-        <svg
-          viewBox="0 0 156 100"
-          preserveAspectRatio="none"
-          role="img"
-          aria-label={`${title}: illustrative upward trend over 30 days`}
-        >
-          <defs>
-            <linearGradient id="area" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="var(--blue)" stopOpacity=".2" />
-              <stop offset="100%" stopColor="var(--blue)" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          <path d={`M ${points.replaceAll(" ", " L ")} L 156 100 L 0 100 Z`} fill="url(#area)" />
-          <polyline
-            points={points}
-            fill="none"
-            stroke="var(--blue)"
-            strokeWidth="2.2"
-            vectorEffect="non-scaling-stroke"
-          />
-          <line x1="0" y1="20" x2="156" y2="20" className="grid-line" />
-          <line x1="0" y1="50" x2="156" y2="50" className="grid-line" />
-          <line x1="0" y1="80" x2="156" y2="80" className="grid-line" />
-        </svg>
-      </div>
-      <div className="chart-x">
-        <span>Oct 29</span>
-        <span>Nov 05</span>
-        <span>Nov 12</span>
-        <span>Nov 19</span>
-        <span>Nov 27</span>
-      </div>
-      <div className="chart-legend">
-        <span>
-          <i className="legend-dot blue" />
-          Subscription revenue
-        </span>
-        <span className="muted">Illustrative mock data · INR</span>
-      </div>
-    </section>
-  );
-}
-
 export function PlatformConsole({ slug }: Props) {
   const router = useRouter();
   const [authReady, setAuthReady] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [adminEmail, setAdminEmail] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [signals, setSignals] = useState<PlatformSignals>(emptySignals);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [openGroup, setOpenGroup] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
+  const [searchDraft, setSearchDraft] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [drawer, setDrawer] = useState<PlatformRow | null>(null);
   const [actionOpen, setActionOpen] = useState(false);
@@ -484,11 +515,62 @@ export function PlatformConsole({ slug }: Props) {
   const [activeTab, setActiveTab] = useState("Overview");
 
   useEffect(() => {
-    const authenticated = sessionStorage.getItem(platformDemoSessionKey) === "signed-in";
-    setIsAuthenticated(authenticated);
-    setAuthReady(true);
-    if (!authenticated) router.replace("/login");
-  }, [router]);
+    let cancelled = false;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 12000);
+    fetch("/api/platform-auth/me", { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (cancelled) return;
+        if (response.status === 401) {
+          window.location.replace("/login");
+          return;
+        }
+        if (!response.ok) throw new Error("Authentication service is unavailable.");
+        const account: { email?: string; mustChangePassword?: boolean } = await response.json();
+        if (!cancelled) {
+          setAdminEmail(account.email ?? "");
+          setIsAuthenticated(true);
+          setAuthReady(true);
+          if (account.mustChangePassword && slug[0] !== "account") {
+            router.replace("/super-admin/account");
+          }
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAuthError("Authentication service is unavailable. Please try again.");
+          setAuthReady(true);
+        }
+      })
+      .finally(() => window.clearTimeout(timer));
+    return () => {
+      cancelled = true;
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let cancelled = false;
+    const load = () => {
+      fetch("/api/platform/status", { cache: "no-store" })
+        .then(async (response) => {
+          if (!response.ok) throw new Error("Status unavailable.");
+          const body = (await response.json()) as PlatformSignals;
+          if (!cancelled && body && Array.isArray(body.services)) setSignals(body);
+        })
+        .catch(() => {
+          if (!cancelled) setSignals(unreachableSignals());
+        });
+    };
+    load();
+    const timer = window.setInterval(load, 30000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [isAuthenticated]);
 
   useEffect(() => {
     setCollapsed(localStorage.getItem("crms-admin-collapsed") === "true");
@@ -539,14 +621,6 @@ export function PlatformConsole({ slug }: Props) {
   const current = slug[0] ?? "dashboard";
   const detailId = slug[1];
   const section = sections[current];
-  const allItems = navigation.flatMap((group) => group.items);
-  const navTitle =
-    allItems.find((item) => item.slug === current)?.label ??
-    (current === "dashboard"
-      ? "Dashboard"
-      : current === "analytics"
-        ? "Platform Analytics"
-        : "Platform Admin");
   const changeTheme = () => {
     const next = theme === "light" ? "dark" : "light";
     setTheme(next);
@@ -567,60 +641,48 @@ export function PlatformConsole({ slug }: Props) {
     setActionOpen(true);
   };
   const signOut = () => {
-    sessionStorage.removeItem(platformDemoSessionKey);
-    setIsAuthenticated(false);
-    router.replace("/login");
+    void fetch("/api/platform-auth/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+      .then((response) => {
+        if (!response.ok) throw new Error("Sign-out failed.");
+        setIsAuthenticated(false); router.replace("/login"); router.refresh();
+      })
+      .catch(() => setToast("Could not complete sign-out. Please try again."));
   };
 
-  const globalResults = useMemo(() => {
-    const entries = [
-      ...companies.map((item) => ({
-        title: item.name,
-        detail: `${item.id} · ${item.plan} plan`,
-        href: `/super-admin/companies/${item.id}`,
-        kind: "Company",
-      })),
-      ...subscriptions.map((item) => ({
-        title: `${item.company} subscription`,
-        detail: `${item.id} · ${item.status}`,
-        href: `/super-admin/subscriptions/${item.id}`,
-        kind: "Subscription",
-      })),
-      ...invoices.map((item) => ({
-        title: item.number,
-        detail: `${item.company} · ${item.total}`,
-        href: `/super-admin/billing/${item.id}`,
-        kind: "Billing invoice",
-      })),
-      ...sections.tickets!.rows.map((item) => ({
-        title: item.id,
-        detail: `${item.subject} · ${item.company}`,
-        href: `/super-admin/tickets/${item.id}`,
-        kind: "Support ticket",
-      })),
-    ];
-    return search.trim()
-      ? entries
-          .filter((entry) =>
-            `${entry.title} ${entry.detail}`.toLowerCase().includes(search.toLowerCase()),
-          )
-          .slice(0, 8)
-      : entries.slice(0, 5);
-  }, [search]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(searchDraft.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [searchDraft]);
+
+  const suggestions = useMemo(
+    () => searchPortal(debouncedSearch, signals.tenants ?? []),
+    [debouncedSearch, signals.tenants],
+  );
+  const searchPending = searchDraft.trim() !== debouncedSearch;
 
   if (!authReady || !isAuthenticated) {
     return (
       <main className="admin-auth-check" role="status">
-        Checking demo access…
+        {authError ? (
+          <>
+            <p>{authError}</p>
+            <a href="/login">Sign in</a>
+          </>
+        ) : (
+          "Checking access…"
+        )}
       </main>
     );
   }
 
   if (
     detailId &&
-    ["companies", "plans", "subscriptions", "billing", "tickets", "payments"].includes(current)
+    ["companies", "plans", "subscriptions", "billing", "tickets", "payments", "announcements", "administrators"].includes(
+      current,
+    )
   ) {
     return (
+      <PlatformSignalsContext.Provider value={signals}>
       <div className={`admin-frame theme-${theme}`}>
         <Shell
           {...{
@@ -633,22 +695,31 @@ export function PlatformConsole({ slug }: Props) {
             openGroup,
             toggleGroup,
             current,
-            navTitle,
-            search,
-            setSearch,
+            searchDraft,
+            setSearchDraft,
+            suggestions,
+            searchPending,
+            searchOpen,
             setSearchOpen,
             openAction,
             setDrawer,
             onSignOut: signOut,
+            adminEmail,
           }}
         >
           <DetailView
             {...{ current, detailId, activeTab, setActiveTab, openAction, setDrawer, toast }}
           />
         </Shell>
-        {searchOpen && <SearchPalette {...{ search, setSearch, setSearchOpen, globalResults }} />}
         {drawer && (
-          <RecordDrawer row={drawer} onClose={() => setDrawer(null)} openAction={openAction} />
+          <RecordDrawer
+            row={drawer}
+            onClose={() => setDrawer(null)}
+            onProvisioningUpdated={() => {
+              setToast("Provisioning job refreshed.");
+              window.dispatchEvent(new Event("crms-admin-refresh-provisioning"));
+            }}
+          />
         )}
         {actionOpen && (
           <ActionDialog
@@ -666,10 +737,12 @@ export function PlatformConsole({ slug }: Props) {
           </div>
         )}
       </div>
+      </PlatformSignalsContext.Provider>
     );
   }
 
   return (
+    <PlatformSignalsContext.Provider value={signals}>
     <div className={`admin-frame theme-${theme}`}>
       <Shell
         {...{
@@ -682,19 +755,24 @@ export function PlatformConsole({ slug }: Props) {
           openGroup,
           toggleGroup,
           current,
-          navTitle,
-          search,
-          setSearch,
+          searchDraft,
+          setSearchDraft,
+          suggestions,
+          searchPending,
+          searchOpen,
           setSearchOpen,
           openAction,
           setDrawer,
           onSignOut: signOut,
+          adminEmail,
         }}
       >
         {current === "dashboard" ? (
-          <Dashboard onOpen={openAction} setDrawer={setDrawer} />
+          <Dashboard />
         ) : current === "analytics" ? (
           <Analytics />
+        ) : current === "account" ? (
+          <AccountSecurity />
         ) : section ? (
           <SectionPage
             key={current}
@@ -708,9 +786,15 @@ export function PlatformConsole({ slug }: Props) {
           <NotFound />
         )}
       </Shell>
-      {searchOpen && <SearchPalette {...{ search, setSearch, setSearchOpen, globalResults }} />}
       {drawer && (
-        <RecordDrawer row={drawer} onClose={() => setDrawer(null)} openAction={openAction} />
+        <RecordDrawer
+          row={drawer}
+          onClose={() => setDrawer(null)}
+          onProvisioningUpdated={() => {
+            setToast("Provisioning job refreshed.");
+            window.dispatchEvent(new Event("crms-admin-refresh-provisioning"));
+          }}
+        />
       )}
       {actionOpen && (
         <ActionDialog
@@ -728,6 +812,7 @@ export function PlatformConsole({ slug }: Props) {
         </div>
       )}
     </div>
+    </PlatformSignalsContext.Provider>
   );
 }
 
@@ -742,13 +827,16 @@ type ShellProps = {
   openGroup: string | null;
   toggleGroup: (label: string) => void;
   current: string;
-  navTitle: string;
-  search: string;
-  setSearch: (value: string) => void;
+  searchDraft: string;
+  setSearchDraft: (value: string) => void;
+  suggestions: PortalSuggestion[];
+  searchPending: boolean;
+  searchOpen: boolean;
   setSearchOpen: (value: boolean) => void;
   openAction: (title: string) => void;
   setDrawer: (row: PlatformRow | null) => void;
   onSignOut: () => void;
+  adminEmail: string;
 };
 
 function Shell({
@@ -762,12 +850,39 @@ function Shell({
   openGroup,
   toggleGroup,
   current,
-  navTitle,
+  searchDraft,
+  setSearchDraft,
+  suggestions,
+  searchPending,
+  searchOpen,
   setSearchOpen,
-  openAction,
+  openAction: _openAction,
   onSignOut,
+  adminEmail,
 }: ShellProps) {
+  void _openAction;
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [statusOpen, setStatusOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const signals = useContext(PlatformSignalsContext);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const branding = usePlatformBranding();
+  const statusLabel = signals.tone === "green" ? "All services healthy" : signals.tone === "red" ? "A service is down" : "Some services need attention";
+
+  useEffect(() => {
+    if (searchOpen) searchInputRef.current?.focus();
+  }, [searchOpen]);
+
+  useEffect(() => {
+    void loadPlatformBranding();
+  }, []);
+
+  useEffect(() => {
+    document.title = `${branding.productName} Platform Admin`;
+    if (!branding.faviconDataUrl) return;
+    const icon = document.querySelector<HTMLLinkElement>("link[rel~='icon']");
+    if (icon) icon.href = branding.faviconDataUrl;
+  }, [branding.productName, branding.faviconDataUrl]);
 
   return (
     <>
@@ -775,10 +890,16 @@ function Shell({
         className={`sidebar ${collapsed ? "is-collapsed" : ""} ${mobileNav ? "mobile-open" : ""}`}
       >
         <div className="brand">
-          <span className="brand-mark">C</span>
+          <span className="brand-mark" style={{ color: branding.accentColor }}>
+            {branding.logoDataUrl ? (
+              <img src={branding.logoDataUrl} alt="" />
+            ) : (
+              branding.productName.charAt(0).toUpperCase()
+            )}
+          </span>
           {!collapsed && (
             <div>
-              <strong>CRMS</strong>
+              <strong title={branding.productName}>{branding.productName}</strong>
               <small>PLATFORM CONTROL</small>
             </div>
           )}
@@ -827,14 +948,6 @@ function Shell({
           ))}
         </nav>
         <div className="sidebar-bottom">
-          {!collapsed && (
-            <div className="platform-state">
-              <span className="status-point muted-point" />
-              <div>
-                <strong>Demo environment</strong>
-              </div>
-            </div>
-          )}
           <button
             className="collapse-control"
             onClick={changeCollapsed}
@@ -869,40 +982,118 @@ function Shell({
             >
               <Icon name="menu" />
             </button>
-            <div className="breadcrumbs">
-              <span>Platform</span>
-              <Icon name="chevron" size={13} />
-              <strong>{navTitle}</strong>
-            </div>
           </div>
           <div className="topbar-tools">
-            <button
-              className="global-search"
-              onClick={() => setSearchOpen(true)}
-              aria-label="Search platform resources"
-            >
+            <div className="global-search">
               <Icon name="search" />
-              <span>Search platform resources</span>
+              <input
+                ref={searchInputRef}
+                aria-label="Search the platform"
+                aria-expanded={searchOpen && searchDraft.trim().length > 0}
+                aria-controls="platform-search-suggestions"
+                placeholder="Search the full portal"
+                value={searchDraft}
+                onChange={(event) => {
+                  setSearchDraft(event.target.value);
+                  setSearchOpen(true);
+                }}
+                onFocus={() => setSearchOpen(true)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    setSearchOpen(false);
+                    event.currentTarget.blur();
+                  }
+                  if (event.key === "Enter" && suggestions[0]) {
+                    window.location.assign(suggestions[0].href);
+                  }
+                }}
+              />
               <kbd>⌘ K</kbd>
-            </button>
-            <span className="health-chip">
+              {searchOpen && searchDraft.trim() && (
+                <div className="search-suggestions" id="platform-search-suggestions" role="listbox">
+                  {searchPending ? (
+                    <p>Searching…</p>
+                  ) : suggestions.length ? (
+                    suggestions.map((item) => (
+                      <Link key={`${item.section}-${item.title}-${item.detail}`} href={item.href} role="option" onClick={() => setSearchOpen(false)}>
+                        <strong>{item.title}</strong>
+                        <small>{item.detail}</small>
+                        <em>{item.section}</em>
+                      </Link>
+                    ))
+                  ) : (
+                    <p>No matching portal features or tenants.</p>
+                  )}
+                </div>
+              )}
+            </div>
+            <div className="topbar-popover-anchor">
+              <button
+                type="button"
+                className={`health-chip is-${signals.tone}`}
+                aria-expanded={statusOpen}
+                aria-controls="platform-status-panel"
+                onClick={() => {
+                  setStatusOpen((open) => !open);
+                  setNotificationsOpen(false);
+                  setProfileMenuOpen(false);
+                }}
+              >
               <i /> Platform status
+              </button>
+              {statusOpen && (
+                <div className="topbar-popover" id="platform-status-panel" role="dialog" aria-label="Platform status">
+                  <strong>{statusLabel}</strong>
+                  <ul>
+                    {signals.services.map((service) => (
+                      <li key={service.name}>
+                        <span className={`status-point is-${service.state}`} />
+                        <span>
+                          <b>{service.name}</b>
+                          <small>{serviceLabel(service.state)} · {service.detail}</small>
             </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+            <div className="topbar-popover-anchor">
             <button
+                type="button"
               className="icon-button notification-button"
               aria-label="Notifications"
-              onClick={() => openAction("Platform notifications")}
+                aria-expanded={notificationsOpen}
+                aria-controls="platform-notifications-panel"
+                onClick={() => {
+                  setNotificationsOpen((open) => !open);
+                  setStatusOpen(false);
+                  setProfileMenuOpen(false);
+                }}
             >
               <Icon name="bell" />
-              <span className="notification-dot" />
+                {signals.notifications.length > 0 && <span className="notification-dot" />}
             </button>
-            <button
-              className="icon-button help-button"
-              aria-label="Help and documentation"
-              onClick={() => openAction("Platform documentation")}
-            >
-              <Icon name="help" />
-            </button>
+              {notificationsOpen && (
+                <div className="topbar-popover" id="platform-notifications-panel" role="dialog" aria-label="Notifications">
+                  <strong>Notifications</strong>
+                  {signals.notifications.length ? (
+                    <ul>
+                      {signals.notifications.map((item) => (
+                        <li key={item.id}>
+                          <span>
+                            <b>{item.title}</b>
+                            <small>{item.detail}</small>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p>No tenant activity yet.</p>
+                  )}
+                </div>
+              )}
+            </div>
             <button
               className="icon-button theme-button"
               aria-label={`Switch to ${theme === "light" ? "dark" : "light"} theme`}
@@ -917,15 +1108,16 @@ function Shell({
                 aria-controls="admin-profile-menu"
                 onClick={() => setProfileMenuOpen((open) => !open)}
               >
-                <span className="avatar avatar-small">PN</span>
-                <span className="profile-name">Priya Nair</span>
+                <span className="avatar avatar-small">{adminEmail.charAt(0).toUpperCase() || "A"}</span>
+                <span className="profile-name">{adminEmail}</span>
                 <Icon name="chevron" size={13} />
               </button>
               {profileMenuOpen && (
                 <div className="profile-menu" id="admin-profile-menu">
                   <p>
-                    Signed in as <strong>Priya Nair</strong>
+                    Signed in as <strong>{adminEmail}</strong>
                   </p>
+                  <Link href="/super-admin/account" onClick={() => setProfileMenuOpen(false)}>Account security</Link>
                   <button
                     onClick={() => {
                       setProfileMenuOpen(false);
@@ -941,22 +1133,7 @@ function Shell({
           </div>
         </header>
         <div className="content-scroller">
-          <div className="environment-banner">
-            <span>
-              <b>DEMO DATA</b> All records and metrics on this screen are fictional. No live
-              services are connected.
-            </span>
-            <button onClick={() => openAction("Demo environment details")}>
-              Details <Icon name="arrow" size={13} />
-            </button>
-          </div>
           {children}
-          <footer className="app-footer">
-            <span>
-              CRMS Platform Admin <span>·</span> Preview build
-            </span>
-            <span>Admin metadata only · Tenant business data is not available</span>
-          </footer>
         </div>
       </div>
     </>
@@ -968,12 +1145,16 @@ function PageHeading({
   title,
   description,
   action,
+  actionIcon = "plus",
+  actionLoading = false,
   onAction,
 }: {
   eyebrow: string;
   title: string;
-  description: string;
+  description?: string | undefined;
   action?: string | undefined;
+  actionIcon?: IconName;
+  actionLoading?: boolean;
   onAction?: ((title: string) => void) | undefined;
 }) {
   return (
@@ -981,526 +1162,293 @@ function PageHeading({
       <div>
         <div className="eyebrow">{eyebrow}</div>
         <h1>{title}</h1>
-        <p>{description}</p>
+        {description && <p>{description}</p>}
       </div>
       {action && (
-        <button className="primary-button" onClick={() => onAction?.(action)}>
-          <Icon name="plus" size={16} />
-          {action}
+        <button
+          className="primary-button"
+          type="button"
+          disabled={actionLoading}
+          aria-busy={actionLoading}
+          onClick={() => {
+            if (actionLoading) return;
+            onAction?.(action);
+          }}
+        >
+          <Icon
+            name={actionLoading ? "refresh" : actionIcon}
+            size={16}
+            {...(actionLoading ? { className: "button-icon-spin" } : {})}
+          />
+          {actionLoading ? "Refreshing…" : action}
         </button>
       )}
     </div>
   );
 }
 
-function Dashboard({
-  onOpen,
-  setDrawer,
-}: {
-  onOpen: (title: string) => void;
-  setDrawer: (row: PlatformRow | null) => void;
-}) {
-  const [registrationRange, setRegistrationRange] = useState("Any date");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
-  const [planFilter, setPlanFilter] = useState("All plans");
-  const [lifecycleFilter, setLifecycleFilter] = useState("All lifecycles");
-  const [intervalFilter, setIntervalFilter] = useState("All intervals");
-  const [cohortFilter, setCohortFilter] = useState("All cohorts");
-  const dashboardFilterState = {
-    registrationRange,
-    dateFrom,
-    dateTo,
-    planFilter,
-    lifecycleFilter,
-    intervalFilter,
-    cohortFilter,
+type PlatformServiceStatus = {
+  name: string;
+  state: "connected" | "not_connected" | "down";
+  detail: string;
+  id?: string;
+  endpoint?: string;
+  severity?: "healthy" | "warning" | "severe";
+  status?: "Healthy" | "Degraded" | "Down";
+  latencyMs?: number | null;
+  checkedAt?: string;
+  issue?: string;
+};
+type PlatformNotification = { id: string; title: string; detail: string; at: string };
+type PlatformSignals = {
+  services: PlatformServiceStatus[];
+  tone: "green" | "orange" | "red";
+  notifications: PlatformNotification[];
+  tenants?: Array<{
+    id: string;
+    tenantCode?: string | null;
+    subscriptionCode?: string | null;
+    name: string;
+    slug: string;
+    planName: string;
+    status: string;
+    adminName: string;
+    adminEmail: string;
+  }>;
+};
+
+const emptySignals: PlatformSignals = {
+  services: [],
+  tone: "orange",
+  notifications: [],
+  tenants: [],
+};
+
+const PlatformSignalsContext = createContext<PlatformSignals>(emptySignals);
+
+function unreachableSignals(): PlatformSignals {
+  return {
+    tone: "red",
+    notifications: [],
+    tenants: [],
+    services: ["PostgreSQL", "Object storage", "Email delivery", "Billing provider"].map((name) => ({
+      name,
+      state: "down",
+      detail: "Status could not be loaded.",
+    })),
   };
-  const syncDashboardFilters = (next: typeof dashboardFilterState, push: boolean) => {
-    setRegistrationRange(next.registrationRange);
-    setDateFrom(next.dateFrom);
-    setDateTo(next.dateTo);
-    setPlanFilter(next.planFilter);
-    setLifecycleFilter(next.lifecycleFilter);
-    setIntervalFilter(next.intervalFilter);
-    setCohortFilter(next.cohortFilter);
-    const params = new URLSearchParams();
-    if (next.registrationRange !== "Any date") params.set("period", next.registrationRange);
-    if (next.planFilter !== "All plans") params.set("plan", next.planFilter);
-    if (next.lifecycleFilter !== "All lifecycles") params.set("lifecycle", next.lifecycleFilter);
-    if (next.intervalFilter !== "All intervals") params.set("interval", next.intervalFilter);
-    if (next.cohortFilter !== "All cohorts") params.set("cohort", next.cohortFilter);
-    if (next.registrationRange === "Custom" && next.dateFrom) params.set("from", next.dateFrom);
-    if (next.registrationRange === "Custom" && next.dateTo) params.set("to", next.dateTo);
-    const url = window.location.pathname + (params.size ? "?" + params.toString() : "");
-    window.history[push ? "pushState" : "replaceState"](
-      { ...window.history.state, dashboardFilters: true },
-      "",
-      url,
-    );
+}
+
+type DashboardTenant = {
+  id: string;
+  name: string;
+  slug: string;
+  status: string;
+  planName: string;
+  ownerName: string;
+  ownerEmail: string;
+  adminName: string;
+  adminEmail: string;
+  createdAt: string;
+  renewalAt: string | null;
+};
+
+type DashboardReport = {
+  metrics: {
+    registeredCompanies: number;
+    activeCompanies: number;
+    activeSubscriptions: number;
+    monthlyRecurringRevenueMinor: number;
+    arrRunRateMinor: number;
   };
-  const changeDashboardFilter = (
-    key: keyof typeof dashboardFilterState,
-    value: string,
-    push = true,
-  ) => {
-    syncDashboardFilters({ ...dashboardFilterState, [key]: value }, push);
-  };
+  lifecycle: Array<{ status: string; count: number }>;
+  recentlyRegistered: DashboardTenant[];
+  upcomingRenewals: DashboardTenant[];
+  actions: Array<{ label: string; count: number }>;
+  availablePlans: string[];
+  planCounts?: Array<{ name: string; count: number }>;
+  planRevenue?: Array<{ name: string; count: number; amountMinor: number }>;
+  revenueSeries?: Array<{ label: string; amountMinor: number }>;
+  acquisitionSeries?: Array<{ label: string; count: number }>;
+  renewalsDue?: number;
+  rates?: { activePercent: number; trialPercent: number };
+  health: { database: "connected"; tenantCount: number };
+};
+
+function Dashboard() {
+  const signals = useContext(PlatformSignalsContext);
+  const [period, setPeriod] = useState("All time");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [plan, setPlan] = useState("All plans");
+  const [lifecycle, setLifecycle] = useState("All statuses");
+  const [interval, setInterval] = useState("All intervals");
+  const [cohort, setCohort] = useState("All subscriptions");
+  const [report, setReport] = useState<DashboardReport | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const invalidDates = period === "Custom" && Boolean(from) && Boolean(to) && from > to;
+  const money = (amount: number) =>
+    new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency: "INR",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(amount / 100);
+
   useEffect(() => {
-    const restore = () => {
-      const params = new URLSearchParams(window.location.search);
-      const periods = [
-        "Any date",
-        "Today",
-        "Yesterday",
-        "Last 7 days",
-        "Last 30 days",
-        "Last 90 days",
-        "This month",
-        "Last month",
-        "This quarter",
-        "This year",
-        "Custom",
-      ];
-      const plan = params.get("plan");
-      const lifecycle = params.get("lifecycle");
-      const interval = params.get("interval");
-      const cohort = params.get("cohort");
-      const validDate = (value: string | null) =>
-        value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? value : "";
-      syncDashboardFilters(
-        {
-          registrationRange: periods.includes(params.get("period") ?? "")
-            ? params.get("period")!
-            : "Any date",
-          dateFrom: validDate(params.get("from")),
-          dateTo: validDate(params.get("to")),
-          planFilter: plans.some((item) => item.name === plan) ? plan! : "All plans",
-          lifecycleFilter: companies.some((item) => item.status === lifecycle)
-            ? lifecycle!
-            : "All lifecycles",
-          intervalFilter: ["Monthly", "Annual"].includes(interval ?? "")
-            ? interval!
-            : "All intervals",
-          cohortFilter: ["Trial", "Non-trial"].includes(cohort ?? "") ? cohort! : "All cohorts",
-        },
-        false,
-      );
-    };
-    restore();
-    window.addEventListener("popstate", restore);
-    return () => window.removeEventListener("popstate", restore);
-  }, []);
-  const today = new Date();
-  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const endOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
-  const dateBounds = (() => {
-    if (registrationRange === "Custom")
-      return [
-        dateFrom ? Date.parse(dateFrom) : Number.NEGATIVE_INFINITY,
-        dateTo ? Date.parse(dateTo) + 86_399_999 : Number.POSITIVE_INFINITY,
-      ];
-    const ranges: Record<string, [number, number]> = {
-      Today: [startOfToday.getTime(), endOfToday.getTime() - 1],
-      Yesterday: [startOfToday.getTime() - 86_400_000, startOfToday.getTime() - 1],
-      "Last 7 days": [startOfToday.getTime() - 6 * 86_400_000, endOfToday.getTime() - 1],
-      "Last 30 days": [startOfToday.getTime() - 29 * 86_400_000, endOfToday.getTime() - 1],
-      "Last 90 days": [startOfToday.getTime() - 89 * 86_400_000, endOfToday.getTime() - 1],
-      "This month": [
-        new Date(today.getFullYear(), today.getMonth(), 1).getTime(),
-        endOfToday.getTime() - 1,
-      ],
-      "Last month": [
-        new Date(today.getFullYear(), today.getMonth() - 1, 1).getTime(),
-        new Date(today.getFullYear(), today.getMonth(), 1).getTime() - 1,
-      ],
-      "This quarter": [
-        new Date(today.getFullYear(), Math.floor(today.getMonth() / 3) * 3, 1).getTime(),
-        endOfToday.getTime() - 1,
-      ],
-      "This year": [new Date(today.getFullYear(), 0, 1).getTime(), endOfToday.getTime() - 1],
-    };
-    return ranges[registrationRange] ?? [Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY];
-  })();
-  const filteredCompanies = companies.filter((company) => {
-    const registered = Date.parse(company.registered);
-    return (
-      (planFilter === "All plans" || company.plan === planFilter) &&
-      (lifecycleFilter === "All lifecycles" || company.status === lifecycleFilter) &&
-      !Number.isNaN(registered) &&
-      registered >= dateBounds[0]! &&
-      registered <= dateBounds[1]!
-    );
-  });
-  const filteredCompanyNames = new Set<string>(filteredCompanies.map((company) => company.name));
-  const matchedSubscriptions = subscriptions.filter((subscription) => {
-    const company = companies.find((item) => item.name === subscription.company);
-    return (
-      filteredCompanyNames.has(subscription.company) &&
-      (planFilter === "All plans" || subscription.plan === planFilter) &&
-      (!lifecycleFilter ||
-        lifecycleFilter === "All lifecycles" ||
-        company?.status === lifecycleFilter) &&
-      (intervalFilter === "All intervals" || subscription.interval === intervalFilter) &&
-      (cohortFilter === "All cohorts" ||
-        (cohortFilter === "Trial"
-          ? subscription.status === "Trial"
-          : subscription.status !== "Trial"))
-    );
-  });
-  const active = filteredCompanies.filter((item) => item.status === "Active").length;
-  const trials = filteredCompanies.filter((item) => item.status === "Trial").length;
-  const suspended = filteredCompanies.filter((item) => item.status === "Suspended").length;
-  const graceAndProvisioning = filteredCompanies.filter((item) =>
-    ["Grace", "Provisioning"].includes(item.status),
-  ).length;
-  const activeSubscriptions = matchedSubscriptions.filter((item) => item.status === "Active");
-  const upcomingRenewals = matchedSubscriptions
-    .filter((item) => {
-      const renewal = Date.parse(item.renewal);
-      return (
-        !Number.isNaN(renewal) && renewal >= Date.now() && renewal <= Date.now() + 30 * 86_400_000
-      );
-    })
-    .sort((a, b) => Date.parse(a.renewal) - Date.parse(b.renewal));
-  const mrr = activeSubscriptions.reduce((sum, item) => {
-    const amount = Number(item.amount.replace(/[^\d.]/g, ""));
-    return sum + (item.interval === "Annual" ? amount / 12 : amount);
-  }, 0);
-  const money = new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  });
-  const openActions = actions.length;
-  const customDateError = registrationRange === "Custom" && dateFrom && dateTo && dateFrom > dateTo;
-  const directoryParams = new URLSearchParams();
-  const quick = {
-    ...(planFilter !== "All plans" ? { plan: planFilter } : {}),
-    ...(lifecycleFilter !== "All lifecycles" ? { status: lifecycleFilter } : {}),
-  };
-  if (Object.keys(quick).length) directoryParams.set("qf", JSON.stringify(quick));
-  if (registrationRange !== "Any date") {
-    const bounds = dateBounds;
-    const values =
-      registrationRange === "Custom"
-        ? [dateFrom, dateTo]
-        : [
-            new Date(bounds[0]!).toISOString().slice(0, 10),
-            new Date(bounds[1]!).toISOString().slice(0, 10),
-          ];
-    if (values[0] && values[1] && !customDateError)
-      directoryParams.set(
-        "filters",
-        JSON.stringify([
-          {
-            join: "and",
-            conditions: [
-              { field: "registered", operator: "between", value: values[0], valueTo: values[1] },
-            ],
-          },
-        ]),
-      );
-  }
-  const directoryHref =
-    "/super-admin/companies" + (directoryParams.size ? "?" + directoryParams.toString() : "");
-  const companyDirectoryHrefFor = (overrides: Record<string, string>) => {
-    const params = new URLSearchParams(directoryParams);
-    const nextQuick = { ...quick, ...overrides };
-    if (Object.keys(nextQuick).length) params.set("qf", JSON.stringify(nextQuick));
-    else params.delete("qf");
-    return "/super-admin/companies" + (params.size ? "?" + params.toString() : "");
-  };
-  const companyDirectoryStatusesHref = (statuses: string[]) => {
-    const params = new URLSearchParams(directoryParams);
-    const nextQuick = { ...quick };
-    delete nextQuick.status;
-    if (Object.keys(nextQuick).length) params.set("qf", JSON.stringify(nextQuick));
-    else params.delete("qf");
-    const existing = params.get("filters");
-    const groups: unknown[] = existing ? (JSON.parse(existing) as unknown[]) : [];
-    groups.push({
-      join: "or",
-      conditions: statuses.map((statusValue) => ({
-        field: "status",
-        operator: "equals",
-        value: statusValue,
-      })),
-    });
-    params.set("filters", JSON.stringify(groups));
-    return "/super-admin/companies?" + params.toString();
-  };
-  const subscriptionHrefFor = (status?: string, renewalDays?: number) => {
+    if (invalidDates) return;
+    const controller = new AbortController();
     const params = new URLSearchParams();
-    const subscriptionQuick = {
-      ...(planFilter !== "All plans" ? { plan: planFilter } : {}),
-      ...(intervalFilter !== "All intervals" ? { interval: intervalFilter } : {}),
-      ...(status ? { status } : {}),
-    };
-    params.set("qf", JSON.stringify(subscriptionQuick));
-    const conditions: { field: string; operator: string; value: string; valueTo?: string }[] = [];
-    if (cohortFilter !== "All cohorts")
-      conditions.push({
-        field: "status",
-        operator: cohortFilter === "Trial" ? "equals" : "not_equals",
-        value: "Trial",
+    const range = period === "Custom" ? { from, to } : registrationRange(period);
+    if (range.from) params.set("from", range.from);
+    if (range.to) params.set("to", range.to);
+    if (plan !== "All plans") params.set("plan", plan);
+    if (lifecycle !== "All statuses") params.set("lifecycle", lifecycle.toLowerCase());
+    if (interval === "Monthly") params.set("interval", "monthly");
+    if (interval === "Annual") params.set("interval", "annual");
+    if (cohort === "Trial") params.set("cohort", "trial");
+    if (cohort === "Non-trial") params.set("cohort", "non-trial");
+    setLoading(true);
+    fetch(`/api/platform/dashboard?${params.toString()}`, { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const body = (await response.json()) as DashboardReport & { message?: string };
+        if (!response.ok) throw new Error(body.message ?? "Unable to load platform data.");
+        setReport(body);
+        setError("");
+      })
+      .catch((reason: unknown) => {
+        if (reason instanceof DOMException && reason.name === "AbortError") return;
+        setReport(null);
+        setError(reason instanceof Error ? reason.message : "Unable to load platform data.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
       });
-    if (lifecycleFilter !== "All lifecycles")
-      conditions.push({
-        field: "companyStatus",
-        operator: "equals",
-        value: lifecycleFilter,
-      });
-    if (registrationRange !== "Any date" && !customDateError) {
-      const formatLocalDate = (date: Date) =>
-        `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-      const from =
-        registrationRange === "Custom" ? dateFrom : formatLocalDate(new Date(dateBounds[0]!));
-      const to =
-        registrationRange === "Custom" ? dateTo : formatLocalDate(new Date(dateBounds[1]!));
-      if (from && to)
-        conditions.push({
-          field: "companyRegistered",
-          operator: "between",
-          value: from,
-          valueTo: to,
-        });
-      else if (from) {
-        const previousDay = new Date(from + "T00:00:00");
-        previousDay.setDate(previousDay.getDate() - 1);
-        conditions.push({
-          field: "companyRegistered",
-          operator: "after",
-          value: formatLocalDate(previousDay),
-        });
-      } else if (to) {
-        const nextDay = new Date(to + "T00:00:00");
-        nextDay.setDate(nextDay.getDate() + 1);
-        conditions.push({
-          field: "companyRegistered",
-          operator: "before",
-          value: formatLocalDate(nextDay),
-        });
-      }
-    }
-    const groups = conditions.length ? [{ join: "and", conditions }] : [];
-    if (renewalDays)
-      groups.push({
-        join: "or",
-        conditions: [
-          { field: "renewal", operator: "today", value: "" },
-          { field: "renewal", operator: "next_n_days", value: String(renewalDays) },
-        ],
-      });
-    if (groups.length) params.set("filters", JSON.stringify(groups));
-    return "/super-admin/subscriptions?" + params.toString();
-  };
+    return () => controller.abort();
+  }, [cohort, from, interval, invalidDates, lifecycle, period, plan, to]);
+
+  const metrics = report
+    ? [
+        { label: "Registered companies", value: String(report.metrics.registeredCompanies), note: "Companies stored for this filter" },
+        { label: "Active companies", value: String(report.metrics.activeCompanies), note: "Status is active" },
+        { label: "Active subscriptions", value: String(report.metrics.activeSubscriptions), note: "Active tenants only" },
+        { label: "Monthly recurring revenue", value: money(report.metrics.monthlyRecurringRevenueMinor), note: "Sum of active tenants' monthly plan amounts" },
+        { label: "ARR run rate", value: money(report.metrics.arrRunRateMinor), note: "Monthly recurring revenue × 12" },
+      ]
+    : [];
+
   return (
     <main className="page-content dashboard-content">
       <PageHeading
         eyebrow="OVERVIEW / PLATFORM OPERATIONS"
         title="Platform dashboard"
-        description="A concise view of company lifecycle, subscription operations, and platform attention items."
-        action="Customize view"
-        onAction={onOpen}
+        description="Company and tenant administrator records saved from Super Admin."
       />
-      <div className="demo-inline">
-        <span className="demo-icon">i</span>
-        <span>
-          <strong>Illustrative platform snapshot</strong> · Values are consistent mock records, not
-          live billing or infrastructure telemetry.
-        </span>
-        <button onClick={() => onOpen("Data source details")}>Data sources</button>
-      </div>
-      <div className="toolbar dashboard-filters" aria-label="Dashboard filters">
+      <div className="toolbar dashboard-filters" role="group" aria-label="Dashboard filters">
         <label>
           <span className="filter-label">Registration period</span>
-          <select
-            aria-label="Registration period"
-            value={registrationRange}
-            onChange={(event) => changeDashboardFilter("registrationRange", event.target.value)}
-          >
-            {[
-              "Any date",
-              "Today",
-              "Yesterday",
-              "Last 7 days",
-              "Last 30 days",
-              "Last 90 days",
-              "This month",
-              "Last month",
-              "This quarter",
-              "This year",
-              "Custom",
-            ].map((value) => (
-              <option key={value}>{value}</option>
-            ))}
+          <select value={period} onChange={(event) => setPeriod(event.target.value)}>
+            {["All time", "Today", "Last 7 days", "Last 30 days", "Last 90 days", "This year", "Custom"].map((value) => <option key={value}>{value}</option>)}
           </select>
         </label>
-        {registrationRange === "Custom" && (
-          <div className="dashboard-custom-dates">
-            <label>
-              From
-              <input
-                type="date"
-                value={dateFrom}
-                onChange={(event) => changeDashboardFilter("dateFrom", event.target.value, false)}
-              />
-            </label>
-            <label>
-              To
-              <input
-                type="date"
-                value={dateTo}
-                onChange={(event) => changeDashboardFilter("dateTo", event.target.value, false)}
-              />
-            </label>
-          </div>
-        )}
+        {period === "Custom" && <div className="dashboard-custom-dates">
+          <label><span className="filter-label">From</span><input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
+          <label><span className="filter-label">To</span><input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
+        </div>}
         <label>
           <span className="filter-label">Plan</span>
-          <select
-            aria-label="Filter dashboard by plan"
-            value={planFilter}
-            onChange={(event) => changeDashboardFilter("planFilter", event.target.value)}
-          >
+          <select aria-label="Plan" value={plan} onChange={(event) => setPlan(event.target.value)}>
             <option>All plans</option>
-            {plans.map((plan) => (
-              <option key={plan.id}>{plan.name}</option>
-            ))}
+            {(report?.availablePlans ?? []).map((value) => <option key={value}>{value}</option>)}
           </select>
         </label>
         <label>
           <span className="filter-label">Company lifecycle</span>
-          <select
-            aria-label="Filter dashboard by lifecycle"
-            value={lifecycleFilter}
-            onChange={(event) => changeDashboardFilter("lifecycleFilter", event.target.value)}
-          >
-            <option>All lifecycles</option>
-            {[...new Set(companies.map((company) => company.status))].map((status) => (
-              <option key={status}>{status}</option>
-            ))}
+          <select value={lifecycle} onChange={(event) => setLifecycle(event.target.value)}>
+            {[
+              { label: "All statuses", value: "All statuses" },
+              { label: "Active", value: "Active" },
+              { label: "Trial", value: "Trial" },
+              { label: "Setting up", value: "Provisioning" },
+              { label: "Past due", value: "Grace" },
+              { label: "Suspended", value: "Suspended" },
+            ].map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
         </label>
         <label>
           <span className="filter-label">Billing interval</span>
-          <select
-            aria-label="Filter dashboard by billing interval"
-            value={intervalFilter}
-            onChange={(event) => changeDashboardFilter("intervalFilter", event.target.value)}
-          >
-            <option>All intervals</option>
-            <option>Monthly</option>
-            <option>Annual</option>
+          <select value={interval} onChange={(event) => setInterval(event.target.value)}>
+            {["All intervals", "Monthly", "Annual"].map((value) => <option key={value}>{value}</option>)}
           </select>
         </label>
         <label>
           <span className="filter-label">Subscription cohort</span>
-          <select
-            aria-label="Filter dashboard by subscription cohort"
-            value={cohortFilter}
-            onChange={(event) => changeDashboardFilter("cohortFilter", event.target.value)}
-          >
-            <option>All cohorts</option>
-            <option>Trial</option>
-            <option>Non-trial</option>
+          <select value={cohort} onChange={(event) => setCohort(event.target.value)}>
+            {["All subscriptions", "Trial", "Non-trial"].map((value) => <option key={value}>{value}</option>)}
           </select>
         </label>
-        <span className="currency-chip" aria-label="Currency is INR">
-          INR only
-        </span>
-        {customDateError && (
-          <span className="filter-error" role="alert">
-            Start date must not be after end date.
-          </span>
-        )}
+        <button className="secondary-button" type="button" onClick={() => { setPeriod("All time"); setFrom(""); setTo(""); setPlan("All plans"); setLifecycle("All statuses"); setInterval("All intervals"); setCohort("All subscriptions"); }}>Clear filters</button>
+        {invalidDates && <span className="filter-error" role="alert">Start date must not be after end date.</span>}
+        <span className="filter-label">{loading ? "Loading platform records…" : "Registration dates use IST."}</span>
       </div>
+      {error && <p className="filter-error" role="alert">{error}</p>}
       <section className="stats-grid" aria-label="Platform key metrics">
-        <Stat
-          label="Registered companies"
-          value={String(filteredCompanies.length)}
-          note={
-            String(filteredCompanies.filter((item) => item.status === "Provisioning").length) +
-            " provisioning in range"
-          }
-          href={!customDateError ? directoryHref : undefined}
-        />
-        <Stat
-          label="Active companies"
-          value={String(active)}
-          note={String(trials) + " trial, " + String(suspended) + " suspended"}
-          href={!customDateError ? companyDirectoryHrefFor({ status: "Active" }) : undefined}
-        />
-        <Stat
-          label="Active subscriptions"
-          value={String(activeSubscriptions.length)}
-          note={
-            "Filtered subscription sample · " + String(matchedSubscriptions.length) + " matched"
-          }
-          href={!customDateError ? subscriptionHrefFor("Active") : undefined}
-        />
-        <Stat
-          label="Monthly recurring revenue"
-          value={money.format(mrr)}
-          note="Illustrative active subscriptions, annual term normalized, INR"
-          href={!customDateError ? subscriptionHrefFor("Active") : undefined}
-        />
-        <Stat
-          label="ARR run rate"
-          value={money.format(mrr * 12)}
-          note="Illustrative annualized MRR"
-          href={!customDateError ? subscriptionHrefFor("Active") : undefined}
-        />
+        {(metrics.length ? metrics : [
+          { label: "Registered companies", value: "—", note: loading ? "Loading records" : "No platform data" },
+          { label: "Active companies", value: "—", note: loading ? "Loading records" : "No platform data" },
+          { label: "Active subscriptions", value: "—", note: loading ? "Loading records" : "No platform data" },
+          { label: "Monthly recurring revenue", value: "—", note: loading ? "Loading records" : "No platform data" },
+          { label: "ARR run rate", value: "—", note: loading ? "Loading records" : "No platform data" },
+        ]).map((item) => (
+          <Stat key={item.label} label={item.label} value={item.value} note={item.note} />
+        ))}
       </section>
       <div className="secondary-kpi-strip">
         <div>
-          <span>Trial-to-paid conversion</span>
-          <strong>Unavailable</strong>
-          <small>Historical trial cohorts are not included</small>
+          <span>Active rate</span>
+          <strong>{report ? `${report.rates?.activePercent ?? 0}%` : "—"}</strong>
+          <small>Active tenants divided by registered companies</small>
         </div>
         <div>
-          <span>Subscription churn</span>
-          <strong>Unavailable</strong>
-          <small>Lifecycle history is not included</small>
+          <span>Trial share</span>
+          <strong>{report ? `${report.rates?.trialPercent ?? 0}%` : "—"}</strong>
+          <small>Trial tenants divided by registered companies</small>
         </div>
       </div>
       <div className="dashboard-grid primary-panels">
-        <MiniChart
+        <RevenueChart
           title="Subscription revenue"
-          note="Illustrative subscription plan amounts · INR"
+          note="Active tenants' monthly amount, added from each registration month"
+          series={report?.revenueSeries ?? []}
+          fallback={report?.metrics.monthlyRecurringRevenueMinor ?? 0}
         />
         <section className="panel action-panel">
           <div className="panel-heading">
             <div>
               <h3>Action center</h3>
-              <p>{openActions} items need platform attention</p>
+              <p>{report ? `${report.actions.length} items need platform attention` : "Loading platform actions"}</p>
             </div>
-            <span className="count-badge">{openActions}</span>
+            <span className="count-badge">{report?.actions.length ?? 0}</span>
           </div>
           <div className="action-list">
-            {actions.map((item, index) => (
-              <Link className="action-item" href={item.href} key={item.label}>
+            {(report?.actions.length ? report.actions : [{ label: "No open actions", count: 0 }]).map((item, index) => (
+              <div className="action-item" key={item.label}>
                 <span className={`action-icon action-${index % 5}`}>
-                  <Icon
-                    name={
-                      ["warning", "refresh", "card", "workflow", "message"][index % 5] ?? "grid"
-                    }
-                    size={16}
-                  />
+                  <Icon name={index === 0 ? "warning" : "workflow"} size={16} />
                 </span>
                 <span className="action-copy">
                   <strong>{item.label}</strong>
-                  <small>{item.detail}</small>
+                  <small>{item.count ? `${item.count} matching companies` : "Nothing is waiting in this filter"}</small>
                 </span>
-                <span className="action-count">{index === 0 ? "6d" : index === 2 ? "1" : "›"}</span>
-              </Link>
+                <span className="action-count">{item.count || "—"}</span>
+              </div>
             ))}
           </div>
-          <Link className="text-link" href={directoryHref}>
+          <Link className="text-link" href="/super-admin/companies">
             Open company directory <Icon name="arrow" size={14} />
           </Link>
-        </section>
+          </section>
       </div>
       <div className="dashboard-grid secondary-panels">
         <section className="panel distribution-panel">
@@ -1509,153 +1457,50 @@ function Dashboard({
               <h3>Company lifecycle</h3>
               <p>Current registered tenant state</p>
             </div>
-            <Link href={directoryHref} className="quiet-link">
+            <Link href="/super-admin/companies" className="quiet-link">
               View directory <Icon name="arrow" size={13} />
             </Link>
           </div>
-          <div className="lifecycle-bar">
-            <span style={{ width: `${(active / Math.max(filteredCompanies.length, 1)) * 100}%` }} />
-            <span style={{ width: `${(trials / Math.max(filteredCompanies.length, 1)) * 100}%` }} />
-            <span
-              style={{
-                width: `${(graceAndProvisioning / Math.max(filteredCompanies.length, 1)) * 100}%`,
-              }}
-            />
-            <span
-              style={{ width: `${(suspended / Math.max(filteredCompanies.length, 1)) * 100}%` }}
-            />
-          </div>
-          <div className="distribution-legend">
-            {customDateError ? (
-              <span>
-                Active <b>{active}</b>
-              </span>
-            ) : (
-              <Link href={companyDirectoryHrefFor({ status: "Active" })}>
-                <i className="dot green" />
-                Active <b>{active}</b>
-              </Link>
-            )}
-            {customDateError ? (
-              <span>
-                Trial <b>{trials}</b>
-              </span>
-            ) : (
-              <Link href={companyDirectoryHrefFor({ status: "Trial" })}>
-                <i className="dot blue" />
-                Trial <b>{trials}</b>
-              </Link>
-            )}
-            {customDateError ? (
-              <span>
-                Grace / provisioning <b>{graceAndProvisioning}</b>
-              </span>
-            ) : (
-              <Link href={companyDirectoryStatusesHref(["Grace", "Provisioning"])}>
-                <i className="dot amber" />
-                Grace / provisioning <b>{graceAndProvisioning}</b>
-              </Link>
-            )}
-            {customDateError ? (
-              <span>
-                Suspended <b>{suspended}</b>
-              </span>
-            ) : (
-              <Link href={companyDirectoryHrefFor({ status: "Suspended" })}>
-                <i className="dot red" />
-                Suspended <b>{suspended}</b>
-              </Link>
-            )}
-          </div>
+          <LifecycleBar lifecycle={report?.lifecycle ?? []} />
           <div className="plan-split">
-            {customDateError ? (
-              <div>
-                <span>Starter</span>
-                <b>{filteredCompanies.filter((company) => company.plan === "Starter").length}</b>
+            {["Starter", "Growth", "Business", "Enterprise"].map((name) => (
+              <div key={name}>
+                <span>{name}</span>
+                <b>{report?.planCounts?.find((item) => item.name === name)?.count ?? 0}</b>
                 <small>companies</small>
               </div>
-            ) : (
-              <Link href={companyDirectoryHrefFor({ plan: "Starter" })}>
-                <span>Starter</span>
-                <b>{filteredCompanies.filter((company) => company.plan === "Starter").length}</b>
-                <small>companies</small>
-              </Link>
-            )}
-            {customDateError ? (
-              <div>
-                <span>Growth</span>
-                <b>{filteredCompanies.filter((company) => company.plan === "Growth").length}</b>
-                <small>companies</small>
-              </div>
-            ) : (
-              <Link href={companyDirectoryHrefFor({ plan: "Growth" })}>
-                <span>Growth</span>
-                <b>{filteredCompanies.filter((company) => company.plan === "Growth").length}</b>
-                <small>companies</small>
-              </Link>
-            )}
-            {customDateError ? (
-              <div>
-                <span>Business</span>
-                <b>{filteredCompanies.filter((company) => company.plan === "Business").length}</b>
-                <small>companies</small>
-              </div>
-            ) : (
-              <Link href={companyDirectoryHrefFor({ plan: "Business" })}>
-                <span>Business</span>
-                <b>{filteredCompanies.filter((company) => company.plan === "Business").length}</b>
-                <small>company</small>
-              </Link>
-            )}
-            {customDateError ? (
-              <div>
-                <span>Enterprise</span>
-                <b>{filteredCompanies.filter((company) => company.plan === "Enterprise").length}</b>
-                <small>companies</small>
-              </div>
-            ) : (
-              <Link href={companyDirectoryHrefFor({ plan: "Enterprise" })}>
-                <span>Enterprise</span>
-                <b>{filteredCompanies.filter((company) => company.plan === "Enterprise").length}</b>
-                <small>company</small>
-              </Link>
-            )}
+            ))}
           </div>
         </section>
         <section className="panel health-panel">
           <div className="panel-heading">
             <div>
               <h3>Service availability</h3>
-              <p>Operational telemetry state</p>
+              <p>Live service checks</p>
             </div>
             <Link href="/super-admin/health" className="quiet-link">
               Open health <Icon name="arrow" size={13} />
             </Link>
           </div>
           <div className="health-list">
-            {[
-              "Application & API",
-              "PostgreSQL",
-              "Redis & queues",
-              "Object storage",
-              "Email delivery",
-              "Billing provider",
-            ].map((label) => (
-              <div className="health-row" key={label}>
+            {(signals.services.length
+              ? [
+                  ...signals.services.filter((service) => service.state !== "connected"),
+                  ...signals.services.filter((service) => service.state === "connected"),
+                ].slice(0, 8)
+              : [
+                  { name: "PostgreSQL", state: "not_connected" as const, detail: "Checking the database." },
+                  { name: "Object storage", state: "not_connected" as const, detail: "Checking storage." },
+                  { name: "Email delivery", state: "not_connected" as const, detail: "Checking email." },
+                  { name: "Billing provider", state: "not_connected" as const, detail: "Checking billing." },
+                ]
+            ).map((service) => (
+              <div className="health-row" key={service.name}>
                 <span className="health-symbol">
-                  <Icon
-                    name={
-                      label === "PostgreSQL"
-                        ? "database"
-                        : label === "Redis & queues"
-                          ? "queue"
-                          : "pulse"
-                    }
-                    size={15}
-                  />
+                  <Icon name={service.name === "PostgreSQL" ? "database" : "pulse"} size={15} />
                 </span>
-                <span>{label}</span>
-                <Badge>Monitoring not connected</Badge>
+                <span>{service.name}</span>
+                <Badge>{serviceLabel(service.state)}</Badge>
               </div>
             ))}
           </div>
@@ -1668,7 +1513,7 @@ function Dashboard({
               <h3>Recently registered</h3>
               <p>Company metadata and onboarding lifecycle</p>
             </div>
-            <Link href={directoryHref} className="quiet-link">
+            <Link href="/super-admin/companies" className="quiet-link">
               All companies <Icon name="arrow" size={13} />
             </Link>
           </div>
@@ -1683,39 +1528,26 @@ function Dashboard({
                 </tr>
               </thead>
               <tbody>
-                {filteredCompanies
-                  .slice()
-                  .sort((a, b) => Date.parse(b.registered) - Date.parse(a.registered))
-                  .slice(0, 4)
-                  .map((company) => (
-                    <tr
-                      key={company.id}
-                      onClick={() =>
-                        setDrawer({
-                          id: company.id,
-                          name: company.name,
-                          plan: company.plan,
-                          status: company.status,
-                          owner: company.owner,
-                        })
-                      }
-                    >
-                      <td>
-                        <span className="company-cell">
-                          <span className="company-avatar">{company.name.slice(0, 1)}</span>
-                          <span>
-                            <strong>{company.name}</strong>
-                            <small>{company.id}</small>
-                          </span>
+                {report?.recentlyRegistered.length ? report.recentlyRegistered.slice(0, 4).map((company) => (
+                  <tr key={company.id}>
+                    <td>
+                      <span className="company-cell">
+                        <span className="company-avatar">{company.name.slice(0, 1)}</span>
+                        <span>
+                          <strong>{company.name}</strong>
+                          <small>{company.adminEmail}</small>
                         </span>
-                      </td>
-                      <td>{company.plan}</td>
-                      <td>
-                        <Badge>{company.status}</Badge>
-                      </td>
-                      <td>{company.registered}</td>
-                    </tr>
-                  ))}
+                      </span>
+                    </td>
+                    <td>{company.planName}</td>
+                    <td><Badge>{statusLabel(company.status)}</Badge></td>
+                    <td>{formatDashboardDate(company.createdAt)}</td>
+                  </tr>
+                )) : (
+                  <tr>
+                    <td colSpan={4}>No companies match these filters.</td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -1724,25 +1556,365 @@ function Dashboard({
           <div className="panel-heading">
             <div>
               <h3>Upcoming renewals</h3>
-              <p>Next 30 days · subscription records</p>
+              <p>Next 30 days · stored renewal dates</p>
             </div>
-            <Link href={subscriptionHrefFor(undefined, 30)} className="quiet-link">
+            <Link href="/super-admin/subscriptions" className="quiet-link">
               View subscriptions <Icon name="arrow" size={13} />
             </Link>
           </div>
-          {upcomingRenewals.slice(0, 3).map((item) => (
-            <div className="renewal-row" key={item.id}>
-              <div className="renewal-date">
-                <b>{item.renewal.split(" ")[0]}</b>
-                <small>{item.renewal.split(" ")[1]}</small>
+          {report?.upcomingRenewals.length ? report.upcomingRenewals.slice(0, 3).map((item) => {
+            const renewal = item.renewalAt ? new Date(item.renewalAt) : null;
+            return (
+              <div className="renewal-row" key={item.id}>
+                <div className="renewal-date">
+                  <b>{renewal ? formatIstPart(renewal, "day") : "—"}</b>
+                  <small>{renewal ? formatIstPart(renewal, "month") : ""}</small>
+                </div>
+                <div className="renewal-copy">
+                  <strong>{item.name}</strong>
+                  <small>{item.planName} · {item.adminName}</small>
+                </div>
+                <Badge>{statusLabel(item.status)}</Badge>
               </div>
+            );
+          }) : (
+            <div className="renewal-row">
               <div className="renewal-copy">
-                <strong>{item.company}</strong>
-                <small>
-                  {item.plan} · {item.amount} / {item.interval.toLowerCase()}
-                </small>
+                <strong>No renewals scheduled</strong>
+                <small>The next 30 days have no stored renewal dates.</small>
               </div>
-              <Badge>{item.status}</Badge>
+            </div>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function RevenueChart({
+  title,
+  note,
+  series,
+  fallback,
+}: {
+  title: string;
+  note: string;
+  series: Array<{ label: string; amountMinor: number }>;
+  fallback: number;
+}) {
+  const pointsSource = series.length
+    ? series
+    : ["", "", "", "", "", ""].map(() => ({ label: "", amountMinor: fallback }));
+  const amounts = pointsSource.map((point) => point.amountMinor);
+  const top = Math.max(...amounts, 100);
+  const yFor = (amount: number) => 90 - (amount / top) * 75;
+  const step = amounts.length > 1 ? 156 / (amounts.length - 1) : 0;
+  const points = amounts.map((amount, index) => `${index * step},${yFor(amount)}`).join(" ");
+  const ticks = [top, top * 0.75, top * 0.5, top * 0.25, 0];
+  const moneyTick = (amount: number) =>
+    new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(amount / 100);
+  return (
+    <section className="panel chart-panel">
+      <div className="panel-heading">
+        <div>
+          <h3>{title}</h3>
+          <p>{note}</p>
+        </div>
+      </div>
+      <div className="chart-wrap">
+        <div className="chart-y">
+          {ticks.map((tick) => <span key={tick}>{moneyTick(tick)}</span>)}
+        </div>
+        <svg viewBox="0 0 156 100" preserveAspectRatio="none" role="img" aria-label={`${title} from stored subscription amounts`}>
+          <defs>
+            <linearGradient id="area" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="var(--blue)" stopOpacity=".2" />
+              <stop offset="100%" stopColor="var(--blue)" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path d={`M ${points.replaceAll(" ", " L ")} L 156 100 L 0 100 Z`} fill="url(#area)" />
+          <polyline points={points} fill="none" stroke="var(--blue)" strokeWidth="2.2" vectorEffect="non-scaling-stroke" />
+          <line x1="0" y1="20" x2="156" y2="20" className="grid-line" />
+          <line x1="0" y1="50" x2="156" y2="50" className="grid-line" />
+          <line x1="0" y1="80" x2="156" y2="80" className="grid-line" />
+        </svg>
+      </div>
+      <div className="chart-x">
+        {pointsSource.map((point, index) => <span key={`${point.label}-${index}`}>{point.label}</span>)}
+      </div>
+      <div className="chart-legend">
+        <span><i className="legend-dot blue" /> Subscription revenue</span>
+        <span className="muted">Stored amounts · INR</span>
+      </div>
+    </section>
+  );
+}
+
+function LifecycleBar({ lifecycle }: { lifecycle: Array<{ status: string; count: number }> }) {
+  const count = (status: string) => lifecycle.find((item) => item.status === status)?.count ?? 0;
+  const segments = [
+    { label: "Active", count: count("active"), className: "green" },
+    { label: "Trial", count: count("trial"), className: "blue" },
+    { label: "Setting up", count: count("provisioning"), className: "amber" },
+    { label: "Past due", count: count("grace"), className: "violet" },
+    { label: "Suspended", count: count("suspended"), className: "red" },
+  ];
+  const total = Math.max(segments.reduce((sum, segment) => sum + segment.count, 0), 1);
+  return (
+    <>
+      <div className="lifecycle-bar" aria-hidden="true">
+        {segments.map((segment) => (
+          <span key={segment.label} style={{ width: `${(segment.count / total) * 100}%` }} />
+        ))}
+      </div>
+      <div className="distribution-legend">
+        {segments.map((segment) => (
+          <span key={segment.label}>
+            <i className={`dot ${segment.className}`} />
+            {segment.label} <b>{segment.count}</b>
+          </span>
+        ))}
+      </div>
+    </>
+  );
+}
+
+const platformTimeZone = "Asia/Kolkata";
+
+function formatDashboardDate(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: platformTimeZone }).format(date);
+}
+
+function formatIstPart(date: Date, part: "day" | "month") {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: platformTimeZone,
+    ...(part === "day" ? { day: "numeric" } : { month: "short" }),
+  }).format(date);
+}
+
+function statusLabel(status: string) {
+  return status.slice(0, 1).toUpperCase() + status.slice(1);
+}
+
+function serviceLabel(state: "connected" | "not_connected" | "down") {
+  if (state === "connected") return "Healthy";
+  if (state === "down") return "Down";
+  return "Degraded";
+}
+
+function registrationRange(period: string) {
+  const today = istDate(0);
+  if (period === "Today") return { from: today, to: today };
+  if (period === "Last 7 days") return { from: istDate(-6), to: today };
+  if (period === "Last 30 days") return { from: istDate(-29), to: today };
+  if (period === "Last 90 days") return { from: istDate(-89), to: today };
+  if (period === "This year") return { from: `${today.slice(0, 4)}-01-01`, to: today };
+  return { from: "", to: "" };
+}
+
+function istDate(offsetDays: number) {
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: platformTimeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const [year, month, day] = today.split("-").map(Number);
+  if (year === undefined || month === undefined || day === undefined) return today;
+  return new Date(Date.UTC(year, month - 1, day + offsetDays)).toISOString().slice(0, 10);
+}
+
+function Analytics() {
+  const [period, setPeriod] = useState("All time");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [plan, setPlan] = useState("All plans");
+  const [lifecycle, setLifecycle] = useState("All statuses");
+  const [interval, setInterval] = useState("All intervals");
+  const [cohort, setCohort] = useState("All cohorts");
+  const [report, setReport] = useState<DashboardReport | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const invalidDates = period === "Custom" && Boolean(from) && Boolean(to) && from > to;
+  const money = (amount: number) =>
+    new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(amount / 100);
+
+  useEffect(() => {
+    if (invalidDates) return;
+    const controller = new AbortController();
+    const params = new URLSearchParams();
+    const range = period === "Custom" ? { from, to } : registrationRange(period);
+    if (range.from) params.set("from", range.from);
+    if (range.to) params.set("to", range.to);
+    if (plan !== "All plans") params.set("plan", plan);
+    if (lifecycle !== "All statuses") params.set("lifecycle", lifecycle.toLowerCase());
+    if (interval === "Monthly") params.set("interval", "monthly");
+    if (interval === "Annual") params.set("interval", "annual");
+    if (cohort === "Trial") params.set("cohort", "trial");
+    if (cohort === "Non-trial") params.set("cohort", "non-trial");
+    setLoading(true);
+    fetch(`/api/platform/dashboard?${params.toString()}`, { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        const body = (await response.json()) as DashboardReport & { message?: string };
+        if (!response.ok) throw new Error(body.message ?? "Unable to load analytics.");
+        setReport(body);
+        setError("");
+      })
+      .catch((reason: unknown) => {
+        if (reason instanceof DOMException && reason.name === "AbortError") return;
+        setReport(null);
+        setError(reason instanceof Error ? reason.message : "Unable to load analytics.");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [cohort, from, interval, invalidDates, lifecycle, period, plan, to]);
+
+  const plans = report?.planRevenue ?? [
+    { name: "Starter", count: 0, amountMinor: 0 },
+    { name: "Growth", count: 0, amountMinor: 0 },
+    { name: "Business", count: 0, amountMinor: 0 },
+    { name: "Enterprise", count: 0, amountMinor: 0 },
+  ];
+  const maxPlanAmount = Math.max(...plans.map((item) => item.amountMinor), 1);
+  const exportSummary = () => {
+    if (!report) return;
+    const lines = [
+      ["Metric", "Value"],
+      ["New company registrations", String(report.metrics.registeredCompanies)],
+      ["Active subscriptions", String(report.metrics.activeSubscriptions)],
+      ["Monthly recurring revenue (paise)", String(report.metrics.monthlyRecurringRevenueMinor)],
+      ["Renewals due in 30 days", String(report.renewalsDue ?? 0)],
+      ["Plan", "Companies", "Active monthly amount (paise)"],
+      ...plans.map((item) => [item.name, String(item.count), String(item.amountMinor)]),
+    ];
+    const csv = lines.map((line) => line.map((value) => `"${value.replaceAll('"', '""')}"`).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "platform-analytics.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <main className="page-content">
+      <PageHeading
+        eyebrow="OVERVIEW / BUSINESS INTELLIGENCE"
+        title="Platform analytics"
+        description="Registration, subscription, and plan figures calculated from stored tenants."
+      />
+      <div className="toolbar analytics-filters" role="group" aria-label="Analytics filters">
+        <label>
+          <span className="filter-label">Registration period</span>
+          <select aria-label="Registration period" value={period} onChange={(event) => setPeriod(event.target.value)}>
+            {["All time", "Today", "Last 7 days", "Last 30 days", "Last 90 days", "This year", "Custom"].map((value) => <option key={value}>{value}</option>)}
+          </select>
+        </label>
+        {period === "Custom" && (
+          <div className="dashboard-custom-dates">
+            <label>
+              <span className="filter-label">From</span>
+              <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
+            </label>
+            <label>
+              <span className="filter-label">To</span>
+              <input type="date" value={to} onChange={(event) => setTo(event.target.value)} />
+            </label>
+      </div>
+        )}
+        <label>
+          <span className="filter-label">Plan</span>
+          <select aria-label="Plan" value={plan} onChange={(event) => setPlan(event.target.value)}>
+            <option>All plans</option>
+            {(report?.availablePlans ?? []).map((value) => <option key={value}>{value}</option>)}
+          </select>
+        </label>
+        <label>
+          <span className="filter-label">Lifecycle</span>
+          <select aria-label="Lifecycle" value={lifecycle} onChange={(event) => setLifecycle(event.target.value)}>
+            {[
+              { label: "All lifecycles", value: "All statuses" },
+              { label: "Active", value: "Active" },
+              { label: "Trial", value: "Trial" },
+              { label: "Setting up", value: "Provisioning" },
+              { label: "Past due", value: "Grace" },
+              { label: "Suspended", value: "Suspended" },
+            ].map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        </label>
+        <label>
+          <span className="filter-label">Billing interval</span>
+          <select aria-label="Billing interval" value={interval} onChange={(event) => setInterval(event.target.value)}>
+            {["All intervals", "Monthly", "Annual"].map((value) => <option key={value}>{value}</option>)}
+          </select>
+        </label>
+        <label>
+          <span className="filter-label">Cohort</span>
+          <select aria-label="Cohort" value={cohort} onChange={(event) => setCohort(event.target.value)}>
+            {["All cohorts", "Trial", "Non-trial"].map((value) => <option key={value}>{value}</option>)}
+          </select>
+        </label>
+        <div className="analytics-filter-actions">
+          <button className="secondary-button" type="button" onClick={() => { setPeriod("All time"); setFrom(""); setTo(""); setPlan("All plans"); setLifecycle("All statuses"); setInterval("All intervals"); setCohort("All cohorts"); }}>Clear filters</button>
+          <button className="secondary-button" type="button" disabled={!report} onClick={exportSummary}><Icon name="download" size={15} /> Export summary</button>
+        </div>
+      </div>
+      {invalidDates && <p className="filter-error" role="alert">Start date must not be after end date.</p>}
+      {error && <p className="filter-error" role="alert">{error}</p>}
+      <p className="muted-note">{loading ? "Loading tenant analytics…" : "Figures are calculated from stored tenants using IST dates. Trial changes and cancellations are not recorded, so those rates stay at zero."}</p>
+      <section className="stats-grid analytics-stats" aria-label="Platform analytics metrics">
+        <Stat label="New company registrations" value={report ? String(report.metrics.registeredCompanies) : "—"} note="Tenants created in the selected period" />
+        <Stat label="Active subscriptions" value={report ? String(report.metrics.activeSubscriptions) : "—"} note="Tenants whose status is active" />
+        <Stat label="Monthly recurring revenue" value={report ? money(report.metrics.monthlyRecurringRevenueMinor) : "—"} note="Sum of active tenants' monthly plan amounts" />
+        <Stat label="Trial conversion" value={report ? "0" : "—"} note="No trial-to-active changes are stored" />
+        <Stat label="Monthly churn" value={report ? "0" : "—"} note="No cancellation events are stored" />
+        <Stat label="Renewal performance" value={report ? String(report.renewalsDue ?? 0) : "—"} note="Renewals dated in the next 30 days" />
+      </section>
+      <div className="dashboard-grid analytics-panels">
+        <RevenueChart
+          title="Subscription revenue trend"
+          note="Active monthly amount added from each registration month"
+          series={report?.revenueSeries ?? []}
+          fallback={report?.metrics.monthlyRecurringRevenueMinor ?? 0}
+        />
+        <CountChart
+          title="Company acquisition"
+          note="New tenants registered in each month"
+          series={report?.acquisitionSeries ?? []}
+        />
+        <section className="panel">
+          <div className="panel-heading">
+            <div>
+              <h3>Adoption by subscription plan</h3>
+              <p>Stored tenants on each plan</p>
+            </div>
+          </div>
+          <div className="plan-split">
+            {plans.map((item) => (
+              <div key={item.name}>
+                <span>{item.name}</span>
+                <b>{item.count}</b>
+                <small>companies</small>
+              </div>
+            ))}
+          </div>
+          </section>
+        <section className="panel">
+          <div className="panel-heading">
+            <div>
+              <h3>Revenue by plan</h3>
+              <p>Active monthly amount stored for each plan</p>
+            </div>
+          </div>
+          {plans.map((item) => (
+            <div className="usage-track-row" key={item.name}>
+              <span>{item.name}</span>
+              <div className="usage-track"><i style={{ width: `${(item.amountMinor / maxPlanAmount) * 100}%` }} /></div>
+              <b>{money(item.amountMinor)}</b>
             </div>
           ))}
         </section>
@@ -1751,388 +1923,34 @@ function Dashboard({
   );
 }
 
-function Analytics() {
-  const [period, setPeriod] = useState("Last 30 days");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
-  const [planFilter, setPlanFilter] = useState("All plans");
-  const [lifecycleFilter, setLifecycleFilter] = useState("All lifecycles");
-  const [intervalFilter, setIntervalFilter] = useState("All intervals");
-  const [cohortFilter, setCohortFilter] = useState("All cohorts");
-  const analyticsFilterState = {
-    period,
-    dateFrom,
-    dateTo,
-    planFilter,
-    lifecycleFilter,
-    intervalFilter,
-    cohortFilter,
-  };
-  const syncAnalyticsFilters = (next: typeof analyticsFilterState, push: boolean) => {
-    setPeriod(next.period);
-    setDateFrom(next.dateFrom);
-    setDateTo(next.dateTo);
-    setPlanFilter(next.planFilter);
-    setLifecycleFilter(next.lifecycleFilter);
-    setIntervalFilter(next.intervalFilter);
-    setCohortFilter(next.cohortFilter);
-    const params = new URLSearchParams();
-    if (next.period !== "Last 30 days") params.set("period", next.period);
-    if (next.planFilter !== "All plans") params.set("plan", next.planFilter);
-    if (next.lifecycleFilter !== "All lifecycles") params.set("lifecycle", next.lifecycleFilter);
-    if (next.intervalFilter !== "All intervals") params.set("interval", next.intervalFilter);
-    if (next.cohortFilter !== "All cohorts") params.set("cohort", next.cohortFilter);
-    if (next.period === "Custom" && next.dateFrom) params.set("from", next.dateFrom);
-    if (next.period === "Custom" && next.dateTo) params.set("to", next.dateTo);
-    const url = window.location.pathname + (params.size ? "?" + params.toString() : "");
-    window.history[push ? "pushState" : "replaceState"](
-      { ...window.history.state, analyticsFilters: true },
-      "",
-      url,
-    );
-  };
-  const changeAnalyticsFilter = (
-    key: keyof typeof analyticsFilterState,
-    value: string,
-    push = true,
-  ) => {
-    syncAnalyticsFilters({ ...analyticsFilterState, [key]: value }, push);
-  };
-  useEffect(() => {
-    const restore = () => {
-      const params = new URLSearchParams(window.location.search);
-      const periods = [
-        "Today",
-        "Yesterday",
-        "Last 7 days",
-        "Last 30 days",
-        "Last 90 days",
-        "This month",
-        "Last month",
-        "This quarter",
-        "This year",
-        "Custom",
-      ];
-      const plan = params.get("plan");
-      const lifecycle = params.get("lifecycle");
-      const interval = params.get("interval");
-      const cohort = params.get("cohort");
-      const validDate = (value: string | null) =>
-        value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? value : "";
-      syncAnalyticsFilters(
-        {
-          period: periods.includes(params.get("period") ?? "")
-            ? params.get("period")!
-            : "Last 30 days",
-          dateFrom: validDate(params.get("from")),
-          dateTo: validDate(params.get("to")),
-          planFilter: plans.some((item) => item.name === plan) ? plan! : "All plans",
-          lifecycleFilter: companies.some((item) => item.status === lifecycle)
-            ? lifecycle!
-            : "All lifecycles",
-          intervalFilter: ["Monthly", "Annual"].includes(interval ?? "")
-            ? interval!
-            : "All intervals",
-          cohortFilter: ["Trial", "Non-trial"].includes(cohort ?? "") ? cohort! : "All cohorts",
-        },
-        false,
-      );
-    };
-    restore();
-    window.addEventListener("popstate", restore);
-    return () => window.removeEventListener("popstate", restore);
-  }, []);
-  const today = new Date();
-  const dayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const dayEnd = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
-  const ranges: Record<string, [number, number]> = {
-    Today: [dayStart.getTime(), dayEnd.getTime() - 1],
-    Yesterday: [dayStart.getTime() - 86_400_000, dayStart.getTime() - 1],
-    "Last 7 days": [dayStart.getTime() - 6 * 86_400_000, dayEnd.getTime() - 1],
-    "Last 30 days": [dayStart.getTime() - 29 * 86_400_000, dayEnd.getTime() - 1],
-    "Last 90 days": [dayStart.getTime() - 89 * 86_400_000, dayEnd.getTime() - 1],
-    "This month": [
-      new Date(today.getFullYear(), today.getMonth(), 1).getTime(),
-      dayEnd.getTime() - 1,
-    ],
-    "Last month": [
-      new Date(today.getFullYear(), today.getMonth() - 1, 1).getTime(),
-      new Date(today.getFullYear(), today.getMonth(), 1).getTime() - 1,
-    ],
-    "This quarter": [
-      new Date(today.getFullYear(), Math.floor(today.getMonth() / 3) * 3, 1).getTime(),
-      dayEnd.getTime() - 1,
-    ],
-    "This year": [new Date(today.getFullYear(), 0, 1).getTime(), dayEnd.getTime() - 1],
-  };
-  const dateBounds =
-    period === "Custom"
-      ? [
-          dateFrom ? Date.parse(dateFrom) : Number.NEGATIVE_INFINITY,
-          dateTo ? Date.parse(dateTo) + 86_399_999 : Number.POSITIVE_INFINITY,
-        ]
-      : (ranges[period] ?? [Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY]);
-  const invalidDateRange = period === "Custom" && dateFrom && dateTo && dateFrom > dateTo;
-  const registered = companies.filter((company) => {
-    const registeredAt = Date.parse(company.registered);
-    return (
-      (planFilter === "All plans" || company.plan === planFilter) &&
-      (lifecycleFilter === "All lifecycles" || company.status === lifecycleFilter) &&
-      !Number.isNaN(registeredAt) &&
-      registeredAt >= dateBounds[0]! &&
-      registeredAt <= dateBounds[1]!
-    );
-  });
-  const registeredCompanyIds = new Set<string>(registered.map((company) => company.id));
-  const registeredCompanyNames = new Set<string>(registered.map((company) => company.name));
-  const selectedSubscriptions = subscriptions.filter(
-    (subscription) =>
-      registeredCompanyNames.has(subscription.company) &&
-      (intervalFilter === "All intervals" || subscription.interval === intervalFilter) &&
-      (cohortFilter === "All cohorts" ||
-        (cohortFilter === "Trial"
-          ? subscription.status === "Trial"
-          : subscription.status !== "Trial")),
-  );
-  const activeSubscriptions = selectedSubscriptions.filter(
-    (subscription) => subscription.status === "Active",
-  );
-  const monthlyRecurringRevenue = activeSubscriptions.reduce((sum, subscription) => {
-    const amount = Number(subscription.amount.replace(/[^\d.]/g, ""));
-    return sum + (subscription.interval === "Annual" ? amount / 12 : amount);
-  }, 0);
-  const money = (amount: number) =>
-    new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      maximumFractionDigits: 0,
-    }).format(amount);
-  const selectedUsage = sections.usage!.rows.filter(
-    (row) =>
-      registeredCompanyIds.has(row.id) && (planFilter === "All plans" || row.plan === planFilter),
-  );
-  const sumUsage = (key: string, unit: string) => {
-    const total = selectedUsage.reduce((sum, row) => {
-      const rawValue = (row[key] ?? "0").split("/")[0]?.trim() ?? "0";
-      const raw = Number.parseFloat(rawValue);
-      return sum + (/[kK]/.test(rawValue) ? raw * 1000 : raw);
-    }, 0);
-    return unit === "GB"
-      ? `${total.toFixed(1)} GB`
-      : unit === "k"
-        ? `${(total / 1000).toFixed(1)}k`
-        : String(total);
-  };
-  const exportSummary = () => {
-    const values = [
-      ["Metric", "Value"],
-      ["Reporting period", period],
-      ["Plan filter", planFilter],
-      ["Company lifecycle", lifecycleFilter],
-      ["Billing interval", intervalFilter],
-      ["Subscription cohort", cohortFilter],
-      ["New registrations", String(registered.length)],
-      ["Active subscriptions", String(activeSubscriptions.length)],
-      ["Illustrative MRR (INR)", money(monthlyRecurringRevenue)],
-      ["Storage", sumUsage("storage", "GB")],
-      ["Email usage", sumUsage("email", "k")],
-      ["API usage", sumUsage("api", "k")],
-    ];
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(
-      new Blob([values.map((row) => row.map(csvCell).join(",")).join("\n")], {
-        type: "text/csv;charset=utf-8",
-      }),
-    );
-    link.download = "platform-analytics-demo.csv";
-    link.click();
-    URL.revokeObjectURL(link.href);
-  };
+function CountChart({ title, note, series }: { title: string; note: string; series: Array<{ label: string; count: number }> }) {
+  const counts = series.length ? series : [{ label: "", count: 0 }];
+  const top = Math.max(...counts.map((item) => item.count), 1);
+  const step = counts.length > 1 ? 156 / (counts.length - 1) : 0;
+  const points = counts.map((item, index) => `${index * step},${90 - (item.count / top) * 75}`).join(" ");
   return (
-    <main className="page-content">
-      <PageHeading
-        eyebrow="OVERVIEW / BUSINESS INTELLIGENCE"
-        title="Platform analytics"
-        description="Aggregate platform acquisition, subscription and usage indicators. Tenant customer revenue is excluded."
-      />
-      <div className="toolbar analytics-filters">
-        <span className="filter-label">Registration period</span>
-        <select
-          aria-label="Registration period"
-          value={period}
-          onChange={(event) => changeAnalyticsFilter("period", event.target.value)}
-        >
-          <option>Today</option>
-          <option>Yesterday</option>
-          <option>Last 7 days</option>
-          <option>Last 30 days</option>
-          <option>Last 90 days</option>
-          <option>This month</option>
-          <option>Last month</option>
-          <option>This quarter</option>
-          <option>This year</option>
-          <option>Custom</option>
-        </select>
-        {period === "Custom" && (
-          <div className="dashboard-custom-dates">
-            <label>
-              From
-              <input
-                type="date"
-                value={dateFrom}
-                onChange={(event) => changeAnalyticsFilter("dateFrom", event.target.value, false)}
-              />
-            </label>
-            <label>
-              To
-              <input
-                type="date"
-                value={dateTo}
-                onChange={(event) => changeAnalyticsFilter("dateTo", event.target.value, false)}
-              />
-            </label>
-          </div>
-        )}
-        <span className="filter-label">Plan</span>
-        <select
-          aria-label="Filter by plan"
-          value={planFilter}
-          onChange={(event) => changeAnalyticsFilter("planFilter", event.target.value)}
-        >
-          <option>All plans</option>
-          {plans.map((plan) => (
-            <option key={plan.id}>{plan.name}</option>
-          ))}
-        </select>
-        <span className="filter-label">Lifecycle</span>
-        <select
-          aria-label="Filter registrations by company lifecycle"
-          value={lifecycleFilter}
-          onChange={(event) => changeAnalyticsFilter("lifecycleFilter", event.target.value)}
-        >
-          <option>All lifecycles</option>
-          {[...new Set(companies.map((company) => company.status))].map((status) => (
-            <option key={status}>{status}</option>
-          ))}
-        </select>
-        <span className="filter-label">Billing interval</span>
-        <select
-          aria-label="Filter by billing interval"
-          value={intervalFilter}
-          onChange={(event) => changeAnalyticsFilter("intervalFilter", event.target.value)}
-        >
-          <option>All intervals</option>
-          <option>Monthly</option>
-          <option>Annual</option>
-        </select>
-        <span className="filter-label">Cohort</span>
-        <select
-          aria-label="Filter by subscription cohort"
-          value={cohortFilter}
-          onChange={(event) => changeAnalyticsFilter("cohortFilter", event.target.value)}
-        >
-          <option>All cohorts</option>
-          <option>Trial</option>
-          <option>Non-trial</option>
-        </select>
-        <span className="currency-chip">INR only</span>
-        {invalidDateRange && (
-          <span className="filter-error" role="alert">
-            Start date must not be after end date.
-          </span>
-        )}
-        <button className="secondary-button" onClick={exportSummary}>
-          <Icon name="download" size={15} /> Export summary
-        </button>
+    <section className="panel chart-panel">
+      <div className="panel-heading">
+        <div>
+          <h3>{title}</h3>
+          <p>{note}</p>
+        </div>
       </div>
-      <div className="stats-grid analytics-stats">
-        <Stat
-          label="New company registrations"
-          value={String(registered.length)}
-          note={`${period} · demo records`}
-        />
-        <Stat
-          label="Active subscriptions"
-          value={String(activeSubscriptions.length)}
-          note={`${planFilter} · ${intervalFilter} · ${cohortFilter} cohort`}
-        />
-        <Stat
-          label="MRR (illustrative)"
-          value={money(monthlyRecurringRevenue)}
-          note="Annual subscriptions normalized · INR"
-        />
-        <Stat label="Trial conversion" value="—" note="Historical cohort data unavailable" />
-        <Stat label="Monthly churn" value="—" note="Lifecycle history unavailable" />
-        <Stat label="Renewal performance" value="—" note="Renewal outcomes unavailable" />
+      <div className="chart-wrap">
+        <div className="chart-y">
+          {[top, Math.round(top * 0.75), Math.round(top * 0.5), Math.round(top * 0.25), 0].map((tick) => <span key={tick}>{tick}</span>)}
+        </div>
+        <svg viewBox="0 0 156 100" preserveAspectRatio="none" role="img" aria-label={title}>
+          <polyline points={points} fill="none" stroke="var(--blue)" strokeWidth="2.2" vectorEffect="non-scaling-stroke" />
+          <line x1="0" y1="20" x2="156" y2="20" className="grid-line" />
+          <line x1="0" y1="50" x2="156" y2="50" className="grid-line" />
+          <line x1="0" y1="80" x2="156" y2="80" className="grid-line" />
+        </svg>
       </div>
-      <div className="dashboard-grid analytics-panels">
-        <MiniChart
-          title="Subscription revenue trend"
-          note="Static illustrative series; not recalculated by filters"
-        />
-        <MiniChart
-          title="Company acquisition"
-          note="Static illustrative series; not live registration telemetry"
-        />
+      <div className="chart-x">
+        {counts.map((item, index) => <span key={`${item.label}-${index}`}>{item.label}</span>)}
       </div>
-      <div className="dashboard-grid secondary-panels">
-        <section className="panel">
-          <div className="panel-heading">
-            <div>
-              <h3>Adoption by subscription plan</h3>
-              <p>
-                {planFilter === "All plans"
-                  ? "Companies across demo plans"
-                  : `Selected plan · ${planFilter}`}
-              </p>
-            </div>
-          </div>
-          {plans
-            .filter((plan) => planFilter === "All plans" || plan.name === planFilter)
-            .map((plan) => {
-              const count = registered.filter((company) => company.plan === plan.name).length;
-              const share = registered.length ? (count / registered.length) * 100 : 0;
-              return (
-                <div className="usage-track-row" key={plan.id}>
-                  <span>{plan.name}</span>
-                  <div className="usage-track">
-                    <i style={{ width: `${share}%` }} />
-                  </div>
-                  <b>{count} companies</b>
-                </div>
-              );
-            })}
-        </section>
-        <section className="panel">
-          <div className="panel-heading">
-            <div>
-              <h3>Operational consumption</h3>
-              <p>
-                {planFilter === "All plans"
-                  ? "Authorized aggregate usage estimates"
-                  : `Filtered to ${planFilter}`}
-              </p>
-            </div>
-          </div>
-          <div className="metric-lines">
-            {[
-              ["Storage", sumUsage("storage", "GB")],
-              ["Email sent", sumUsage("email", "k")],
-              ["API requests", sumUsage("api", "k")],
-            ].map(([label, value]) => (
-              <div key={label}>
-                <span>{label}</span>
-                <strong>{value}</strong>
-              </div>
-            ))}
-          </div>
-          <p className="muted-note">
-            Totals are sample tenant summaries. Trial conversion, churn and renewal outcomes require
-            historical events not in the demo data.
-          </p>
-        </section>
-      </div>
-    </main>
+    </section>
   );
 }
 
@@ -2279,19 +2097,153 @@ function SectionPage({
 }: SectionProps) {
   const isSettings = slug[0] === "settings";
   const isCompanies = slug[0] === "companies";
-  const [customSettings, setCustomSettings] = useState<PlatformRow[]>([]);
-  const [settingsStorageReady, setSettingsStorageReady] = useState(false);
-  const [settingDialogOpen, setSettingDialogOpen] = useState(false);
-  const [tenantPreviews, setTenantPreviews] = useState<PlatformRow[]>([]);
+  const isUsage = slug[0] === "usage";
+  const isProvisioning = slug[0] === "provisioning";
+  const isIdentities = slug[0] === "identities";
+  const isModules = slug[0] === "modules";
+  const isPlans = slug[0] === "plans";
+  const isSubscriptions = slug[0] === "subscriptions";
+  const isBilling = slug[0] === "billing";
+  const isPayments = slug[0] === "payments";
+  const isHealth = slug[0] === "health";
+  const isBackups = slug[0] === "backups";
+  const isTickets = slug[0] === "tickets";
+  const isAnnouncements = slug[0] === "announcements";
+  const isAdministrators = slug[0] === "administrators";
+  const isAudit = slug[0] === "audit";
+  const hideRowSelection = isModules || isPlans;
+  const isLiveTable =
+    isCompanies ||
+    isUsage ||
+    isProvisioning ||
+    isIdentities ||
+    isPlans ||
+    isSubscriptions ||
+    isBilling ||
+    isPayments ||
+    isHealth ||
+    isBackups ||
+    isTickets ||
+    isAnnouncements ||
+    isAdministrators ||
+    isAudit;
+  const invoiceActions = useInvoiceActions(setToast);
+  const [directoryRows, setDirectoryRows] = useState<PlatformRow[]>([]);
+  const [directoryState, setDirectoryState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [directoryError, setDirectoryError] = useState("");
   const [tenantDialogOpen, setTenantDialogOpen] = useState(false);
+  const [planDialog, setPlanDialog] = useState<"create" | "edit" | null>(null);
+  const [planDeleteRow, setPlanDeleteRow] = useState<PlatformRow | null>(null);
+  const [editingPlan, setEditingPlan] = useState<PlatformRow | null>(null);
+  const [planCatalog, setPlanCatalog] = useState<PlatformPlan[]>([]);
+  const [planTenants, setPlanTenants] = useState<
+    Array<{ id: string; name: string; slug: string; plan: string }>
+  >([]);
+  const [modulesTenantId, setModulesTenantId] = useState("");
+  const [modulesAssignment, setModulesAssignment] = useState<TenantModuleAccessAssignment | null>(
+    null,
+  );
+  const [modulesAccessLoading, setModulesAccessLoading] = useState(false);
+  const [billingTenants, setBillingTenants] = useState<TenantBillingLookupOption[]>([]);
+  const [selectedBillingTenantId, setSelectedBillingTenantId] = useState("");
+  const [backupSummary, setBackupSummary] = useState<PlatformBackupSummary | null>(null);
+  const [backupPolicy, setBackupPolicy] = useState<PlatformBackupPolicy>({
+    schedule: "Daily 02:00 IST",
+    retentionDays: 30,
+    rpoHours: 24,
+    rtoHours: 4,
+  });
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [restoreRequestId, setRestoreRequestId] = useState<string | null>(null);
+  const [restoreConfirmation, setRestoreConfirmation] = useState("");
+  const [ticketRecords, setTicketRecords] = useState<PlatformSupportTicket[]>([]);
+  const [ticketTenants, setTicketTenants] = useState<TicketTenantOption[]>([]);
+  const [ticketDialogOpen, setTicketDialogOpen] = useState(false);
+  const [announcementRecords, setAnnouncementRecords] = useState<PlatformAnnouncement[]>([]);
+  const [announcementTenants, setAnnouncementTenants] = useState<AnnouncementTenantOption[]>([]);
+  const [announcementPlans, setAnnouncementPlans] = useState<PlatformPlan[]>([]);
+  const [announcementDialogOpen, setAnnouncementDialogOpen] = useState(false);
+  const [administratorRecords, setAdministratorRecords] = useState<PlatformAdministrator[]>([]);
+  const [administratorRoles, setAdministratorRoles] = useState<AdministratorRoleCard[]>([]);
+  const [administratorViewer, setAdministratorViewer] = useState<AdministratorViewer>({
+    id: null,
+    role: null,
+    canWrite: false,
+    canManageAdministrators: false,
+  });
+  const [administratorDialogOpen, setAdministratorDialogOpen] = useState(false);
+  const router = useRouter();
+  const usesLiveDirectory =
+    isCompanies ||
+    isUsage ||
+    isProvisioning ||
+    isIdentities ||
+    isModules ||
+    isPlans ||
+    isSubscriptions ||
+    isBilling ||
+    isPayments ||
+    isHealth ||
+    isBackups ||
+    isTickets ||
+    isAnnouncements ||
+    isAdministrators ||
+    isAudit;
   const section = useMemo(
     () =>
-      isSettings
-        ? { ...baseSection, rows: [...customSettings, ...baseSection.rows] }
-        : isCompanies
-          ? { ...baseSection, rows: [...tenantPreviews, ...baseSection.rows] }
+      isCompanies ||
+            isUsage ||
+            isProvisioning ||
+            isIdentities ||
+            isPlans ||
+            isSubscriptions ||
+            isBilling ||
+            isPayments ||
+            isHealth ||
+            isBackups ||
+            isTickets ||
+            isAnnouncements ||
+            isAdministrators ||
+            isAudit
+          ? {
+              ...baseSection,
+              rows:
+                (isBilling || isPayments || isUsage) && selectedBillingTenantId
+                  ? directoryRows.filter((row) => row.companyId === selectedBillingTenantId)
+                  : directoryRows,
+            }
+          : isModules
+            ? {
+                ...baseSection,
+                rows:
+                  modulesTenantId && !modulesAccessLoading
+                    ? moduleCatalogRows(modulesAssignment)
+                    : [],
+              }
           : baseSection,
-    [baseSection, customSettings, isCompanies, isSettings, tenantPreviews],
+    [
+      baseSection,
+      directoryRows,
+      isCompanies,
+      isIdentities,
+      isModules,
+      isBilling,
+      isHealth,
+      isBackups,
+      isTickets,
+      isAnnouncements,
+      isAdministrators,
+      isAudit,
+      isPayments,
+      isPlans,
+      isProvisioning,
+      isSubscriptions,
+      isUsage,
+      modulesAccessLoading,
+      modulesAssignment,
+      modulesTenantId,
+      selectedBillingTenantId,
+    ],
   );
   const schema = filterSchemas[slug[0] ?? ""] ?? { fields: [], quickFields: [], searchFields: [] };
   const columnKeys = useMemo(
@@ -2302,13 +2254,14 @@ function SectionPage({
   const [appliedQuery, setAppliedQuery] = useState("");
   const [quickFilters, setQuickFilters] = useState<Record<string, string>>({});
   const [groups, setGroups] = useState<FilterGroup[]>([]);
-  const [filterOpen, setFilterOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
   const [sort, setSort] = useState<TableSort[]>([]);
   const [visible, setVisible] = useState<string[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [columnOpen, setColumnOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [rowMenuId, setRowMenuId] = useState<string | null>(null);
   const [savedViews, setSavedViews] = useState<SavedSectionView[]>([]);
   const [selectedView, setSelectedView] = useState("");
   const [selectedPreset, setSelectedPreset] = useState("");
@@ -2325,24 +2278,554 @@ function SectionPage({
     page: 1,
   });
 
-  useEffect(() => {
-    if (!isSettings) return;
-    try {
-      setCustomSettings(parsePlatformSettings(localStorage.getItem(platformSettingsStorageKey)));
-    } catch {
-      setCustomSettings([]);
+  const loadDirectory = async (showLoading = true) => {
+    if (showLoading) {
+      setDirectoryState("loading");
+      setDirectoryError("");
     }
-    setSettingsStorageReady(true);
-  }, [isSettings]);
+    try {
+      if (isAudit) {
+        const response = await fetch("/api/platform/audit", { cache: "no-store" });
+        if (response.status === 401) {
+          window.location.replace("/login");
+          return;
+        }
+        const body: unknown = await response.json();
+        if (!response.ok) {
+          const message =
+            body && typeof body === "object" && "message" in body && typeof body.message === "string"
+              ? body.message
+              : "Audit logs are unavailable.";
+          throw new Error(message);
+        }
+        const events = parsePlatformAuditDirectoryList(body);
+        if (!events) throw new Error("Audit logs are unavailable.");
+        setDirectoryRows(events.map(auditDirectoryRow));
+        setDirectoryState("ready");
+        return;
+      }
+      if (isAdministrators) {
+        const response = await fetch("/api/platform/administrators", { cache: "no-store" });
+        if (response.status === 401) {
+          window.location.replace("/login");
+          return;
+        }
+        const body: unknown = await response.json();
+        if (!response.ok) {
+          const message =
+            body && typeof body === "object" && "message" in body && typeof body.message === "string"
+              ? body.message
+              : "Administrators are unavailable.";
+          throw new Error(message);
+        }
+        const administrators = parsePlatformAdministratorList(body);
+        if (!administrators) throw new Error("Administrators are unavailable.");
+        setAdministratorRecords(administrators);
+        setAdministratorRoles(parseAdministratorRoles(body));
+        setAdministratorViewer(parseAdministratorViewer(body));
+        setDirectoryRows(administrators.map(administratorDirectoryRow));
+        setDirectoryState("ready");
+        return;
+      }
+      if (isAnnouncements) {
+        const [announcementsResponse, tenantsResponse, plansResponse] = await Promise.all([
+          fetch("/api/platform/announcements", { cache: "no-store" }),
+          fetch("/api/platform/tenants", { cache: "no-store" }),
+          fetch("/api/platform/plans", { cache: "no-store" }),
+        ]);
+        if (
+          announcementsResponse.status === 401 ||
+          tenantsResponse.status === 401 ||
+          plansResponse.status === 401
+        ) {
+          window.location.replace("/login");
+          return;
+        }
+        const announcementsBody: unknown = await announcementsResponse.json();
+        const tenantsBody: unknown = await tenantsResponse.json();
+        const plansBody: unknown = await plansResponse.json();
+        if (!announcementsResponse.ok) {
+          const message =
+            announcementsBody &&
+            typeof announcementsBody === "object" &&
+            "message" in announcementsBody &&
+            typeof announcementsBody.message === "string"
+              ? announcementsBody.message
+              : "Announcements are unavailable.";
+          throw new Error(message);
+        }
+        const announcements = parsePlatformAnnouncementList(announcementsBody);
+        if (!announcements) throw new Error("Announcements are unavailable.");
+        setAnnouncementRecords(announcements);
+        setDirectoryRows(announcements.map(announcementDirectoryRow));
+        if (tenantsResponse.ok) {
+          setAnnouncementTenants(
+            parsePlatformTenantList(tenantsBody).map((tenant) => ({
+              id: tenant.id,
+              name: tenant.name,
+              slug: tenant.slug,
+              tenantCode: tenant.tenantCode,
+            })),
+          );
+        } else {
+          setAnnouncementTenants([]);
+        }
+        setAnnouncementPlans(plansResponse.ok ? parsePlatformPlanList(plansBody) : []);
+        setDirectoryState("ready");
+        return;
+      }
+      if (isTickets) {
+        const [ticketsResponse, tenantsResponse] = await Promise.all([
+          fetch("/api/platform/tickets", { cache: "no-store" }),
+          fetch("/api/platform/tenants", { cache: "no-store" }),
+        ]);
+        if (ticketsResponse.status === 401 || tenantsResponse.status === 401) {
+          window.location.replace("/login");
+          return;
+        }
+        const ticketsBody: unknown = await ticketsResponse.json();
+        const tenantsBody: unknown = await tenantsResponse.json();
+        if (!ticketsResponse.ok) {
+          const message =
+            ticketsBody &&
+            typeof ticketsBody === "object" &&
+            "message" in ticketsBody &&
+            typeof ticketsBody.message === "string"
+              ? ticketsBody.message
+              : "Support tickets are unavailable.";
+          throw new Error(message);
+        }
+        const tickets = parsePlatformTicketList(ticketsBody);
+        if (!tickets) throw new Error("Support tickets are unavailable.");
+        setTicketRecords(tickets);
+        setDirectoryRows(tickets.map(ticketDirectoryRow));
+        if (tenantsResponse.ok) {
+          setTicketTenants(
+            parsePlatformTenantList(tenantsBody).map((tenant) => ({
+              id: tenant.id,
+              name: tenant.name,
+              slug: tenant.slug,
+              tenantCode: tenant.tenantCode,
+              adminName: tenant.adminName,
+              adminEmail: tenant.adminEmail,
+            })),
+          );
+        } else {
+          setTicketTenants([]);
+        }
+        setDirectoryState("ready");
+        return;
+      }
+      if (isBackups) {
+        const response = await fetch("/api/platform/backups", { cache: "no-store" });
+        if (response.status === 401) {
+          window.location.replace("/login");
+          return;
+        }
+        const body: unknown = await response.json();
+        if (!response.ok) {
+          const message =
+            body && typeof body === "object" && "message" in body && typeof body.message === "string"
+              ? body.message
+              : "Backup and recovery records are unavailable.";
+          throw new Error(message);
+        }
+        const report = parsePlatformBackupReport(body);
+        setBackupSummary(report.summary);
+        setBackupPolicy(report.policy);
+        setDirectoryRows(report.records.map(backupDirectoryRow));
+        setDirectoryState("ready");
+        return;
+      }
+      if (isHealth) {
+        const response = await fetch("/api/platform/status", { cache: "no-store" });
+        if (response.status === 401) {
+          window.location.replace("/login");
+          return;
+        }
+        const body: unknown = await response.json();
+        if (!response.ok) {
+          const message =
+            body && typeof body === "object" && "message" in body && typeof body.message === "string"
+              ? body.message
+              : "Platform health is unavailable.";
+          throw new Error(message);
+        }
+        setDirectoryRows(parsePlatformHealthList(body).map(healthDirectoryRow));
+        setDirectoryState("ready");
+        return;
+      }
+      if (isPlans) {
+        const [plansResponse, tenantsResponse] = await Promise.all([
+          fetch("/api/platform/plans", { cache: "no-store" }),
+          fetch("/api/platform/tenants", { cache: "no-store" }),
+        ]);
+        if (plansResponse.status === 401 || tenantsResponse.status === 401) {
+          window.location.replace("/login");
+          return;
+        }
+        const plansBody: unknown = await plansResponse.json();
+        const tenantsBody: unknown = await tenantsResponse.json();
+        if (!plansResponse.ok) {
+          const message =
+            plansBody &&
+            typeof plansBody === "object" &&
+            "message" in plansBody &&
+            typeof plansBody.message === "string"
+              ? plansBody.message
+              : "Platform plans are unavailable.";
+          throw new Error(message);
+        }
+        const plans = parsePlatformPlanList(plansBody);
+        setPlanCatalog(plans);
+        setDirectoryRows(plans.map(planDirectoryRow));
+        if (tenantsResponse.ok) {
+          setPlanTenants(
+            parsePlatformTenantList(tenantsBody).map((tenant) => ({
+              id: tenant.id,
+              name: tenant.name,
+              slug: tenant.slug,
+              plan: tenant.planName,
+            })),
+          );
+        } else {
+          setPlanTenants([]);
+        }
+        setDirectoryState("ready");
+        return;
+      }
+      const endpoint = isUsage
+        ? "/api/platform/usage"
+        : isProvisioning
+          ? "/api/platform/provisioning"
+          : isIdentities
+            ? "/api/platform/identities"
+            : isSubscriptions
+              ? "/api/platform/subscriptions"
+              : isBilling
+                ? "/api/platform/invoices"
+                : isPayments
+                  ? "/api/platform/payments"
+                  : "/api/platform/tenants";
+      const [response, tenantsResponse] = await Promise.all([
+        fetch(endpoint, { cache: "no-store" }),
+        isBilling || isPayments || isUsage
+          ? fetch("/api/platform/tenants", { cache: "no-store" })
+          : Promise.resolve(null),
+      ]);
+      if (response.status === 401 || tenantsResponse?.status === 401) {
+        window.location.replace("/login");
+        return;
+      }
+      const body: unknown = await response.json();
+      if (isBilling || isPayments || isUsage) {
+        if (tenantsResponse?.ok) {
+          const tenantsBody: unknown = await tenantsResponse.json();
+          setBillingTenants(
+            parsePlatformTenantList(tenantsBody).map((tenant) => ({
+              id: tenant.id,
+              name: tenant.name,
+              slug: tenant.slug,
+              tenantCode: tenant.tenantCode,
+              subscriptionCode: tenant.subscriptionCode,
+              plan: tenant.planName,
+            })),
+          );
+        } else {
+          setBillingTenants([]);
+        }
+      }
+      if (!response.ok) {
+        const message =
+          body && typeof body === "object" && "message" in body && typeof body.message === "string"
+            ? body.message
+            : isUsage
+              ? "Tenant usage is unavailable."
+              : isProvisioning
+                ? "Provisioning jobs are unavailable."
+                : isIdentities
+                  ? "Identity directory is unavailable."
+                  : isSubscriptions
+                    ? "Subscription records are unavailable."
+                    : isBilling
+                      ? "Invoice records are unavailable."
+                      : isPayments
+                        ? "Payment records are unavailable."
+                        : "Company records are unavailable.";
+        throw new Error(message);
+      }
+      setDirectoryRows(
+        isUsage
+          ? parsePlatformUsageList(body).map(usageDirectoryRow)
+          : isProvisioning
+            ? parsePlatformProvisioningList(body).map(provisioningDirectoryRow)
+            : isIdentities
+              ? parsePlatformIdentityList(body).map(identityDirectoryRow)
+              : isSubscriptions
+                ? parsePlatformSubscriptionList(body).map(subscriptionDirectoryRow)
+                : isBilling
+                  ? parsePlatformInvoiceList(body).map(invoiceDirectoryRow)
+                  : isPayments
+                    ? parsePlatformPaymentList(body).map(paymentDirectoryRow)
+                    : parsePlatformTenantList(body).map(tenantDirectoryRow),
+      );
+      setDirectoryState("ready");
+    } catch (error) {
+      if (!showLoading) return;
+      setDirectoryRows([]);
+      setPlanCatalog([]);
+      setPlanTenants([]);
+      setBillingTenants([]);
+      setBackupSummary(null);
+      setTicketRecords([]);
+      setTicketTenants([]);
+      setAnnouncementRecords([]);
+      setAnnouncementTenants([]);
+      setAnnouncementPlans([]);
+      setAdministratorRecords([]);
+      setAdministratorRoles([]);
+      setAdministratorViewer({ id: null, role: null, canWrite: false, canManageAdministrators: false });
+      setDirectoryState("error");
+      setDirectoryError(
+        error instanceof Error
+          ? error.message
+          : isAudit
+            ? "Audit logs are unavailable."
+            : isAdministrators
+            ? "Administrators are unavailable."
+            : isAnnouncements
+            ? "Announcements are unavailable."
+            : isTickets
+            ? "Support tickets are unavailable."
+            : isBackups
+            ? "Backup and recovery records are unavailable."
+            : isHealth
+            ? "Platform health is unavailable."
+            : isUsage
+            ? "Tenant usage is unavailable."
+            : isProvisioning
+              ? "Provisioning jobs are unavailable."
+              : isIdentities
+                ? "Identity directory is unavailable."
+                : isPlans
+                  ? "Platform plans are unavailable."
+                  : isSubscriptions
+                    ? "Subscription records are unavailable."
+                    : isBilling
+                      ? "Invoice records are unavailable."
+                      : isPayments
+                        ? "Payment records are unavailable."
+                        : "Company records are unavailable.",
+      );
+    }
+  };
 
   useEffect(() => {
-    if (!isCompanies) return;
+    if (!usesLiveDirectory) return;
+    void loadDirectory();
+  }, [usesLiveDirectory, isHealth, isBackups, isTickets, isAnnouncements, isAdministrators, isAudit, isUsage, isProvisioning, isIdentities, isPlans, isSubscriptions, isBilling, isPayments]);
+
+  useEffect(() => {
+    if (!isAudit || directoryState !== "ready") return;
+    const timer = window.setInterval(() => {
+      void loadDirectory(false);
+    }, 10000);
+    return () => window.clearInterval(timer);
+  }, [isAudit, directoryState]);
+
+  useEffect(() => {
+    if (!isUsage || directoryState !== "ready") return;
+    const timer = window.setInterval(() => {
+      void loadDirectory(false);
+    }, 10000);
+    return () => window.clearInterval(timer);
+  }, [isUsage, directoryState]);
+
+  useEffect(() => {
+    if ((!isHealth && !isBackups) || directoryState !== "ready") return;
+    const timer = window.setInterval(() => {
+      void loadDirectory(false);
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, [isHealth, isBackups, directoryState]);
+
+  useEffect(() => {
+    if (!usesLiveDirectory || isModules || directoryState !== "ready") return;
+    const liveSection = { ...baseSection, rows: directoryRows };
+    const parsed = readSectionUrl(schema, liveSection);
+    setQuickFilters((current) => {
+      const hasApplied = Object.values(current).some(Boolean);
+      if (!hasApplied && Object.keys(parsed.quick).length) return parsed.quick;
+      return Object.fromEntries(
+        Object.entries(current).filter(([key, value]) => {
+          if (!value) return true;
+          const field = schema.fields.find((item) => item.key === key);
+          return Boolean(field && quickOptions(directoryRows, field).includes(value));
+        }),
+      );
+    });
+  }, [usesLiveDirectory, isModules, directoryState, directoryRows, baseSection, schema]);
+
+  useEffect(() => {
+    if (!isProvisioning) return;
+    const onRefresh = () => {
+      void loadDirectory();
+    };
+    window.addEventListener("crms-admin-refresh-provisioning", onRefresh);
+    return () => window.removeEventListener("crms-admin-refresh-provisioning", onRefresh);
+  }, [isProvisioning]);
+
+  const createPlatformBackup = async () => {
+    if (backupBusy) return;
+    setBackupBusy(true);
     try {
-      setTenantPreviews(parseTenantPreviewRows(localStorage.getItem(tenantPreviewStorageKey)));
-    } catch {
-      setTenantPreviews([]);
+      const response = await fetch("/api/platform/backups", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "On-demand platform backup" }),
+      });
+      const body: unknown = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const message =
+          body && typeof body === "object" && "message" in body && typeof body.message === "string"
+            ? body.message
+            : "The backup could not be created.";
+        throw new Error(message);
+      }
+      setToast("Platform backup created from live records.");
+      await loadDirectory(false);
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : "The backup could not be created.");
+    } finally {
+      setBackupBusy(false);
     }
-  }, [isCompanies]);
+  };
+
+  const saveBackupPolicy = async (next: PlatformBackupPolicy) => {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    try {
+      const response = await fetch("/api/platform/backups/policy", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(next),
+      });
+      const body: unknown = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const message =
+          body && typeof body === "object" && "message" in body && typeof body.message === "string"
+            ? body.message
+            : "Backup policy could not be saved.";
+        throw new Error(message);
+      }
+      setToast("Backup policy saved.");
+      await loadDirectory(false);
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : "Backup policy could not be saved.");
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const runBackupAction = async (id: string, action: "verify" | "download" | "drill" | "restore") => {
+    setRowMenuId(null);
+    if (action === "download") {
+      try {
+        const response = await fetch(`/api/platform/backups/${encodeURIComponent(id)}/download`, {
+          cache: "no-store",
+        });
+        if (!response.ok) {
+          const body: unknown = await response.json().catch(() => ({}));
+          const message =
+            body && typeof body === "object" && "message" in body && typeof body.message === "string"
+              ? body.message
+              : "The backup snapshot could not be downloaded.";
+          throw new Error(message);
+        }
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${id}.json`;
+        link.click();
+        URL.revokeObjectURL(url);
+        setToast("Backup snapshot downloaded.");
+      } catch (error) {
+        setToast(error instanceof Error ? error.message : "The backup snapshot could not be downloaded.");
+      }
+      return;
+    }
+    if (action === "restore") {
+      setRestoreRequestId(id);
+      setRestoreConfirmation("");
+      return;
+    }
+    setBackupBusy(true);
+    try {
+      const response = await fetch(
+        `/api/platform/backups/${encodeURIComponent(id)}/${action === "verify" ? "verify" : "restore"}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(action === "drill" ? { mode: "drill" } : {}),
+        },
+      );
+      const body: unknown = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const message =
+          body && typeof body === "object" && "message" in body && typeof body.message === "string"
+            ? body.message
+            : action === "verify"
+              ? "Backup verification failed."
+              : "The restore drill could not run.";
+        throw new Error(message);
+      }
+      const message =
+        body && typeof body === "object" && "message" in body && typeof body.message === "string"
+          ? body.message
+          : action === "verify"
+            ? "Backup verification finished."
+            : "Restore drill finished. Production data was not changed.";
+      setToast(message);
+      await loadDirectory(false);
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : "The recovery action could not finish.");
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const submitRestoreRequest = async () => {
+    if (!restoreRequestId) return;
+    setBackupBusy(true);
+    try {
+      const response = await fetch(`/api/platform/backups/${encodeURIComponent(restoreRequestId)}/restore`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "request", confirmation: restoreConfirmation }),
+      });
+      const body: unknown = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const message =
+          body && typeof body === "object" && "message" in body && typeof body.message === "string"
+            ? body.message
+            : "The restore request could not be recorded.";
+        throw new Error(message);
+      }
+      const message =
+        body && typeof body === "object" && "message" in body && typeof body.message === "string"
+          ? body.message
+          : "Production restore is blocked. The request was recorded.";
+      setToast(message);
+      setRestoreRequestId(null);
+      setRestoreConfirmation("");
+      await loadDirectory(false);
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : "The restore request could not be recorded.");
+    } finally {
+      setBackupBusy(false);
+    }
+  };
 
   const activeColumns = visible.length
     ? section.columns.filter((column) => visible.includes(column.key))
@@ -2467,14 +2950,12 @@ function SectionPage({
     (tableQuery.trim() ? 1 : 0) +
     Object.values(quickFilters).filter(Boolean).length +
     flattenConditions(groups).length;
-  const tenantAccessOptions = [
-    ...companies.map((company) => ({
-      id: company.id,
-      name: company.name,
-      slug: company.slug,
-      plan: company.plan,
-    })),
-  ];
+  const tenantAccessOptions = directoryRows.map((tenant) => ({
+    id: tenant.id,
+    name: tenant.company ?? "",
+    slug: tenant.slug ?? "",
+    plan: tenant.plan ?? "",
+  }));
 
   useEffect(() => {
     if (page > pageCount) {
@@ -2492,65 +2973,30 @@ function SectionPage({
     currentState.current = next;
     writeSectionUrl(next, schema, section, push);
   };
-  const addSetting = (draft: PlatformSettingDraft) => {
-    const row = createPlatformSettingRow(
-      draft,
-      `setting_custom_${crypto.randomUUID()}`,
-      new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" }).format(new Date()),
-    );
-    const nextSettings = [row, ...customSettings];
-    setCustomSettings(nextSettings);
-    setSettingDialogOpen(false);
-    setTableQuery("");
-    setAppliedQuery("");
-    setQuickFilters({});
-    setGroups([]);
-    setSort([]);
-    setPage(1);
-    setSelectedIds([]);
-    setSelectedPreset("");
-    setSelectedView("");
-    updateUrl(
-      { ...currentState.current, query: "", quick: {}, groups: [], sort: [], page: 1 },
-      false,
-    );
-    try {
-      localStorage.setItem(platformSettingsStorageKey, JSON.stringify(nextSettings));
-      setToast("Setting added and saved in this browser only.");
-    } catch {
-      setToast("Setting added for this session; browser storage is unavailable.");
+  const addTenant = async (draft: TenantPreviewDraft) => {
+    const response = await fetch("/api/platform/tenants", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(draft),
+    });
+    const body = (await response.json()) as {
+      id?: string;
+      tenantCode?: string;
+      message?: string;
+      signInEmail?: string;
+      temporaryPassword?: string;
+    };
+    if (!response.ok) throw new Error(body.message ?? "Unable to save the tenant administrator.");
+    const assignedId =
+      typeof body.tenantCode === "string" && isTenantCode(body.tenantCode)
+        ? body.tenantCode.trim()
+        : body.id;
+    if (!body.id || !isTenantId(body.id) || !assignedId || !body.signInEmail || !body.temporaryPassword) {
+      throw new Error("The tenant was saved, but the assigned tenant ID or temporary password was not returned.");
     }
-  };
-  const addTenantPreview = (draft: TenantPreviewDraft) => {
-    const slug = tenantWorkspaceSlug(draft.company);
-    const row = createTenantPreviewRow(
-      draft,
-      `tenant_preview_${crypto.randomUUID()}`,
-      slug,
-      new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" }).format(new Date()),
-    );
-    const nextTenants = [row, ...tenantPreviews];
-    setTenantPreviews(nextTenants);
-    setTenantDialogOpen(false);
-    setTableQuery("");
-    setAppliedQuery("");
-    setQuickFilters({});
-    setGroups([]);
-    setSort([]);
-    setPage(1);
-    setSelectedIds([]);
-    setSelectedPreset("");
-    setSelectedView("");
-    updateUrl(
-      { ...currentState.current, query: "", quick: {}, groups: [], sort: [], page: 1 },
-      false,
-    );
-    try {
-      localStorage.setItem(tenantPreviewStorageKey, JSON.stringify(nextTenants));
-      setToast("Tenant preview added and saved in this browser only.");
-    } catch {
-      setToast("Tenant preview added for this session; browser storage is unavailable.");
-    }
+    setToast("Tenant administrator saved. Share the tenant ID and temporary password once.");
+    await loadDirectory();
+    return { tenantId: assignedId, signInEmail: body.signInEmail, temporaryPassword: body.temporaryPassword };
   };
   const applyPreset = (id: string) => {
     const preset = (filterPresets[slug[0] ?? ""] ?? []).find((item) => item.id === id);
@@ -2603,15 +3049,6 @@ function SectionPage({
     setGroups(nextGroups);
     updateUrl({ ...currentState.current, quick: next, groups: nextGroups, page: 1 });
   };
-  const applyGroups = (next: FilterGroup[]) => {
-    setSelectedPreset("");
-    if (searchTimer.current) window.clearTimeout(searchTimer.current);
-    const validGroups = pruneEmptyGroups(next);
-    setGroups(validGroups);
-    setPage(1);
-    setFilterOpen(false);
-    updateUrl({ ...currentState.current, groups: validGroups, page: 1 });
-  };
   const updateSort = (key: string, shift: boolean) => {
     const current = sort.find((rule) => rule.key === key);
     const next = !shift
@@ -2660,7 +3097,7 @@ function SectionPage({
     const link = document.createElement("a");
     const objectUrl = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     link.href = objectUrl;
-    link.download = slug[0] + "-demo-metadata-" + scope + ".csv";
+    link.download = slug[0] + "-metadata-" + scope + ".csv";
     link.click();
     URL.revokeObjectURL(objectUrl);
   };
@@ -2756,6 +3193,19 @@ function SectionPage({
     updateUrl({ ...currentState.current, groups: next, page: 1 });
   };
 
+  if (isSettings) {
+    return (
+      <main className="page-content">
+        <PageHeading
+          eyebrow="ADMINISTRATION"
+          title={baseSection.title}
+          description={baseSection.description}
+        />
+        <PlatformSettingsWorkspace setToast={setToast} />
+      </main>
+    );
+  }
+
   return (
     <main className="page-content">
       <PageHeading
@@ -2765,67 +3215,89 @@ function SectionPage({
             ?.label.toUpperCase() ?? "PLATFORM"
         }
         title={section.title}
-        description={section.description}
-        action={isSettings && !settingsStorageReady ? undefined : section.primaryAction}
+        action={section.primaryAction}
+        actionLoading={isBackups && backupBusy}
         onAction={
-          isSettings
-            ? () => setSettingDialogOpen(true)
-            : isCompanies
+          isCompanies || isSubscriptions
               ? () => setTenantDialogOpen(true)
+              : isPlans
+                ? () => {
+                    setEditingPlan(null);
+                    setPlanDialog("create");
+                  }
+                : isBackups
+                  ? () => void createPlatformBackup()
+                  : isTickets
+                    ? () => setTicketDialogOpen(true)
+                    : isAnnouncements
+                      ? () => setAnnouncementDialogOpen(true)
+                      : isAdministrators
+                        ? () => {
+                            if (!administratorViewer.canManageAdministrators) {
+                              setToast("Only a Super Admin can invite administrators.");
+                              return;
+                            }
+                            setAdministratorDialogOpen(true);
+                          }
               : openAction
         }
       />
-      <div className="section-note">
-        <span className="note-mark">i</span>
-        <span>
-          <strong>Demo metadata</strong> · Filtering runs in this browser against the complete
-          fictional sample. It is not connected to an API or authorization service.
-        </span>
-      </div>
       {slug[0] === "modules" && (
-        <TenantModuleAccessEditor tenants={tenantAccessOptions} setToast={setToast} />
+        <TenantModuleAccessEditor
+          tenants={tenantAccessOptions}
+          setToast={setToast}
+          onAccessChange={({ tenantId, assignment, loading }) => {
+            setModulesTenantId(tenantId);
+            setModulesAssignment(assignment);
+            setModulesAccessLoading(loading);
+          }}
+        />
       )}
-      {slug[0] === "plans" && <PlanMatrix setDrawer={setDrawer} />}
-      {slug[0] === "health" && (
-        <div className="integration-state">
-          <span className="health-symbol">
-            <Icon name="pulse" />
-          </span>
-          <div>
-            <strong>Monitoring not connected</strong>
-            <p>
-              Uptime, latency, error rate and dependency health are not available for filtering.
-            </p>
-          </div>
-          <button
-            className="secondary-button"
-            onClick={() => openAction("Monitoring integration requirements")}
-          >
-            View requirements
-          </button>
-        </div>
+      {isPlans && (
+        <TenantPlanAssignments tenants={planTenants} plans={planCatalog} />
       )}
-      {slug[0] === "backups" && (
-        <div className="integration-state">
-          <span className="health-symbol">
-            <Icon name="shield" />
-          </span>
-          <div>
-            <strong>Restore actions are unavailable</strong>
-            <p>
-              Backup status is provider-managed. This console cannot request, verify or restore a
-              snapshot.
-            </p>
-          </div>
-        </div>
+      {isTickets && <TicketKpis tickets={ticketRecords} />}
+      {isAnnouncements && <AnnouncementKpis announcements={announcementRecords} />}
+      {isAdministrators && (
+        <>
+          <AdministratorKpis administrators={administratorRecords} />
+          <AdministratorRoleCatalog roles={administratorRoles} />
+        </>
+      )}
+      {isBackups && (
+        <BackupRecoveryPanel
+          summary={backupSummary}
+          policy={backupPolicy}
+          busy={backupBusy}
+          onSavePolicy={(next) => void saveBackupPolicy(next)}
+        />
+      )}
+      {(isBilling || isPayments) && (
+        <TenantBillingLookup
+          tenants={billingTenants}
+          selectedId={selectedBillingTenantId}
+          onSelect={(tenantId) => {
+            setSelectedBillingTenantId(tenantId);
+            setPage(1);
+            setSelectedIds([]);
+          }}
+          section={isBilling ? "billing" : "payments"}
+        />
+      )}
+      {isUsage && (
+        <TenantUsageLookup
+          tenants={billingTenants}
+          selectedId={selectedBillingTenantId}
+          onSelect={(tenantId) => {
+            setSelectedBillingTenantId(tenantId);
+            setPage(1);
+            setSelectedIds([]);
+          }}
+        />
       )}
       <section className="panel data-panel">
         <div className="table-toolbar">
-          <div className="table-count">
-            <strong>{filtered.length}</strong> matching <span>·</span> {section.rows.length} demo
-            records
-          </div>
-          <div className="table-controls filter-controls">
+          <div className="table-toolbar-row table-toolbar-filters">
             <label className="table-search">
               <Icon name="search" size={16} />
               <input
@@ -2857,6 +3329,7 @@ function SectionPage({
               />
               <kbd>/</kbd>
             </label>
+            <div className="table-quick-filters">
             {schema.quickFields.map((key) => {
               const field = schema.fields.find((item) => item.key === key);
               return field ? (
@@ -2875,13 +3348,14 @@ function SectionPage({
                 </select>
               ) : null;
             })}
-            <button
-              className="secondary-button compact-button"
-              aria-expanded={filterOpen}
-              onClick={() => setFilterOpen(true)}
-            >
-              Advanced filters{activeFilterCount ? " (" + activeFilterCount + ")" : ""}
-            </button>
+            </div>
+          </div>
+          <div className="table-toolbar-row table-toolbar-meta">
+            <div className="table-count">
+              <strong>{filtered.length}</strong> matching <span>·</span> {section.rows.length}{" "}
+              records
+            </div>
+            <div className="table-toolbar-actions">
             <div className="saved-view-controls">
               <label className="sr-only" htmlFor={"saved-views-" + slug[0]}>
                 Saved views for {section.title}
@@ -2939,10 +3413,15 @@ function SectionPage({
                 </div>
               )}
             </div>
+              <span className="toolbar-divider" aria-hidden="true" />
             <div className="column-menu-wrap">
               <button
                 className="secondary-button compact-button"
-                onClick={() => setColumnOpen(!columnOpen)}
+                  type="button"
+                  onClick={() => {
+                    setExportOpen(false);
+                    setColumnOpen(!columnOpen);
+                  }}
                 aria-expanded={columnOpen}
               >
                 <Icon name="settings" size={15} /> Columns
@@ -2963,25 +3442,79 @@ function SectionPage({
                 </div>
               )}
             </div>
+              <div className="column-menu-wrap">
             <button
-              className="secondary-button compact-button export-button"
-              onClick={() => exportRows("matching")}
-            >
-              Export matching
+                  className="secondary-button compact-button"
+                  type="button"
+                  onClick={() => {
+                    setColumnOpen(false);
+                    setExportOpen(!exportOpen);
+                  }}
+                  aria-expanded={exportOpen}
+                >
+                  <Icon name="download" size={15} /> Export
+            </button>
+                {exportOpen && (
+                  <div className="column-menu export-menu" role="menu">
+                    <strong>Export records</strong>
+            <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        exportRows("matching");
+                        setExportOpen(false);
+                      }}
+                    >
+                      Export matching ({filtered.length})
             </button>
             <button
-              className="secondary-button compact-button export-button"
-              onClick={() => exportRows("page")}
-            >
-              Export page
-            </button>
-            <button
-              className="secondary-button compact-button export-button"
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        exportRows("page");
+                        setExportOpen(false);
+                      }}
+                    >
+                      Export this page
+                    </button>
+                    {!hideRowSelection && (
+                      <button
+                        type="button"
+                        role="menuitem"
               disabled={!selectedRows.length}
-              onClick={() => exportRows("selected")}
+                        onClick={() => {
+                          exportRows("selected");
+                          setExportOpen(false);
+                        }}
             >
               Export selected ({selectedRows.length})
             </button>
+                    )}
+                  </div>
+                )}
+              </div>
+              {isLiveTable && (
+                <button
+                  className="icon-button"
+                  type="button"
+                  aria-label={
+                    directoryState === "loading" ? "Refreshing records" : "Refresh records"
+                  }
+                  aria-busy={directoryState === "loading"}
+                  disabled={directoryState === "loading"}
+                  title="Refresh"
+                  onClick={() => void loadDirectory()}
+                >
+                  <Icon
+                    name="refresh"
+                    size={15}
+                    {...(directoryState === "loading"
+                      ? { className: "button-icon-spin" }
+                      : {})}
+                  />
+                </button>
+              )}
+            </div>
           </div>
         </div>
         {(tableQuery ||
@@ -3024,6 +3557,7 @@ function SectionPage({
             <table className="data-table">
               <thead>
                 <tr>
+                  {!hideRowSelection && (
                   <th className="selection-col">
                     <input
                       type="checkbox"
@@ -3038,6 +3572,7 @@ function SectionPage({
                       }
                     />
                   </th>
+                  )}
                   {activeColumns.map((column) => {
                     const rule = sort.find((item) => item.key === column.key);
                     const index = sort.findIndex((item) => item.key === column.key);
@@ -3057,12 +3592,16 @@ function SectionPage({
                       </th>
                     );
                   })}
-                  <th className="action-col">Action</th>
+                  {!isModules && <th className="action-col">Action</th>}
                 </tr>
               </thead>
               <tbody>
                 {pageRows.map((row) => (
-                  <tr key={row.id} onDoubleClick={() => setDrawer(row)}>
+                  <tr
+                    key={row.id}
+                    onDoubleClick={() => setDrawer(row)}
+                  >
+                    {!hideRowSelection && (
                     <td className="selection-col">
                       <input
                         type="checkbox"
@@ -3077,13 +3616,40 @@ function SectionPage({
                         }
                       />
                     </td>
+                    )}
                     {activeColumns.map((column, index) => (
-                      <td key={column.key}>
+                      <td
+                        key={column.key}
+                        className={
+                          isModules && column.key === "description"
+                            ? "module-pages-cell"
+                            : (isHealth || isBackups) && column.key === "issue"
+                              ? "health-issue-cell"
+                              : undefined
+                        }
+                      >
                         {index === 0 ? (
-                          <button className="record-link" onClick={() => setDrawer(row)}>
+                          <button
+                            className="record-link"
+                            onClick={() => setDrawer(row)}
+                          >
                             {row[column.key] || "—"}
                             <Icon name="arrow" size={12} />
                           </button>
+                        ) : isModules && column.key === "description" ? (
+                          row.description ? (
+                            <ul className="module-page-list">
+                              {row.description
+                                .split("\n")
+                                .map((page) => page.trim())
+                                .filter(Boolean)
+                                .map((page) => (
+                                  <li key={page}>{page}</li>
+                                ))}
+                            </ul>
+                          ) : (
+                            <span className="muted">—</span>
+                          )
                         ) : column.key.toLowerCase().includes("status") ||
                           [
                             "state",
@@ -3093,6 +3659,9 @@ function SectionPage({
                             "mfa",
                             "health",
                             "capability",
+                            "severity",
+                            "recovery",
+                            "priority",
                           ].includes(column.key) ? (
                           <Badge>{row[column.key] || "—"}</Badge>
                         ) : (
@@ -3100,15 +3669,75 @@ function SectionPage({
                         )}
                       </td>
                     ))}
-                    <td>
-                      <button
-                        className="icon-button row-action"
-                        aria-label={"Open " + row.id}
-                        onClick={() => setDrawer(row)}
-                      >
-                        <Icon name="dots" size={17} />
-                      </button>
+                    {!isModules && (
+                      <td className="action-col">
+                        {isBilling ? (
+                          <div className="invoice-action-cell">
+                            <InvoiceRowActions
+                              invoiceNumber={row.number ?? row.id}
+                              onView={(invoiceNumber) => void invoiceActions.openViewer(invoiceNumber)}
+                              onDownload={(invoiceNumber) => void invoiceActions.download(invoiceNumber)}
+                              onSend={(invoiceNumber) => void invoiceActions.openViewer(invoiceNumber)}
+                            />
+                            <RowActionsMenu
+                              row={row}
+                              open={rowMenuId === row.id}
+                              onOpenChange={(next) => {
+                                setColumnOpen(false);
+                                setExportOpen(false);
+                                setRowMenuId(next ? row.id : null);
+                              }}
+                              onViewDetails={() => {
+                                setRowMenuId(null);
+                                setDrawer(row);
+                              }}
+                              setToast={setToast}
+                            />
+                          </div>
+                        ) : (
+                        <RowActionsMenu
+                          row={row}
+                          open={rowMenuId === row.id}
+                          onOpenChange={(next) => {
+                            setColumnOpen(false);
+                            setExportOpen(false);
+                            setRowMenuId(next ? row.id : null);
+                          }}
+                          onViewDetails={() => {
+                            setRowMenuId(null);
+                            setDrawer(row);
+                          }}
+                          onRetrySuccess={() => {
+                            setRowMenuId(null);
+                            setToast("Provisioning job refreshed.");
+                            void loadDirectory();
+                          }}
+                          {...(isPlans
+                            ? {
+                                onEditPlan: () => {
+                                  setRowMenuId(null);
+                                  setEditingPlan(row);
+                                  setPlanDialog("edit");
+                                },
+                                onDeletePlan: () => {
+                                  setRowMenuId(null);
+                                  setPlanDeleteRow(row);
+                                },
+                              }
+                            : {})}
+                          {...(isBackups && row.hasArtifact === "yes"
+                            ? {
+                                onVerifyBackup: () => void runBackupAction(row.id, "verify"),
+                                onDownloadBackup: () => void runBackupAction(row.id, "download"),
+                                onRestoreDrill: () => void runBackupAction(row.id, "drill"),
+                                onRequestRestore: () => void runBackupAction(row.id, "restore"),
+                              }
+                            : {})}
+                          setToast={setToast}
+                        />
+                        )}
                     </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -3119,20 +3748,196 @@ function SectionPage({
             <span>
               <Icon name="search" size={20} />
             </span>
-            <strong>No matching records</strong>
+            <strong>
+              {isModules
+                ? !modulesTenantId
+                  ? "Select a tenant"
+                  : modulesAccessLoading
+                    ? "Loading module access"
+                    : activeFilterCount
+                      ? "No matching records"
+                      : "No modules granted"
+                : isLiveTable &&
+                    (directoryState === "loading" || directoryState === "idle")
+                  ? isAudit
+                    ? "Loading audit logs"
+                    : isAdministrators
+                    ? "Loading administrators"
+                    : isAnnouncements
+                    ? "Loading announcements"
+                    : isTickets
+                    ? "Loading support tickets"
+                    : isBackups
+                    ? "Loading backup and recovery"
+                    : isHealth
+                    ? "Loading system health"
+                    : isUsage
+                    ? "Loading usage"
+                    : isProvisioning
+                      ? "Loading provisioning jobs"
+                      : isIdentities
+                        ? "Loading identities"
+                        : isPlans
+                          ? "Loading plans"
+                          : isSubscriptions
+                            ? "Loading subscriptions"
+                            : isBilling
+                              ? "Loading invoices"
+                              : isPayments
+                                ? "Loading payments"
+                                : "Loading companies"
+                  : isLiveTable &&
+                      directoryState === "error"
+                    ? isAudit
+                      ? "Audit logs unavailable"
+                      : isAdministrators
+                      ? "Administrators unavailable"
+                      : isAnnouncements
+                      ? "Announcements unavailable"
+                      : isTickets
+                      ? "Support tickets unavailable"
+                      : isBackups
+                      ? "Backup and recovery unavailable"
+                      : isHealth
+                      ? "System health unavailable"
+                      : isUsage
+                      ? "Usage records unavailable"
+                      : isProvisioning
+                        ? "Provisioning jobs unavailable"
+                        : isIdentities
+                          ? "Identity directory unavailable"
+                          : isPlans
+                            ? "Plan catalog unavailable"
+                            : isSubscriptions
+                              ? "Subscriptions unavailable"
+                              : isBilling
+                                ? "Invoices unavailable"
+                                : isPayments
+                                  ? "Payments unavailable"
+                                  : "Company records unavailable"
+                    : isLiveTable &&
+                        !section.rows.length
+                      ? isAudit
+                        ? "No audit events yet"
+                        : isAdministrators
+                        ? "No administrators yet"
+                        : isAnnouncements
+                        ? "No announcements yet"
+                        : isTickets
+                        ? "No support tickets yet"
+                        : isBackups
+                        ? "No backup records yet"
+                        : isHealth
+                        ? "No health checks yet"
+                        : isUsage
+                        ? "No usage records yet"
+                        : isProvisioning
+                          ? "No provisioning jobs yet"
+                          : isIdentities
+                            ? "No identities yet"
+                            : isPlans
+                              ? "No plans yet"
+                              : isSubscriptions
+                                ? "No subscriptions yet"
+                                : isBilling
+                                  ? "No invoices yet"
+                                  : isPayments
+                                    ? "No payments yet"
+                                    : "No companies yet"
+                      : !activeFilterCount
+                        ? "Live data not connected"
+                        : "No matching records"}
+            </strong>
             <p>
-              {activeFilterCount
+              {isModules
+                ? !modulesTenantId
+                  ? "Choose a company above to list the modules and workspace pages granted to that tenant."
+                  : modulesAccessLoading
+                    ? "Reading module entitlements for the selected company from the platform database."
+                    : activeFilterCount
+                      ? activeFilterCount +
+                        " filter" +
+                        (activeFilterCount === 1 ? " is" : "s are") +
+                        " applied. Adjust or clear the filters."
+                      : "This company has no granted modules to display."
+                : isLiveTable &&
+                    (directoryState === "loading" || directoryState === "idle")
+                  ? isAudit
+                    ? "Reading recorded platform events from the platform database."
+                    : isAdministrators
+                    ? "Reading platform administrators from the platform database."
+                    : isAnnouncements
+                    ? "Reading platform announcements from the platform database."
+                    : isTickets
+                    ? "Reading the live support ticket queue from the platform database."
+                    : isBackups
+                    ? "Reading live recovery scopes, stored backup jobs, and the current retention policy."
+                    : isHealth
+                    ? "Checking live Super Admin APIs, tenant APIs, the database, Auth, storage, email, and usage jobs."
+                    : isUsage
+                    ? "Reading metered storage, email, and API totals from the platform database."
+                    : isProvisioning
+                      ? "Reading company setup jobs from the platform database."
+                      : isIdentities
+                        ? "Reading tenant administrator login identities from the platform database."
+                        : isPlans
+                          ? "Reading commercial plans from the platform database."
+                          : isSubscriptions
+                            ? "Reading company subscription amounts, plans, and renewal dates from the platform database."
+                            : isBilling
+                              ? "Reading live platform invoices generated from tenant and subscription details."
+                              : isPayments
+                                ? "Reading live platform settlement records generated from subscription invoices."
+                                : "Reading tenant records from the platform database."
+                  : isLiveTable &&
+                      directoryState === "error"
+                    ? directoryError
+                    : isLiveTable &&
+                        !section.rows.length
+                      ? isAudit
+                        ? "Recorded events appear here after companies, operators, or platform actions write an audit entry."
+                        : isAdministrators
+                        ? "Invite a platform administrator to add the first operator. Tenant employees stay in the Identity Directory."
+                        : isAnnouncements
+                        ? "Compose an announcement to save the first platform notice. Publishing stores the record; email delivery is not connected."
+                        : isTickets
+                        ? "Create a ticket to record the first company request. Tickets are stored for that company only."
+                        : isBackups
+                        ? "Recovery scopes appear after the backup API returns live platform reads."
+                        : isHealth
+                        ? "Health checks appear after the platform status API returns live results."
+                        : isUsage
+                        ? "Usage appears after companies are created and metering is connected."
+                        : isProvisioning
+                          ? "Create a tenant to generate registration and administrator setup jobs."
+                          : isIdentities
+                            ? "Create a tenant to add the first administrator identity to this directory."
+                            : isPlans
+                              ? "Create a plan to add the first commercial offering to this catalog."
+                              : isSubscriptions
+                                ? "Create a company to start the first platform subscription."
+                                : isBilling
+                                  ? "Create a company to generate the first platform subscription invoice."
+                                  : isPayments
+                                    ? "Create a company to generate the first platform subscription settlement record."
+                                    : "Create a tenant to add the first company to this directory."
+                      : activeFilterCount
                 ? activeFilterCount +
                   " filter" +
                   (activeFilterCount === 1 ? " is" : "s are") +
-                  " applied. Adjust a condition or clear them to see the demo records."
-                : "No records are available in this demo sample."}
+                  " applied. Adjust or clear the filters."
+                : "Records will appear when this section is connected."}
             </p>
-            {activeFilterCount > 0 && (
+            {isLiveTable &&
+            directoryState === "error" ? (
+              <button className="quiet-button" onClick={() => void loadDirectory()}>
+                Try again
+              </button>
+            ) : activeFilterCount > 0 ? (
               <button className="quiet-button" onClick={clearFilters}>
                 Clear all filters
               </button>
-            )}
+            ) : null}
           </div>
         )}
         <div className="table-footer">
@@ -3191,47 +3996,127 @@ function SectionPage({
           </div>
         </div>
       </section>
-      {slug[0] === "support-access" && (
-        <div className="security-callout">
-          <Icon name="shield" />
-          <div>
-            <strong>Customer-authorized access only</strong>
-            <p>
-              Requests must identify a support ticket, named approver, narrow scope and expiry. No
-              tenant login or impersonation is offered here.
-            </p>
-          </div>
-        </div>
-      )}
       {slug[0] === "audit" && (
         <div className="muted-note read-only-note">
           <Icon name="shield" size={15} /> Audit history is read-only. Event records cannot be
           edited or deleted.
         </div>
       )}
-      {filterOpen && (
-        <AdvancedFilterDrawer
-          schema={schema}
-          rows={section.rows}
-          quickFilters={quickFilters}
-          initial={groups}
-          onApply={applyGroups}
-          onClose={() => setFilterOpen(false)}
+      {restoreRequestId && (
+        <div className="overlay dialog-overlay" role="presentation">
+          <section className="action-dialog" role="dialog" aria-modal="true" aria-labelledby="restore-request-title">
+            <h2 id="restore-request-title">Request production restore</h2>
+            <p>
+              Production restore stays blocked until a reviewed restore window is approved. Type RESTORE to record the request. This does not write production data.
+            </p>
+            <label>
+              Confirmation
+              <input
+                value={restoreConfirmation}
+                onChange={(event) => setRestoreConfirmation(event.target.value)}
+                autoComplete="off"
+              />
+            </label>
+            <div className="dialog-foot">
+              <button
+                className="quiet-button"
+                type="button"
+                onClick={() => {
+                  setRestoreRequestId(null);
+                  setRestoreConfirmation("");
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                className="primary-button"
+                type="button"
+                disabled={backupBusy || restoreConfirmation !== "RESTORE"}
+                onClick={() => void submitRestoreRequest()}
+              >
+                Record restore request
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+      {ticketDialogOpen && (
+        <TicketCreateDialog
+          tenants={ticketTenants}
+          onClose={() => setTicketDialogOpen(false)}
+          onCreated={(ticketId) => {
+            setTicketDialogOpen(false);
+            setToast(`Ticket ${ticketId} created.`);
+            router.push(`/super-admin/tickets/${encodeURIComponent(ticketId)}`);
+          }}
         />
       )}
-      {settingDialogOpen && (
-        <AddPlatformSettingDialog
-          existingNames={section.rows.map((row) => row.setting ?? "")}
-          onClose={() => setSettingDialogOpen(false)}
-          onSave={addSetting}
+      {administratorDialogOpen && (
+        <AdministratorInviteDialog
+          onClose={() => setAdministratorDialogOpen(false)}
+          onCreated={(result) => {
+            setAdministratorDialogOpen(false);
+            setToast(`Administrator ${result.id} invited. Share the temporary password once.`);
+            void loadDirectory();
+            router.push(`/super-admin/administrators/${encodeURIComponent(result.id)}`);
+          }}
+        />
+      )}
+      {announcementDialogOpen && (
+        <AnnouncementComposeDialog
+          tenants={announcementTenants}
+          plans={announcementPlans}
+          onClose={() => setAnnouncementDialogOpen(false)}
+          onCreated={(announcementId) => {
+            setAnnouncementDialogOpen(false);
+            setToast(`Announcement ${announcementId} saved.`);
+            router.push(`/super-admin/announcements/${encodeURIComponent(announcementId)}`);
+          }}
         />
       )}
       {tenantDialogOpen && (
         <CreateTenantDialog
-          existingCompanies={section.rows.map((row) => row.company ?? "")}
-          existingSlugs={section.rows.map((row) => row.slug ?? "")}
           onClose={() => setTenantDialogOpen(false)}
-          onSave={addTenantPreview}
+          onSave={addTenant}
+        />
+      )}
+      {planDialog && (
+        <PlanEditorDialog
+          mode={planDialog}
+          initial={planDialog === "edit" ? editingPlan : null}
+          onClose={() => {
+            setPlanDialog(null);
+            setEditingPlan(null);
+          }}
+          onSaved={() => {
+            setToast(planDialog === "create" ? "Plan created." : "Plan updated.");
+            void loadDirectory();
+          }}
+        />
+      )}
+      {planDeleteRow && (
+        <DeletePlanDialog
+          plan={planDeleteRow}
+          onClose={() => setPlanDeleteRow(null)}
+          onDeleted={() => {
+            setToast("Plan deleted.");
+            void loadDirectory();
+          }}
+        />
+      )}
+      {invoiceActions.viewer && (
+        <InvoiceViewerDialog
+          invoiceNumber={invoiceActions.viewer.number}
+          html={invoiceActions.viewer.html}
+          email={invoiceActions.viewer.email}
+          sending={invoiceActions.sending}
+          error={invoiceActions.error}
+          onEmailChange={(value) =>
+            invoiceActions.setViewer((current) => (current ? { ...current, email: value } : current))
+          }
+          onSend={() => void invoiceActions.send()}
+          onDownload={() => void invoiceActions.download(invoiceActions.viewer?.number ?? "")}
+          onClose={() => invoiceActions.setViewer(null)}
         />
       )}
     </main>
@@ -3241,31 +4126,79 @@ function SectionPage({
 function TenantModuleAccessEditor({
   tenants,
   setToast,
+  onAccessChange,
 }: {
   tenants: Array<{ id: string; name: string; slug: string; plan: string }>;
   setToast: (message: string) => void;
+  onAccessChange?: (state: {
+    tenantId: string;
+    assignment: TenantModuleAccessAssignment | null;
+    loading: boolean;
+  }) => void;
 }) {
-  const [tenantSlug, setTenantSlug] = useState("");
+  const [tenantId, setTenantId] = useState("");
   const [draft, setDraft] = useState<TenantModuleAccessAssignment | null>(null);
   const [savedDraft, setSavedDraft] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const selectedTenant = tenants.find((tenant) => tenant.id === tenantId) ?? null;
   const serializedDraft = draft ? JSON.stringify(draft) : "";
-  const dirty = Boolean(tenantSlug && serializedDraft !== savedDraft);
+  const dirty = Boolean(tenantId && serializedDraft !== savedDraft);
+  const onAccessChangeRef = useRef(onAccessChange);
+  onAccessChangeRef.current = onAccessChange;
 
   useEffect(() => {
-    if (!tenantSlug) {
+    onAccessChangeRef.current?.({ tenantId, assignment: draft, loading });
+  }, [tenantId, draft, loading]);
+
+  useEffect(() => {
+    if (!tenantId) {
       setDraft(null);
       setSavedDraft("");
       setError("");
+      setLoading(false);
       return;
     }
-    const assignment =
-      readTenantModuleAssignment(tenantSlug) ??
-      defaultTenantModuleAssignment(tenantSlug, readTenantOptionalFeatures(tenantSlug));
+    let cancelled = false;
+    const load = async () => {
+      setLoading(true);
+      setDraft(null);
+      setSavedDraft("");
+      setError("");
+      try {
+        const response = await fetch(`/api/platform/tenants/${tenantId}/entitlements`, {
+          cache: "no-store",
+        });
+        if (response.status === 401) {
+          window.location.replace("/login");
+          return;
+        }
+        const body: unknown = await response.json();
+        const assignment = readEntitlementAssignment(body);
+        if (!response.ok || !assignment) {
+          throw new Error(entitlementMessage(body, "Company entitlements are unavailable."));
+        }
+        if (cancelled) return;
     setDraft(assignment);
     setSavedDraft(JSON.stringify(assignment));
-    setError("");
-  }, [tenantSlug]);
+      } catch (loadError: unknown) {
+        if (cancelled) return;
+        const fallback = liveTenantDefaultAssignment();
+        setDraft(fallback);
+        setSavedDraft(JSON.stringify(fallback));
+        setError(
+          loadError instanceof Error ? loadError.message : "Company entitlements are unavailable.",
+        );
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [tenantId]);
 
   const updateModule = (module: TenantWorkspaceModule, enabled: boolean) => {
     setDraft((current) => {
@@ -3279,6 +4212,10 @@ function TenantModuleAccessEditor({
         moduleIds.delete(module.id);
         module.features.forEach((feature) => featurePaths.delete(feature.path));
       }
+      moduleIds.add("dashboard");
+      moduleIds.add("profile");
+      featurePaths.add("/dashboard");
+      featurePaths.add("/settings/profile");
       return { moduleIds: [...moduleIds], featurePaths: [...featurePaths] };
     });
   };
@@ -3289,22 +4226,36 @@ function TenantModuleAccessEditor({
       const featurePaths = new Set(current.featurePaths);
       if (enabled) featurePaths.add(path);
       else featurePaths.delete(path);
+      featurePaths.add("/dashboard");
+      featurePaths.add("/settings/profile");
       return { ...current, featurePaths: [...featurePaths] };
     });
   };
 
-  const save = () => {
-    if (!tenantSlug || !draft) return;
-    if (!saveTenantModuleAssignment(tenantSlug, draft)) {
-      setError(
-        "Could not save module access in this browser. Check browser cookie settings and try again.",
-      );
-      return;
-    }
-    const saved = JSON.stringify(draft);
-    setSavedDraft(saved);
+  const save = async () => {
+    if (!tenantId || !selectedTenant || !draft) return;
+    setSaving(true);
     setError("");
+    try {
+      const response = await fetch(`/api/platform/tenants/${tenantId}/entitlements`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ moduleIds: draft.moduleIds, featurePaths: draft.featurePaths }),
+      });
+      const body: unknown = await response.json();
+      const assignment = readEntitlementAssignment(body);
+      if (!response.ok || !assignment) {
+        throw new Error(entitlementMessage(body, "Unable to save company entitlements."));
+      }
+      saveTenantModuleAssignment(selectedTenant.slug, assignment);
+      setDraft(assignment);
+      setSavedDraft(JSON.stringify(assignment));
     setToast("Tenant module access saved. The matching open workspace updates within a second.");
+    } catch (saveError: unknown) {
+      setError(saveError instanceof Error ? saveError.message : "Unable to save company entitlements.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -3312,7 +4263,10 @@ function TenantModuleAccessEditor({
       <div className="tenant-module-access-heading">
         <div>
           <h2 id="tenant-module-access-title">Tenant module access</h2>
-          <p>Select a tenant, then choose the modules and individual workspace pages it can use.</p>
+          <p>
+            Select a company, then choose the modules and workspace pages it can use. Grants load
+            from and save to the platform entitlements API for that tenant.
+          </p>
         </div>
         <div className="tenant-module-access-actions">
           {dirty && draft && (
@@ -3327,8 +4281,14 @@ function TenantModuleAccessEditor({
               Discard changes
             </button>
           )}
-          <button className="primary-button" type="button" onClick={save} disabled={!dirty}>
-            Save access
+          <button
+            className="primary-button"
+            type="button"
+            onClick={() => void save()}
+            disabled={!dirty || saving || loading}
+            aria-busy={saving || undefined}
+          >
+            {saving ? "Saving" : "Save access"}
           </button>
         </div>
       </div>
@@ -3339,21 +4299,23 @@ function TenantModuleAccessEditor({
         Tenant
         <select
           id="tenant-module-access-select"
-          value={tenantSlug}
-          disabled={dirty}
-          onChange={(event) => setTenantSlug(event.target.value)}
+          value={tenantId}
+          disabled={dirty || loading}
+          onChange={(event) => setTenantId(event.target.value)}
         >
           <option value="">Select a tenant</option>
           {tenants.map((tenant) => (
-            <option key={tenant.id} value={tenant.slug}>
+            <option key={tenant.id} value={tenant.id}>
               {tenant.name} · {tenant.plan}
             </option>
           ))}
         </select>
       </label>
-      {!tenantSlug ? (
+      {!tenantId ? (
         <p className="tenant-module-empty">Choose a tenant to review its current module access.</p>
-      ) : draft ? (
+      ) : loading || !draft ? (
+        <p className="tenant-module-empty">Loading module access for this company.</p>
+      ) : (
         <>
           <div className="tenant-module-grid">
             {tenantWorkspaceModules.map((module) => {
@@ -3361,6 +4323,7 @@ function TenantModuleAccessEditor({
               const selectedCount = module.features.filter((feature) =>
                 draft.featurePaths.includes(feature.path),
               ).length;
+              const locked = module.id === "dashboard" || module.id === "profile";
               return (
                 <fieldset className="tenant-module-card" key={module.id}>
                   <legend>
@@ -3368,7 +4331,7 @@ function TenantModuleAccessEditor({
                       <input
                         type="checkbox"
                         checked={moduleEnabled}
-                        disabled={module.id === "dashboard"}
+                        disabled={locked}
                         onChange={(event) => updateModule(module, event.target.checked)}
                       />
                       <span>{module.label}</span>
@@ -3383,7 +4346,11 @@ function TenantModuleAccessEditor({
                         <input
                           type="checkbox"
                           checked={draft.featurePaths.includes(feature.path)}
-                          disabled={!moduleEnabled || feature.path === "/dashboard"}
+                          disabled={
+                            !moduleEnabled ||
+                            feature.path === "/dashboard" ||
+                            feature.path === "/settings/profile"
+                          }
                           onChange={(event) =>
                             updateFeature(module, feature.path, event.target.checked)
                           }
@@ -3397,11 +4364,11 @@ function TenantModuleAccessEditor({
             })}
           </div>
           <p className="tenant-module-access-footnote">
-            Dashboard is required. Changes are stored in this browser and apply to the matching demo
-            workspace.
+            Dashboard and My profile stay available. Saved changes apply only to the selected
+            company.
           </p>
         </>
-      ) : null}
+      )}
       {error && (
         <p className="setting-form-error" role="alert">
           {error}
@@ -3411,24 +4378,55 @@ function TenantModuleAccessEditor({
   );
 }
 
+function readEntitlementAssignment(value: unknown): TenantModuleAccessAssignment | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const record = value as { moduleIds?: unknown; featurePaths?: unknown };
+  return parseTenantModuleAccess(
+    JSON.stringify({ moduleIds: record.moduleIds, featurePaths: record.featurePaths }),
+  );
+}
+
+function entitlementMessage(value: unknown, fallback: string) {
+  return value && typeof value === "object" && "message" in value && typeof value.message === "string"
+    ? value.message
+    : fallback;
+}
+
 function CreateTenantDialog({
-  existingCompanies,
-  existingSlugs,
   onClose,
   onSave,
 }: {
-  existingCompanies: string[];
-  existingSlugs: string[];
   onClose: () => void;
-  onSave: (draft: TenantPreviewDraft) => void;
+  onSave: (draft: TenantPreviewDraft) => Promise<{ tenantId: string; signInEmail: string; temporaryPassword: string }>;
 }) {
   const dialogRef = useDialogFocus<HTMLElement>();
   const [company, setCompany] = useState("");
   const [owner, setOwner] = useState("");
   const [email, setEmail] = useState("");
+  const [mobile, setMobile] = useState("");
   const [plan, setPlan] = useState("");
+  const [industry, setIndustry] = useState("");
+  const [temporaryPassword, setTemporaryPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(true);
+  const [copied, setCopied] = useState("");
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [credentials, setCredentials] = useState<{
+    tenantId: string;
+    signInEmail: string;
+    temporaryPassword: string;
+  } | null>(null);
   const generatedSlug = tenantWorkspaceSlug(company);
+  const passwordHintId = "tenant-password-hint";
+
+  const copyValue = async (label: string, value: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(label);
+    } catch {
+      setError("Copy failed. Select the value and copy it manually.");
+    }
+  };
 
   return (
     <div
@@ -3439,7 +4437,7 @@ function CreateTenantDialog({
     >
       <section
         ref={dialogRef}
-        className="action-dialog setting-dialog"
+        className="action-dialog setting-dialog tenant-create-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby="tenant-dialog-title"
@@ -3457,41 +4455,97 @@ function CreateTenantDialog({
         <button className="icon-button dialog-close" aria-label="Close dialog" onClick={onClose}>
           <Icon name="close" />
         </button>
-        <span className="eyebrow">BROWSER-ONLY PREVIEW</span>
+        <span className="eyebrow">PLATFORM DATABASE</span>
         <h2 id="tenant-dialog-title">Create tenant</h2>
         <p id="tenant-dialog-description">
-          Add a sample tenant to this browser’s company list. This does not provision a live
-          workspace or send an invitation.
+          {credentials
+            ? "Share these sign-in details once. The tenant administrator must change the temporary password after signing in."
+            : "Save the company, then set the first sign-in password. A tenant ID such as 0000271 is assigned automatically. The password is shown once and is not emailed."}
         </p>
+        {credentials ? (
+          <div className="tenant-create-success">
+            <div className="tenant-credential">
+              <span>Tenant ID</span>
+              <strong>{credentials.tenantId}</strong>
+              <button className="secondary-button" type="button" onClick={() => void copyValue("tenant", credentials.tenantId)}>
+                {copied === "tenant" ? "Copied" : "Copy"}
+              </button>
+            </div>
+            <div className="tenant-credential">
+              <span>Sign-in email</span>
+              <strong>{credentials.signInEmail}</strong>
+              <button className="secondary-button" type="button" onClick={() => void copyValue("email", credentials.signInEmail)}>
+                {copied === "email" ? "Copied" : "Copy"}
+              </button>
+            </div>
+            <div className="tenant-credential">
+              <span>Temporary password</span>
+              <strong>{credentials.temporaryPassword}</strong>
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => void copyValue("password", credentials.temporaryPassword)}
+              >
+                {copied === "password" ? "Copied" : "Copy"}
+              </button>
+            </div>
+            <p className="tenant-slug-preview">
+              Tenant portal: <strong>http://localhost:3001/login</strong>
+            </p>
+            {error && (
+              <p className="setting-form-error" id="tenant-dialog-error" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="dialog-foot">
+              <button className="primary-button" type="button" onClick={onClose}>
+                Done
+              </button>
+            </div>
+          </div>
+        ) : (
         <form
           onSubmit={(event) => {
             event.preventDefault();
             const companyName = company.trim();
             const ownerName = owner.trim();
             const ownerEmail = email.trim().toLowerCase();
-            const workspaceSlug = tenantWorkspaceSlug(companyName);
-            if (!companyName || !ownerName || !ownerEmail || !plan) {
-              setError("Complete all fields before creating the tenant preview.");
+              const ownerMobile = mobile.trim();
+              const mobileError = tenantMobileNumberError(ownerMobile);
+              const passwordError = tenantTemporaryPasswordError(temporaryPassword);
+              if (!companyName || !ownerName || !ownerEmail || !plan || !tenantWorkspaceSlug(companyName)) {
+                setError("Complete the company, owner, email, and plan before saving.");
               return;
             }
-            if (
-              existingCompanies.some(
-                (entry) => entry.trim().toLowerCase() === companyName.toLowerCase(),
-              )
-            ) {
-              setError("A company with this name already exists.");
+              if (mobileError) {
+                setError(mobileError);
               return;
             }
-            if (!workspaceSlug || existingSlugs.includes(workspaceSlug)) {
-              setError(
-                "This company name cannot create a unique workspace slug. Choose another name.",
-              );
+              if (passwordError) {
+                setError(passwordError);
               return;
             }
-            onSave({ company: companyName, owner: ownerName, email: ownerEmail, plan });
-          }}
-        >
-          <div className="setting-form-fields">
+              setSaving(true);
+              setError("");
+              void onSave({
+                company: companyName,
+                owner: ownerName,
+                email: ownerEmail,
+                mobile: ownerMobile,
+                plan,
+                industry: industry.trim(),
+                temporaryPassword,
+              })
+                .then((next) => setCredentials(next))
+                .catch((reason: unknown) => {
+                  setError(reason instanceof Error ? reason.message : "Unable to save the tenant administrator.");
+                })
+                .finally(() => setSaving(false));
+            }}
+          >
+            <fieldset className="tenant-create-section">
+              <legend>Company</legend>
+              <div className="tenant-create-grid">
             <label className="field-label" htmlFor="tenant-company-name">
               Company name
               <input
@@ -3504,11 +4558,59 @@ function CreateTenantDialog({
                   setCompany(event.target.value);
                   setError("");
                 }}
+                    aria-describedby={error ? "tenant-dialog-error" : generatedSlug ? "tenant-slug-preview" : undefined}
+                  />
+                </label>
+                <label className="field-label" htmlFor="tenant-plan">
+                  Plan
+                  <select
+                    id="tenant-plan"
+                    required
+                    value={plan}
+                    onChange={(event) => {
+                      setPlan(event.target.value);
+                      setError("");
+                    }}
                 aria-describedby={error ? "tenant-dialog-error" : undefined}
+                  >
+                    <option value="">Select a plan</option>
+                    {plans
+                      .filter((item) => item.status === "Active")
+                      .map((item) => (
+                        <option key={item.id} value={item.name}>
+                          {item.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              </div>
+              {generatedSlug && (
+                <p className="tenant-slug-preview" id="tenant-slug-preview">
+                  Workspace slug: <strong>{generatedSlug}</strong>
+                </p>
+              )}
+              <label className="field-label" htmlFor="tenant-industry">
+                Industry
+                <input
+                  id="tenant-industry"
+                  maxLength={80}
+                  value={industry}
+                  onChange={(event) => {
+                    setIndustry(event.target.value);
+                    setError("");
+                  }}
+                  aria-describedby={error ? "tenant-dialog-error" : "tenant-industry-hint"}
               />
             </label>
+              <p className="tenant-slug-preview" id="tenant-industry-hint">
+                Optional. Shown on Organization & Owner after the company is saved.
+              </p>
+            </fieldset>
+            <fieldset className="tenant-create-section">
+              <legend>Workspace administrator</legend>
+              <div className="tenant-create-grid">
             <label className="field-label" htmlFor="tenant-owner-name">
-              Workspace owner
+                  Owner name
               <input
                 id="tenant-owner-name"
                 autoComplete="name"
@@ -3538,34 +4640,73 @@ function CreateTenantDialog({
                 aria-describedby={error ? "tenant-dialog-error" : undefined}
               />
             </label>
-            <label className="field-label" htmlFor="tenant-plan">
-              Plan
-              <select
-                id="tenant-plan"
+                <label className="field-label" htmlFor="tenant-owner-mobile">
+                  Mobile number
+                  <input
+                    id="tenant-owner-mobile"
+                    autoComplete="tel"
+                    inputMode="tel"
+                    maxLength={20}
                 required
-                value={plan}
+                    type="tel"
+                    placeholder="9876543210"
+                    value={mobile}
                 onChange={(event) => {
-                  setPlan(event.target.value);
+                      setMobile(event.target.value);
                   setError("");
                 }}
-                aria-describedby={error ? "tenant-dialog-error" : undefined}
-              >
-                <option value="">Select a plan</option>
-                {plans
-                  .filter((item) => item.status === "Active")
-                  .map((item) => (
-                    <option key={item.id} value={item.name}>
-                      {item.name}
-                    </option>
-                  ))}
-              </select>
+                    aria-describedby={error ? "tenant-dialog-error" : "tenant-mobile-hint"}
+                  />
             </label>
           </div>
-          {generatedSlug && (
-            <p className="tenant-slug-preview">
-              Workspace slug: <strong>{generatedSlug}</strong>
-            </p>
-          )}
+              <p className="tenant-slug-preview" id="tenant-mobile-hint">
+                Required for company POC contact. Use an Indian mobile or an international number with country code.
+              </p>
+            </fieldset>
+            <fieldset className="tenant-create-section">
+              <legend>First sign-in</legend>
+              <label className="field-label" htmlFor="tenant-temporary-password">
+                Temporary password
+                <div className="tenant-password-row">
+                  <input
+                    id="tenant-temporary-password"
+                    autoComplete="new-password"
+                    maxLength={72}
+                    minLength={12}
+                    required
+                    type={showPassword ? "text" : "password"}
+                    value={temporaryPassword}
+                    onChange={(event) => {
+                      setTemporaryPassword(event.target.value);
+                      setError("");
+                    }}
+                    aria-describedby={`${passwordHintId}${error ? " tenant-dialog-error" : ""}`}
+                  />
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    onClick={() => setShowPassword((current) => !current)}
+                    aria-pressed={showPassword}
+                  >
+                    {showPassword ? "Hide" : "Show"}
+                  </button>
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    onClick={() => {
+                      setTemporaryPassword(createTenantTemporaryPassword());
+                      setShowPassword(true);
+                      setError("");
+                    }}
+                  >
+                    Generate
+                  </button>
+                </div>
+              </label>
+              <p className="tenant-password-hint" id={passwordHintId}>
+                Type a password or generate one. Use at least 12 characters. The tenant administrator must change it after the first sign-in.
+              </p>
+            </fieldset>
           {error && (
             <p className="setting-form-error" id="tenant-dialog-error" role="alert">
               {error}
@@ -3575,150 +4716,12 @@ function CreateTenantDialog({
             <button className="secondary-button" type="button" onClick={onClose}>
               Cancel
             </button>
-            <button className="primary-button" type="submit">
-              Create tenant
+              <button className="primary-button" type="submit" disabled={saving}>
+                {saving ? "Saving…" : "Create tenant"}
             </button>
           </div>
         </form>
-      </section>
-    </div>
-  );
-}
-
-function AddPlatformSettingDialog({
-  existingNames,
-  onClose,
-  onSave,
-}: {
-  existingNames: string[];
-  onClose: () => void;
-  onSave: (draft: PlatformSettingDraft) => void;
-}) {
-  const dialogRef = useDialogFocus<HTMLElement>();
-  const [setting, setSetting] = useState("");
-  const [current, setCurrent] = useState("");
-  const [capability, setCapability] = useState<(typeof settingCapabilities)[number]>(
-    settingCapabilities[0],
-  );
-  const [error, setError] = useState("");
-
-  return (
-    <div
-      className="overlay dialog-overlay"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <section
-        ref={dialogRef}
-        className="action-dialog setting-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="setting-dialog-title"
-        aria-describedby="setting-dialog-description"
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            event.stopPropagation();
-            onClose();
-          }
-        }}
-      >
-        <div className="dialog-icon">
-          <Icon name="settings" />
-        </div>
-        <button className="icon-button dialog-close" aria-label="Close dialog" onClick={onClose}>
-          <Icon name="close" />
-        </button>
-        <span className="eyebrow">BROWSER-ONLY PREVIEW</span>
-        <h2 id="setting-dialog-title">Add platform setting</h2>
-        <p id="setting-dialog-description">
-          This adds a row to this browser’s demo list. It will not change live platform
-          configuration.
-        </p>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            const name = setting.trim();
-            const value = current.trim();
-            if (!name || !value) {
-              setError("Enter a setting name and current value.");
-              return;
-            }
-            if (
-              existingNames.some(
-                (entry) => entry.trim().toLocaleLowerCase() === name.toLocaleLowerCase(),
-              )
-            ) {
-              setError("A setting with this name already exists.");
-              return;
-            }
-            onSave({ setting: name, current: value, capability });
-          }}
-        >
-          <div className="setting-form-fields">
-            <label className="field-label" htmlFor="setting-name">
-              Setting name
-              <input
-                id="setting-name"
-                autoComplete="off"
-                maxLength={80}
-                required
-                value={setting}
-                onChange={(event) => {
-                  setSetting(event.target.value);
-                  setError("");
-                }}
-                aria-describedby={error ? "setting-dialog-error" : undefined}
-              />
-            </label>
-            <label className="field-label" htmlFor="setting-current-value">
-              Current value
-              <input
-                id="setting-current-value"
-                maxLength={200}
-                required
-                value={current}
-                onChange={(event) => {
-                  setCurrent(event.target.value);
-                  setError("");
-                }}
-                aria-describedby={error ? "setting-dialog-error" : undefined}
-              />
-            </label>
-            <label className="field-label" htmlFor="setting-capability">
-              Availability
-              <select
-                id="setting-capability"
-                value={capability}
-                onChange={(event) => {
-                  const selected = settingCapabilities.find(
-                    (item) => item === event.currentTarget.value,
-                  );
-                  if (selected) setCapability(selected);
-                }}
-              >
-                {settingCapabilities.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          {error && (
-            <p className="setting-form-error" id="setting-dialog-error" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="dialog-foot">
-            <button className="secondary-button" type="button" onClick={onClose}>
-              Cancel
-            </button>
-            <button className="primary-button" type="submit">
-              Add setting
-            </button>
-          </div>
-        </form>
+        )}
       </section>
     </div>
   );
@@ -3846,36 +4849,407 @@ function DetailView({
   setDrawer: (row: PlatformRow | null) => void;
   toast: string;
 }) {
+  const [liveCompany, setLiveCompany] = useState<PlatformRow | null>(null);
+  const [livePlan, setLivePlan] = useState<PlatformRow | null>(null);
+  const [liveSubscription, setLiveSubscription] = useState<PlatformRow | null>(null);
+  const [liveInvoice, setLiveInvoice] = useState<PlatformRow | null>(null);
+  const [livePayment, setLivePayment] = useState<PlatformRow | null>(null);
+  const [liveInvoiceHtml, setLiveInvoiceHtml] = useState("");
+  const [companyState, setCompanyState] = useState<"idle" | "loading" | "ready" | "error">(
+    current === "companies" ? "loading" : "idle",
+  );
+  const [planState, setPlanState] = useState<"idle" | "loading" | "ready" | "error">(
+    current === "plans" ? "loading" : "idle",
+  );
+  const [subscriptionState, setSubscriptionState] = useState<"idle" | "loading" | "ready" | "error">(
+    current === "subscriptions" ? "loading" : "idle",
+  );
+  const [invoiceState, setInvoiceState] = useState<"idle" | "loading" | "ready" | "error">(
+    current === "billing" ? "loading" : "idle",
+  );
+  const [paymentState, setPaymentState] = useState<"idle" | "loading" | "ready" | "error">(
+    current === "payments" ? "loading" : "idle",
+  );
+  const [companyError, setCompanyError] = useState("");
+  const [planError, setPlanError] = useState("");
+  const [subscriptionError, setSubscriptionError] = useState("");
+  const [invoiceError, setInvoiceError] = useState("");
+  const [paymentError, setPaymentError] = useState("");
+  const [detailToast, setDetailToast] = useState("");
+  const invoiceActions = useInvoiceActions(setDetailToast);
+
+  if (current === "tickets") {
+    return <TicketLiveDetail ticketId={detailId} />;
+  }
+
+  if (current === "announcements") {
+    return <AnnouncementLiveDetail announcementId={detailId} />;
+  }
+
+  if (current === "administrators") {
+    return <AdministratorLiveDetail administratorId={detailId} />;
+  }
+
+  const loadLiveCompany = async (options?: { quiet?: boolean }) => {
+    if (current !== "companies") return;
+    if (!options?.quiet) {
+      setCompanyState("loading");
+      setCompanyError("");
+    }
+    try {
+      const response = await fetch("/api/platform/tenants", { cache: "no-store" });
+      if (response.status === 401) {
+        window.location.replace("/login");
+        return;
+      }
+      const body: unknown = await response.json();
+      if (!response.ok) {
+        const message =
+          body && typeof body === "object" && "message" in body && typeof body.message === "string"
+            ? body.message
+            : "Company records are unavailable.";
+        throw new Error(message);
+      }
+      const match = parsePlatformTenantList(body)
+        .map(tenantDirectoryRow)
+        .find(
+          (item) =>
+            item.id === detailId ||
+            item.slug === detailId ||
+            item.tenant === detailId?.toUpperCase() ||
+            item.subscription === detailId?.toUpperCase(),
+        );
+      setLiveCompany(match ?? null);
+      setCompanyState("ready");
+    } catch (error: unknown) {
+      if (options?.quiet) throw error;
+      setLiveCompany(null);
+      setCompanyState("error");
+      setCompanyError(error instanceof Error ? error.message : "Company records are unavailable.");
+    }
+  };
+
+  const loadLivePlan = async () => {
+    if (current !== "plans") return;
+    setPlanState("loading");
+    setPlanError("");
+    try {
+      const response = await fetch("/api/platform/plans", { cache: "no-store" });
+      if (response.status === 401) {
+        window.location.replace("/login");
+        return;
+      }
+      const body: unknown = await response.json();
+      if (!response.ok) {
+        const message =
+          body && typeof body === "object" && "message" in body && typeof body.message === "string"
+            ? body.message
+            : "Platform plans are unavailable.";
+        throw new Error(message);
+      }
+      const decoded = decodeURIComponent(detailId);
+      const match = parsePlatformPlanList(body)
+        .map(planDirectoryRow)
+        .find(
+          (item) =>
+            item.id === detailId ||
+            item.id === decoded ||
+            item.plan?.toLowerCase() === detailId.toLowerCase() ||
+            item.plan?.toLowerCase() === decoded.toLowerCase(),
+        );
+      setLivePlan(match ?? null);
+      setPlanState("ready");
+    } catch (error: unknown) {
+      setLivePlan(null);
+      setPlanState("error");
+      setPlanError(error instanceof Error ? error.message : "Platform plans are unavailable.");
+    }
+  };
+
+  useEffect(() => {
+    if (current !== "companies") return;
+    void loadLiveCompany();
+  }, [current, detailId]);
+
+  const loadLiveSubscription = async () => {
+    if (current !== "subscriptions") return;
+    setSubscriptionState("loading");
+    setSubscriptionError("");
+    try {
+      const response = await fetch("/api/platform/subscriptions", { cache: "no-store" });
+      if (response.status === 401) {
+        window.location.replace("/login");
+        return;
+      }
+      const body: unknown = await response.json();
+      if (!response.ok) {
+        const message =
+          body && typeof body === "object" && "message" in body && typeof body.message === "string"
+            ? body.message
+            : "Subscription records are unavailable.";
+        throw new Error(message);
+      }
+      const decoded = decodeURIComponent(detailId);
+      const match = parsePlatformSubscriptionList(body)
+        .map(subscriptionDirectoryRow)
+        .find(
+          (item) =>
+            item.companyId === detailId ||
+            item.companyId === decoded ||
+            item.id === detailId ||
+            item.id === decoded ||
+            item.id === decoded.toUpperCase() ||
+            item.subscription === decoded.toUpperCase() ||
+            item.slug === detailId ||
+            item.slug === decoded ||
+            item.tenant === detailId ||
+            item.tenant === decoded ||
+            item.tenant === detailId.toUpperCase(),
+        );
+      setLiveSubscription(match ?? null);
+      setSubscriptionState("ready");
+    } catch (error: unknown) {
+      setLiveSubscription(null);
+      setSubscriptionState("error");
+      setSubscriptionError(
+        error instanceof Error ? error.message : "Subscription records are unavailable.",
+      );
+    }
+  };
+
+  useEffect(() => {
+    if (current !== "plans") return;
+    void loadLivePlan();
+  }, [current, detailId]);
+
+  useEffect(() => {
+    if (current !== "subscriptions") return;
+    void loadLiveSubscription();
+  }, [current, detailId]);
+
+  const loadLiveInvoice = async () => {
+    if (current !== "billing") return;
+    setInvoiceState("loading");
+    setInvoiceError("");
+    try {
+      const response = await fetch(`/api/platform/invoices/${encodeURIComponent(detailId)}`, {
+        cache: "no-store",
+      });
+      if (response.status === 401) {
+        window.location.replace("/login");
+        return;
+      }
+      const body: unknown = await response.json();
+      if (!response.ok) {
+        const message =
+          body && typeof body === "object" && "message" in body && typeof body.message === "string"
+            ? body.message
+            : "Invoice records are unavailable.";
+        throw new Error(message);
+      }
+      const detail = parsePlatformInvoiceDetail(body);
+      if (!detail) throw new Error("Invoice records are unavailable.");
+      setLiveInvoice(invoiceDirectoryRow(detail.invoice));
+      setLiveInvoiceHtml(detail.html);
+      setInvoiceState("ready");
+    } catch (error: unknown) {
+      setLiveInvoice(null);
+      setLiveInvoiceHtml("");
+      setInvoiceState("error");
+      setInvoiceError(error instanceof Error ? error.message : "Invoice records are unavailable.");
+    }
+  };
+
+  useEffect(() => {
+    if (current !== "billing") return;
+    void loadLiveInvoice();
+  }, [current, detailId]);
+
+  const loadLivePayment = async () => {
+    if (current !== "payments") return;
+    setPaymentState("loading");
+    setPaymentError("");
+    try {
+      const response = await fetch(`/api/platform/payments/${encodeURIComponent(detailId)}`, {
+        cache: "no-store",
+      });
+      if (response.status === 401) {
+        window.location.replace("/login");
+        return;
+      }
+      const body: unknown = await response.json();
+      if (!response.ok) {
+        const message =
+          body && typeof body === "object" && "message" in body && typeof body.message === "string"
+            ? body.message
+            : "Payment records are unavailable.";
+        throw new Error(message);
+      }
+      const payment = parsePlatformPaymentDetail(body);
+      if (!payment) throw new Error("Payment records are unavailable.");
+      setLivePayment(paymentDirectoryRow(payment));
+      setPaymentState("ready");
+    } catch (error: unknown) {
+      setLivePayment(null);
+      setPaymentState("error");
+      setPaymentError(error instanceof Error ? error.message : "Payment records are unavailable.");
+    }
+  };
+
+  useEffect(() => {
+    if (current !== "payments") return;
+    void loadLivePayment();
+  }, [current, detailId]);
+
+  useEffect(() => {
+    if (!detailToast) return;
+    const timer = window.setTimeout(() => setDetailToast(""), 3000);
+    return () => window.clearTimeout(timer);
+  }, [detailToast]);
+
   let row: PlatformRow | undefined;
   let label = "Resource";
   if (current === "companies") {
-    const item = companies.find((entry) => entry.id === detailId || entry.slug === detailId);
-    if (item) {
-      row = { ...item };
+    if (companyState === "loading") {
+      return (
+        <main className="page-content">
+          <PageHeading eyebrow="COMPANY MANAGEMENT" title="Loading company" description="Reading the tenant record from the platform database." />
+        </main>
+      );
+    }
+    if (companyState === "error") {
+      return (
+        <main className="page-content">
+          <PageHeading eyebrow="COMPANY MANAGEMENT" title="Company unavailable" description={companyError} />
+          <Link className="secondary-button" href="/super-admin/companies">
+            Return to companies
+          </Link>
+        </main>
+      );
+    }
+    if (liveCompany) {
+      row = { ...liveCompany };
       label = "Company";
     }
   }
   if (current === "plans") {
-    const item = plans.find(
-      (entry) => entry.id === detailId || entry.name.toLowerCase() === detailId.toLowerCase(),
-    );
-    if (item) {
-      row = { ...item };
+    if (planState === "loading") {
+      return (
+        <main className="page-content">
+          <PageHeading
+            eyebrow="PRODUCT MANAGEMENT"
+            title="Loading plan"
+            description="Reading the plan catalog from the platform database."
+          />
+        </main>
+      );
+    }
+    if (planState === "error") {
+      return (
+        <main className="page-content">
+          <PageHeading eyebrow="PRODUCT MANAGEMENT" title="Plan unavailable" description={planError} />
+          <Link className="secondary-button" href="/super-admin/plans">
+            Return to plans
+          </Link>
+        </main>
+      );
+    }
+    if (livePlan) {
+      row = { ...livePlan };
       label = "Subscription plan";
     }
   }
   if (current === "subscriptions") {
-    const item = subscriptions.find((entry) => entry.id === detailId);
-    if (item) {
-      row = { ...item };
+    if (subscriptionState === "loading") {
+      return (
+        <main className="page-content">
+          <PageHeading
+            eyebrow="COMMERCIAL MANAGEMENT"
+            title="Loading subscription"
+            description="Reading the company subscription from the platform database."
+          />
+        </main>
+      );
+    }
+    if (subscriptionState === "error") {
+      return (
+        <main className="page-content">
+          <PageHeading
+            eyebrow="COMMERCIAL MANAGEMENT"
+            title="Subscription unavailable"
+            description={subscriptionError}
+          />
+          <Link className="secondary-button" href="/super-admin/subscriptions">
+            Return to subscriptions
+          </Link>
+        </main>
+      );
+    }
+    if (liveSubscription) {
+      row = { ...liveSubscription };
       label = "Subscription";
     }
   }
   if (current === "billing") {
-    const item = invoices.find((entry) => entry.id === detailId || entry.number === detailId);
-    if (item) {
-      row = { ...item };
+    if (invoiceState === "loading") {
+      return (
+        <main className="page-content">
+          <PageHeading
+            eyebrow="COMMERCIAL MANAGEMENT"
+            title="Loading invoice"
+            description="Reading the live platform invoice generated from the company tenant and billing details."
+          />
+        </main>
+      );
+    }
+    if (invoiceState === "error") {
+      return (
+        <main className="page-content">
+          <PageHeading
+            eyebrow="COMMERCIAL MANAGEMENT"
+            title="Invoice unavailable"
+            description={invoiceError}
+          />
+          <Link className="secondary-button" href="/super-admin/billing">
+            Return to billing
+          </Link>
+        </main>
+      );
+    }
+    if (liveInvoice) {
+      row = { ...liveInvoice };
       label = "SaaS invoice";
+    }
+  }
+  if (current === "payments") {
+    if (paymentState === "loading") {
+      return (
+        <main className="page-content">
+          <PageHeading
+            eyebrow="COMMERCIAL MANAGEMENT"
+            title="Loading payment"
+            description="Reading the live platform settlement record for this subscription invoice."
+          />
+        </main>
+      );
+    }
+    if (paymentState === "error") {
+      return (
+        <main className="page-content">
+          <PageHeading
+            eyebrow="COMMERCIAL MANAGEMENT"
+            title="Payment unavailable"
+            description={paymentError}
+          />
+          <Link className="secondary-button" href="/super-admin/payments">
+            Return to payments
+          </Link>
+        </main>
+      );
+    }
+    if (livePayment) {
+      row = { ...livePayment };
+      label = "Billing transaction";
     }
   }
   if (current === "tickets") {
@@ -3885,20 +5259,20 @@ function DetailView({
       label = "Support ticket";
     }
   }
-  if (current === "payments") {
-    const item = sections.payments!.rows.find((entry) => entry.id === detailId);
-    if (item) {
-      row = { ...item };
-      label = "Billing transaction";
-    }
-  }
   if (!row)
     return (
       <main className="page-content">
         <PageHeading
           eyebrow="RESOURCE NOT FOUND"
           title="Record unavailable"
-          description="This identifier is not included in the current fictional demo dataset."
+          description={
+            current === "billing" ||
+            current === "companies" ||
+            current === "subscriptions" ||
+            current === "payments"
+              ? "This record is unavailable."
+              : "This record is unavailable. Live data is not connected."
+          }
         />
         <Link className="secondary-button" href={`/super-admin/${current}`}>
           Return to {current}
@@ -3932,7 +5306,7 @@ function DetailView({
           : current === "billing"
             ? ["Overview", "Line items", "Payments", "Printable preview", "Audit history"]
             : current === "tickets"
-              ? ["Overview", "Request details", "Assignment", "Related access grants", "History"]
+              ? ["Overview", "Request details", "Assignment", "History"]
               : ["Overview", "Provider events", "Audit history"];
   return (
     <main className="page-content detail-page">
@@ -3941,8 +5315,6 @@ function DetailView({
           ‹{" "}
           {current === "billing"
             ? "Billing & Invoices"
-            : current === "support-access"
-              ? "Support Access"
               : (navigation.flatMap((group) => group.items).find((item) => item.slug === current)
                   ?.label ?? current)}
         </Link>
@@ -3964,7 +5336,12 @@ function DetailView({
           </div>
           <h1>{title}</h1>
           <p>
-            {row.id} {row.slug ? `· ${row.slug}` : ""}
+            {current === "companies"
+              ? row.tenant ?? row.id
+              : current === "billing"
+                ? `${row.number ?? row.id}${row.tenant ? ` · Tenant ID ${row.tenant}` : ""}`
+                : row.id}{" "}
+            {row.slug ? `· ${row.slug}` : ""}
           </p>
         </div>
         <div className="resource-actions">
@@ -3974,29 +5351,53 @@ function DetailView({
           >
             More details
           </button>
+          {current !== "companies" &&
+            current !== "plans" &&
+            current !== "subscriptions" &&
+            current !== "billing" && (
           <button
             className="primary-button"
-            onClick={() =>
-              openAction(
-                current === "companies"
-                  ? "Preview company lifecycle action"
-                  : current === "plans"
-                    ? "Edit plan configuration preview"
-                    : `Preview ${label.toLowerCase()} action`,
-              )
-            }
-          >
-            {current === "plans" ? "Edit plan preview" : "Preview action"}
+              onClick={() => openAction(`Preview ${label.toLowerCase()} action`)}
+            >
+              Preview action
           </button>
+          )}
+          {current === "billing" && (
+            <>
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => void invoiceActions.openViewer(row.number ?? row.id)}
+              >
+                View invoice
+              </button>
+              <button
+                className="secondary-button"
+                type="button"
+                onClick={() => void invoiceActions.download(row.number ?? row.id)}
+              >
+                Download
+              </button>
+              <button
+                className="primary-button"
+                type="button"
+                onClick={() => void invoiceActions.openViewer(row.number ?? row.id)}
+              >
+                Send
+              </button>
+            </>
+          )}
+          {current === "plans" && (
+            <Link className="primary-button" href="/super-admin/plans">
+              Manage plans
+            </Link>
+          )}
+          {current === "subscriptions" && row.companyId && (
+            <Link className="primary-button" href={`/super-admin/companies/${row.companyId}`}>
+              Open company
+            </Link>
+          )}
         </div>
-      </div>
-      <div className="detail-warning">
-        <Icon name="shield" size={16} />
-        <span>
-          <strong>Platform metadata only.</strong> Private company leads, commercial invoices,
-          customer payments and other tenant business records are not exposed.
-        </span>
-        <span className="demo-tag">DEMO</span>
       </div>
       <nav className="tabs" aria-label={`${label} sections`}>
         {tabs.map((tab) => (
@@ -4009,12 +5410,34 @@ function DetailView({
           </button>
         ))}
       </nav>
+      {detailToast && (
+        <p className="muted-note" role="status">
+          {detailToast}
+        </p>
+      )}
+      {invoiceActions.viewer && (
+        <InvoiceViewerDialog
+          invoiceNumber={invoiceActions.viewer.number}
+          html={invoiceActions.viewer.html}
+          email={invoiceActions.viewer.email}
+          sending={invoiceActions.sending}
+          error={invoiceActions.error}
+          onEmailChange={(value) =>
+            invoiceActions.setViewer((currentViewer) =>
+              currentViewer ? { ...currentViewer, email: value } : currentViewer,
+            )
+          }
+          onSend={() => void invoiceActions.send()}
+          onDownload={() => void invoiceActions.download(invoiceActions.viewer?.number ?? "")}
+          onClose={() => invoiceActions.setViewer(null)}
+        />
+      )}
       <div className="detail-content">
         <section className="detail-main panel">
           <div className="panel-heading">
             <div>
               <h3>{activeTab}</h3>
-              <p>{detailDescription(activeTab, current)}</p>
+              <p>{detailDescription(activeTab)}</p>
             </div>
             {activeTab === "Overview" && current === "companies" && (
               <button
@@ -4031,24 +5454,42 @@ function DetailView({
                 <Stat
                   label={current === "companies" ? "Current plan" : "Plan"}
                   value={row.plan ?? row.name ?? "—"}
-                  note={row.version ? `Version ${row.version}` : "Plan metadata"}
+                  note={
+                    current === "subscriptions" || current === "companies"
+                      ? "Stored plan on this company"
+                      : row.version
+                        ? `Version ${row.version}`
+                        : "Plan metadata"
+                  }
                 />
                 <Stat
                   label={current === "companies" ? "Lifecycle" : "Current state"}
                   value={row.status ?? row.state ?? "—"}
-                  note="Demo record state"
+                  note={
+                    current === "companies" || current === "subscriptions"
+                      ? "Stored tenant lifecycle"
+                      : "Demo record state"
+                  }
                 />
                 {current !== "companies" && (
                   <Stat
                     label="Billing"
                     value={row.amount ?? row.price ?? "—"}
-                    note={row.interval ?? row.billing ?? "Illustrative contract"}
+                    note={
+                      current === "subscriptions"
+                        ? (row.interval ?? "Stored billing interval")
+                        : (row.interval ?? row.billing ?? "Illustrative contract")
+                    }
                   />
                 )}
                 <Stat
                   label="Next renewal"
                   value={row.renewal ?? row.due ?? "—"}
-                  note="Date from sample data"
+                  note={
+                    current === "companies" || current === "subscriptions"
+                      ? "Stored renewal date"
+                      : "Date from sample data"
+                  }
                 />
               </div>
               <div className="detail-section">
@@ -4071,7 +5512,11 @@ function DetailView({
               </div>
             </>
           ) : (
-            <DetailTabBody {...{ activeTab, current, row, setDrawer, openAction }} />
+            <DetailTabBody
+              {...{ activeTab, current, row, setDrawer, openAction }}
+              invoiceHtml={liveInvoiceHtml}
+              onCompanyRefresh={() => loadLiveCompany({ quiet: true })}
+            />
           )}
         </section>
         <aside className="detail-side">
@@ -4108,21 +5553,17 @@ function DetailView({
                 ? [
                     {
                       label: "Subscription",
-                      value:
-                        subscriptions.find((item) => item.company === title)?.id ??
-                        "No linked subscription",
+                      value: row.plan || "No linked subscription",
                       href: "/super-admin/subscriptions",
                     },
                     {
                       label: "Invoices",
-                      value: String(invoices.filter((item) => item.company === title).length),
+                      value: "Open Billing & Invoices",
                       href: "/super-admin/billing",
                     },
                     {
                       label: "Support tickets",
-                      value: String(
-                        sections.tickets!.rows.filter((item) => item.company === title).length,
-                      ),
+                      value: "Open Support History",
                       href: "/super-admin/tickets",
                     },
                   ]
@@ -4131,11 +5572,6 @@ function DetailView({
                       label: "Audit records",
                       value: "2 recent events",
                       href: "/super-admin/audit",
-                    },
-                    {
-                      label: "Support access",
-                      value: "No active grant",
-                      href: "/super-admin/support-access",
                     },
                   ]
               ).map((item) => (
@@ -4153,20 +5589,116 @@ function DetailView({
   );
 }
 
-function detailDescription(tab: string, area: string) {
+function detailDescription(tab: string) {
   if (tab === "Overview")
     return "Administrative summary and safe metadata for this platform resource.";
-  if (area === "companies" && tab === "Optional Features")
-    return "Choose optional workspace features for this company.";
-  if (area === "companies" && tab === "Users & Memberships")
-    return "Identity and membership metadata only; this does not provide tenant employee administration.";
+  if (tab === "Organization & Owner")
+    return "Company name, owner, and optional industry from the platform tenant record.";
+  if (tab === "Entitlements")
+    return "Workspace modules and pages granted to this company only.";
+  if (tab === "Billing History")
+    return "Stored subscription billing details and the live platform invoice for this company. Tenant commercial records are excluded.";
+  if (tab === "Support History")
+    return "Support tickets recorded for this company only.";
+  if (tab === "Audit History")
+    return "Formatted, paginated audit logs for this company. New events refresh while this tab is open.";
   if (tab.includes("Billing") || tab.includes("Invoice") || tab.includes("Payments"))
     return "CRMS subscription billing references only. Tenant commercial records are excluded.";
   if (tab === "Usage & Limits")
-    return "Storage, email and API usage from the fictional sample dataset.";
-  if (tab === "Access Grants" || tab.includes("access"))
+    return "Metered storage, email, and API usage for this company in the current IST month.";
+  if (tab.includes("access"))
     return "Time-limited, customer-approved support metadata. No impersonation capability is available.";
   return "Related platform metadata and history. Live provider and API events are not connected.";
+}
+
+function OrganizationOwnerFields({
+  row,
+  editable,
+  onSaved,
+}: {
+  row: PlatformRow;
+  editable: boolean;
+  onSaved?: (() => Promise<void>) | undefined;
+}) {
+  const [industry, setIndustry] = useState(row.industry ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    setIndustry(row.industry ?? "");
+    setError("");
+  }, [row.id, row.industry]);
+
+  const saveIndustry = async () => {
+    setSaving(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/platform/tenants/${row.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ industry }),
+      });
+      const body = (await response.json()) as { message?: string };
+      if (!response.ok) throw new Error(body.message ?? "Unable to save the company industry.");
+      await onSaved?.();
+    } catch (reason: unknown) {
+      setError(reason instanceof Error ? reason.message : "Unable to save the company industry.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="metadata-grid">
+        {[
+          ["Name", row.company || row.name || "—"],
+          ["Industry", row.industry || "—"],
+          ["Owner", row.owner || "—"],
+          ["Email", row.email || "—"],
+          ["Registered", row.registered || "—"],
+        ].map(([label, value]) => (
+          <div key={label}>
+            <span>{label}</span>
+            <strong>{value}</strong>
+          </div>
+        ))}
+      </div>
+      {editable && (
+        <form
+          className="organization-industry-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void saveIndustry();
+          }}
+        >
+          <label className="organization-industry-label" htmlFor="company-industry">
+            Industry
+          </label>
+          <div className="organization-industry-row">
+            <input
+              id="company-industry"
+              maxLength={80}
+              placeholder="Healthcare services"
+              value={industry}
+              onChange={(event) => {
+                setIndustry(event.target.value);
+                setError("");
+              }}
+            />
+            <button className="primary-button" type="submit" disabled={saving}>
+              {saving ? "Saving…" : "Save industry"}
+            </button>
+          </div>
+          {error && (
+            <p className="setting-form-error" role="alert">
+              {error}
+            </p>
+          )}
+        </form>
+      )}
+    </>
+  );
 }
 
 function DetailTabBody({
@@ -4175,113 +5707,62 @@ function DetailTabBody({
   row,
   setDrawer,
   openAction,
+  invoiceHtml,
+  onCompanyRefresh,
 }: {
   activeTab: string;
   current: string;
   row: PlatformRow;
   setDrawer: (row: PlatformRow | null) => void;
   openAction: (title: string) => void;
+  invoiceHtml?: string;
+  onCompanyRefresh?: (() => Promise<void>) | undefined;
 }) {
   const company = companies.find((item) => item.name === row.company || item.name === row.name);
   const usage = company ? sections.usage!.rows.find((item) => item.id === company.id) : undefined;
-  if (activeTab === "Optional Features" && current === "companies")
-    return <TenantOptionalFeatures tenantKey={row.slug ?? ""} />;
-  if (activeTab === "Provisioning History" && current === "companies")
+  if (activeTab === "Billing History" && current === "companies")
+    return <CompanyBillingHistory tenantId={row.id} />;
+  if (activeTab === "Invoices" && current === "subscriptions")
     return (
-      <RelatedRecords
-        rows={jobs.filter((item) => item.tenant === row.name).map((item) => ({ ...item }))}
-        empty="No provisioning jobs are associated with this demo company."
-        setDrawer={setDrawer}
-      />
-    );
-  if (
-    (activeTab === "Billing History" && current === "companies") ||
-    (activeTab === "Invoices" && current === "subscriptions")
-  )
-    return (
-      <RelatedRecords
-        rows={invoices
-          .filter((item) => item.company === (row.company ?? row.name))
-          .map((item) => ({ ...item }))}
-        empty="No SaaS invoices are associated with this record."
+      <SubscriptionLiveInvoices
+        subscriptionCode={row.id}
+        tenantCode={row.tenant ?? ""}
         setDrawer={setDrawer}
       />
     );
   if (activeTab === "Support History" && current === "companies")
-    return (
-      <RelatedRecords
-        rows={tickets.filter((item) => item.company === row.name).map((item) => ({ ...item }))}
-        empty="No support tickets are associated with this demo company."
-        setDrawer={setDrawer}
-      />
-    );
-  if (
-    (activeTab === "Access Grants" && current === "companies") ||
-    (activeTab === "Related access grants" && current === "tickets")
-  )
-    return (
-      <RelatedRecords
-        rows={grants
-          .filter((item) =>
-            current === "tickets" ? item.ticket === row.id : item.company === row.name,
-          )
-          .map((item) => ({ ...item }))}
-        empty="No support access grants are associated with this record."
-        setDrawer={setDrawer}
-      />
-    );
+    return <CompanySupportHistory tenantId={row.id} />;
   if (activeTab === "Subscriptions" && current === "plans")
-    return (
-      <RelatedRecords
-        rows={subscriptions
-          .filter((item) => item.plan === (row.name ?? row.plan))
-          .map((item) => ({ ...item }))}
-        empty="No demo subscriptions reference this plan."
-        setDrawer={setDrawer}
-      />
-    );
+    return <PlanLiveSubscriptions planName={row.plan ?? row.name ?? ""} setDrawer={setDrawer} />;
   if (activeTab === "Payments" && current === "subscriptions")
     return (
-      <RelatedRecords
-        rows={sections
-          .payments!.rows.filter((item) => item.company === row.company)
-          .map((item) => ({ ...item }))}
-        empty="No platform transaction records are associated with this subscription."
+      <LivePaymentRecords
+        subscriptionCode={row.id}
+        tenantCode={row.tenant ?? ""}
         setDrawer={setDrawer}
+        empty="No platform payment records are stored for this subscription."
+      />
+    );
+  if (activeTab === "Payments" && current === "billing")
+    return (
+      <LivePaymentRecords
+        invoiceNumber={row.number ?? row.id}
+        setDrawer={setDrawer}
+        empty="No platform payment records are stored for this invoice."
       />
     );
   if (activeTab === "Audit History" && current === "companies")
-    return (
-      <RelatedRecords
-        rows={sections
-          .audit!.rows.filter((item) => item.company === row.name)
-          .map((item) => ({ ...item }))}
-        empty="No audit events are present in this demo sample."
-        setDrawer={setDrawer}
+    return <CompanyAuditHistory tenantId={row.id} />;
+  if ((activeTab === "Printable preview" || activeTab === "Line items") && current === "billing")
+    return invoiceHtml ? (
+      <iframe
+        className="invoice-viewer-frame invoice-detail-frame"
+        title={`${row.number ?? "Invoice"} preview`}
+        sandbox=""
+        srcDoc={invoiceHtml}
       />
-    );
-  if (activeTab === "Printable preview" && current === "billing")
-    return (
-      <div className="invoice-preview">
-        <div>
-          <b>CRMS</b>
-          <small>Platform subscription invoice</small>
-        </div>
-        <h2>{row.number}</h2>
-        <p>
-          Issued to <strong>{row.company}</strong>
-          <br />
-          Subscription {row.subscription}
-        </p>
-        <div className="invoice-total">
-          <span>Invoice total</span>
-          <strong>{row.total}</strong>
-        </div>
-        <div className="muted-note">Illustrative printable layout · no document issued</div>
-        <button className="secondary-button" onClick={() => window.print()}>
-          <Icon name="download" size={14} /> Print preview
-        </button>
-      </div>
+    ) : (
+      <p className="tenant-module-empty">The generated invoice document is unavailable.</p>
     );
   if (activeTab === "Version history" && current === "plans") {
     const version = row.version ?? "v1";
@@ -4310,8 +5791,14 @@ function DetailTabBody({
       </div>
     );
   }
+  if (activeTab === "Entitlements" && current === "companies")
+    return <CompanyEntitlementsEditor tenantId={row.id} tenantSlug={row.slug ?? ""} />;
   if (activeTab === "Entitlements" || activeTab === "Change impact")
     return <PlanMatrix setDrawer={setDrawer} />;
+  if (activeTab === "Usage & Limits" && current === "companies")
+    return <CompanyUsagePanel tenantId={row.id} />;
+  if ((activeTab === "Usage & Limits" || activeTab === "Usage") && (current === "subscriptions" || current === "companies"))
+    return <CompanyUsagePanel tenantId={row.companyId ?? row.id} />;
   if (activeTab === "Usage & Limits" || activeTab === "Usage")
     return usage ? (
       <div className="detail-tab-message">
@@ -4340,31 +5827,23 @@ function DetailTabBody({
       </div>
     );
   if (activeTab === "Organization & Owner" || (activeTab === "Overview" && current === "companies"))
+    return <OrganizationOwnerFields row={row} editable={current === "companies"} onSaved={onCompanyRefresh} />;
+  if (activeTab === "Subscription" && current === "companies")
     return (
       <div className="metadata-grid">
-        {["name", "industry", "owner", "email", "registered"].map((key) => (
-          <div key={key}>
-            <span>{key}</span>
-            <strong>{row[key] ?? "—"}</strong>
+        {[
+          ["Plan", row.plan || "—"],
+          ["Interval", row.interval || "—"],
+          ["Amount", row.amount ?? "—"],
+          ["Status", row.status || "—"],
+          ["Renewal", row.renewal || "—"],
+          ["Cancel", row.cancel || "—"],
+        ].map(([label, value]) => (
+          <div key={label}>
+            <span>{label}</span>
+            <strong>{value}</strong>
           </div>
         ))}
-      </div>
-    );
-  if (activeTab === "Users & Memberships")
-    return (
-      <div className="membership-card">
-        <span className="avatar">
-          {(row.owner ?? "A")
-            .split(" ")
-            .map((name) => name[0])
-            .join("")}
-        </span>
-        <div>
-          <strong>{row.owner ?? "Company owner"}</strong>
-          <small>{row.email ?? "owner@example.test"}</small>
-        </div>
-        <Badge>Owner · Active</Badge>
-        <span className="muted-note">1 membership reference</span>
       </div>
     );
   if (activeTab === "Subscription" || activeTab === "Billing terms")
@@ -4420,11 +5899,7 @@ function DetailTabBody({
         not connected.
       </div>
     );
-  if (
-    activeTab.includes("Request") ||
-    activeTab === "Assignment" ||
-    activeTab.includes("access grants")
-  )
+  if (activeTab.includes("Request") || activeTab === "Assignment")
     return (
       <div className="ticket-content">
         <p>{row.subject ?? "Support request details are not connected to a ticketing service."}</p>
@@ -4472,34 +5947,204 @@ function DetailTabBody({
   );
 }
 
-function TenantOptionalFeatures({ tenantKey }: { tenantKey: string }) {
-  const [serialsWarrantyEnabled, setSerialsWarrantyEnabled] = useState(false);
+function SubscriptionLiveInvoices({
+  subscriptionCode,
+  tenantCode,
+  setDrawer,
+}: {
+  subscriptionCode: string;
+  tenantCode: string;
+  setDrawer: (row: PlatformRow | null) => void;
+}) {
+  const [rows, setRows] = useState<PlatformRow[]>([]);
+  const [error, setError] = useState("");
+
   useEffect(() => {
-    setSerialsWarrantyEnabled(readTenantOptionalFeatures(tenantKey).includes("serials-warranty"));
-  }, [tenantKey]);
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const response = await fetch("/api/platform/invoices", { cache: "no-store" });
+        if (response.status === 401) {
+          window.location.replace("/login");
+          return;
+        }
+        const body: unknown = await response.json();
+        if (!response.ok) {
+          const message =
+            body && typeof body === "object" && "message" in body && typeof body.message === "string"
+              ? body.message
+              : "Invoice records are unavailable.";
+          throw new Error(message);
+        }
+        if (cancelled) return;
+        setRows(
+          parsePlatformInvoiceList(body)
+            .map(invoiceDirectoryRow)
+            .filter(
+              (item) => item.subscription === subscriptionCode || item.tenant === tenantCode,
+            ),
+        );
+        setError("");
+      } catch (loadError: unknown) {
+        if (cancelled) return;
+        setRows([]);
+        setError(loadError instanceof Error ? loadError.message : "Invoice records are unavailable.");
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [subscriptionCode, tenantCode]);
+
+  if (error) {
+  return (
+      <div className="empty-state related-empty">
+        <strong>Invoices unavailable</strong>
+        <p>{error}</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="tenant-optional-features">
-      <label className="tenant-optional-feature">
-        <span>
-          <strong>Serials &amp; warranty</strong>
-          <small>Show Serial numbers &amp; warranty in this tenant’s Operations menu.</small>
-        </span>
-        <input
-          type="checkbox"
-          checked={serialsWarrantyEnabled}
-          onChange={(event) => {
-            const enabled = event.target.checked;
-            saveTenantSerialsWarranty(tenantKey, enabled);
-            setSerialsWarrantyEnabled(enabled);
-          }}
-          aria-label="Enable Serials and warranty for this tenant"
-        />
-      </label>
-      <p className="muted-note">
-        This demo setting is shared with the matching local workspace tenant.
-      </p>
+    <RelatedRecords
+      rows={rows}
+      empty="No live platform invoice is linked to this subscription."
+      setDrawer={setDrawer}
+    />
+  );
+}
+
+function LivePaymentRecords({
+  subscriptionCode,
+  tenantCode,
+  invoiceNumber,
+  setDrawer,
+  empty,
+}: {
+  subscriptionCode?: string;
+  tenantCode?: string;
+  invoiceNumber?: string;
+  setDrawer: (row: PlatformRow | null) => void;
+  empty: string;
+}) {
+  const [rows, setRows] = useState<PlatformRow[]>([]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const response = await fetch("/api/platform/payments", { cache: "no-store" });
+        if (response.status === 401) {
+          window.location.replace("/login");
+          return;
+        }
+        const body: unknown = await response.json();
+        if (!response.ok) {
+          const message =
+            body && typeof body === "object" && "message" in body && typeof body.message === "string"
+              ? body.message
+              : "Payment records are unavailable.";
+          throw new Error(message);
+        }
+        if (cancelled) return;
+        setRows(
+          parsePlatformPaymentList(body)
+            .map(paymentDirectoryRow)
+            .filter((item) => {
+              if (invoiceNumber) return item.invoice === invoiceNumber;
+              return item.subscription === subscriptionCode || item.tenant === tenantCode;
+            }),
+        );
+        setError("");
+      } catch (loadError: unknown) {
+        if (cancelled) return;
+        setRows([]);
+        setError(loadError instanceof Error ? loadError.message : "Payment records are unavailable.");
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [subscriptionCode, tenantCode, invoiceNumber]);
+
+  if (error) {
+    return (
+      <div className="empty-state related-empty">
+        <strong>Payments unavailable</strong>
+        <p>{error}</p>
     </div>
+    );
+  }
+
+  return <RelatedRecords rows={rows} empty={empty} setDrawer={setDrawer} />;
+}
+
+function PlanLiveSubscriptions({
+  planName,
+  setDrawer,
+}: {
+  planName: string;
+  setDrawer: (row: PlatformRow | null) => void;
+}) {
+  const [rows, setRows] = useState<PlatformRow[]>([]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const response = await fetch("/api/platform/subscriptions", { cache: "no-store" });
+        if (response.status === 401) {
+          window.location.replace("/login");
+          return;
+        }
+        const body: unknown = await response.json();
+        if (!response.ok) {
+          const message =
+            body && typeof body === "object" && "message" in body && typeof body.message === "string"
+              ? body.message
+              : "Subscription records are unavailable.";
+          throw new Error(message);
+        }
+        if (cancelled) return;
+        setRows(
+          parsePlatformSubscriptionList(body)
+            .map(subscriptionDirectoryRow)
+            .filter((item) => item.plan === planName),
+        );
+        setError("");
+      } catch (loadError: unknown) {
+        if (cancelled) return;
+        setRows([]);
+        setError(
+          loadError instanceof Error ? loadError.message : "Subscription records are unavailable.",
+        );
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [planName]);
+
+  if (error) {
+    return (
+      <div className="empty-state related-empty">
+        <strong>Subscriptions unavailable</strong>
+        <p>{error}</p>
+      </div>
+    );
+  }
+
+  return (
+    <RelatedRecords
+      rows={rows}
+      empty="No live subscriptions currently use this plan."
+      setDrawer={setDrawer}
+    />
   );
 }
 
@@ -4707,32 +6352,436 @@ function UsageMeter({ label, value }: { label: string; value: string }) {
   );
 }
 
+function isProvisioningJobRow(row: PlatformRow) {
+  return Boolean(row.jobType && row.companyId && row.statusKey);
+}
+
+function recordDetailHref(row: PlatformRow) {
+  const provisioningJob = isProvisioningJobRow(row);
+  if (row.id.startsWith("TKT-")) return `/super-admin/tickets/${encodeURIComponent(row.id)}`;
+  if (row.id.startsWith("ANN-")) return `/super-admin/announcements/${encodeURIComponent(row.id)}`;
+  if (row.id.startsWith("ADM-")) return `/super-admin/administrators/${encodeURIComponent(row.id)}`;
+  if (provisioningJob && row.companyId) return `/super-admin/companies/${row.companyId}`;
+  if (row.number && row.tenant && row.subscription && row.total) {
+    return `/super-admin/billing/${encodeURIComponent(row.number)}`;
+  }
+  if (row.companyId && row.period && row.plan && row.interval) {
+    return `/super-admin/subscriptions/${encodeURIComponent(row.id)}`;
+  }
+  if (row.companyId && (row.company || row.tenant) && !provisioningJob) {
+    return `/super-admin/companies/${row.companyId}`;
+  }
+  if (row.company && row.tenant && !provisioningJob) return `/super-admin/companies/${row.id}`;
+  if (row.plan && (row.companies !== undefined || row.amountMinor !== undefined)) {
+    return `/super-admin/plans/${encodeURIComponent(row.plan)}`;
+  }
+  if (row.id.startsWith("plan_")) return `/super-admin/plans/${row.id}`;
+  if (row.id.startsWith("sub_")) return `/super-admin/subscriptions/${row.id}`;
+  if (row.id.startsWith("inv_") || row.number?.startsWith("INV-")) {
+    return `/super-admin/billing/${encodeURIComponent(row.number ?? row.id)}`;
+  }
+  if (row.id.startsWith("txn_") || row.transaction?.startsWith("PAY-")) {
+    return `/super-admin/payments/${encodeURIComponent(row.transaction ?? row.id)}`;
+  }
+  return undefined;
+}
+
+function provisioningRetryTargetId(row: PlatformRow) {
+  return typeof row.jobKey === "string" && row.jobKey ? row.jobKey : row.id;
+}
+
+function canRetryProvisioningJob(row: PlatformRow) {
+  const retryTargetId = provisioningRetryTargetId(row);
+  return (
+    isProvisioningJobRow(row) &&
+    row.canRetry === "yes" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(retryTargetId)
+  );
+}
+
+async function retryProvisioningJobRequest(row: PlatformRow) {
+  const retryTargetId = provisioningRetryTargetId(row);
+  const response = await fetch(`/api/platform/provisioning/${retryTargetId}/retry`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+  });
+  const body = (await response.json()) as { message?: string };
+  if (!response.ok) throw new Error(body.message ?? "Unable to refresh this provisioning job.");
+}
+
+function RowActionsMenu({
+  row,
+  open,
+  onOpenChange,
+  onViewDetails,
+  onRetrySuccess,
+  onEditPlan,
+  onDeletePlan,
+  onVerifyBackup,
+  onDownloadBackup,
+  onRestoreDrill,
+  onRequestRestore,
+  setToast,
+}: {
+  row: PlatformRow;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onViewDetails: () => void;
+  onRetrySuccess?: () => void;
+  onEditPlan?: () => void;
+  onDeletePlan?: () => void;
+  onVerifyBackup?: () => void;
+  onDownloadBackup?: () => void;
+  onRestoreDrill?: () => void;
+  onRequestRestore?: () => void;
+  setToast: (message: string) => void;
+}) {
+  const menuRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const [retrying, setRetrying] = useState(false);
+  const [menuStyle, setMenuStyle] = useState<React.CSSProperties>({});
+  const provisioningJob = isProvisioningJobRow(row);
+  const detailHref = recordDetailHref(row);
+  const canRetry = canRetryProvisioningJob(row);
+
+  useEffect(() => {
+    if (!open || !buttonRef.current) return;
+    const place = () => {
+      const rect = buttonRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const width = 176;
+      const left = Math.min(window.innerWidth - width - 8, Math.max(8, rect.right - width));
+      const top = Math.min(window.innerHeight - 8, rect.bottom + 4);
+      setMenuStyle({ top, left, width });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (!menuRef.current?.contains(event.target as Node)) onOpenChange(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onOpenChange(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, onOpenChange]);
+
+  const copyId = async () => {
+    try {
+      await navigator.clipboard.writeText(row.id);
+      setToast(provisioningJob ? "Job ID copied." : "Record ID copied.");
+    } catch {
+      setToast("Unable to copy ID.");
+    }
+    onOpenChange(false);
+  };
+
+  const retryJob = async () => {
+    if (!canRetry || retrying) return;
+    setRetrying(true);
+    try {
+      await retryProvisioningJobRequest(row);
+      onRetrySuccess?.();
+    } catch (error) {
+      setToast(
+        error instanceof Error ? error.message : "Unable to refresh this provisioning job.",
+      );
+      onOpenChange(false);
+    } finally {
+      setRetrying(false);
+    }
+  };
+
+  return (
+    <div className="row-actions" ref={menuRef}>
+      <button
+        ref={buttonRef}
+        className="icon-button row-action"
+        type="button"
+        aria-label={"Actions for " + row.id}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={(event) => {
+          event.stopPropagation();
+          onOpenChange(!open);
+        }}
+      >
+        <Icon name="dots" size={17} />
+      </button>
+      {open && (
+        <div className="row-action-menu" role="menu" style={menuStyle}>
+          <button type="button" role="menuitem" onClick={onViewDetails}>
+            View details
+          </button>
+          {onEditPlan && (
+            <button type="button" role="menuitem" onClick={onEditPlan}>
+              Edit plan
+            </button>
+          )}
+          {onDeletePlan && (
+            <button type="button" role="menuitem" onClick={onDeletePlan}>
+              Delete plan
+            </button>
+          )}
+          {onVerifyBackup && (
+            <button type="button" role="menuitem" onClick={onVerifyBackup}>
+              Verify integrity
+            </button>
+          )}
+          {onDownloadBackup && (
+            <button type="button" role="menuitem" onClick={onDownloadBackup}>
+              Download snapshot
+            </button>
+          )}
+          {onRestoreDrill && (
+            <button type="button" role="menuitem" onClick={onRestoreDrill}>
+              Run restore drill
+            </button>
+          )}
+          {onRequestRestore && (
+            <button type="button" role="menuitem" onClick={onRequestRestore}>
+              Request production restore
+            </button>
+          )}
+          <button type="button" role="menuitem" onClick={() => void copyId()}>
+            {provisioningJob ? "Copy job ID" : "Copy ID"}
+          </button>
+          {canRetry && (
+            <button
+              type="button"
+              role="menuitem"
+              disabled={retrying}
+              onClick={() => void retryJob()}
+            >
+              {retrying ? "Retrying…" : "Retry job"}
+            </button>
+          )}
+          {detailHref && (
+            <Link
+              className="row-action-link"
+              role="menuitem"
+              href={detailHref}
+              onClick={() => onOpenChange(false)}
+            >
+              {provisioningJob ? "Open company" : "Open full record"}
+            </Link>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+type BackupKpiTone = "neutral" | "ready" | "warning" | "severe";
+
+function backupReadinessTone(value: string | undefined): BackupKpiTone {
+  switch (value) {
+    case "Ready":
+      return "ready";
+    case "Degraded":
+      return "warning";
+    case "Unavailable":
+      return "severe";
+    case undefined:
+    case "—":
+      return "neutral";
+    default:
+      return "warning";
+  }
+}
+
+function BackupKpi({
+  label,
+  value,
+  note,
+  tone = "neutral",
+  instant,
+}: {
+  label: string;
+  value: string;
+  note: string;
+  tone?: BackupKpiTone;
+  instant?: { date: string; time: string } | null;
+}) {
+  return (
+    <article className={`backup-kpi backup-kpi-${tone}`}>
+      <div className="backup-kpi-label">{label}</div>
+      {instant ? (
+        <div className="backup-kpi-instant">
+          <strong>{instant.date}</strong>
+          {instant.time ? <span>{instant.time}</span> : null}
+        </div>
+      ) : tone === "neutral" ? (
+        <strong className="backup-kpi-value">{value}</strong>
+      ) : (
+        <div className="backup-kpi-status">
+          <span className="backup-kpi-dot" aria-hidden="true" />
+          <strong>{value}</strong>
+        </div>
+      )}
+      <p className="backup-kpi-note">{note}</p>
+    </article>
+  );
+}
+
+function BackupRecoveryPanel({
+  summary,
+  policy,
+  busy,
+  onSavePolicy,
+}: {
+  summary: PlatformBackupSummary | null;
+  policy: PlatformBackupPolicy;
+  busy: boolean;
+  onSavePolicy: (policy: PlatformBackupPolicy) => void;
+}) {
+  const [draft, setDraft] = useState(policy);
+  useEffect(() => {
+    setDraft(policy);
+  }, [policy]);
+  return (
+    <section className="backup-recovery-panel" aria-label="Backup recovery summary">
+      <div className="backup-kpi-grid">
+        <BackupKpi
+          label="Recovery readiness"
+          note={summary?.issue ?? "Reading live recovery evidence"}
+          tone={backupReadinessTone(summary?.recoveryReady)}
+          value={summary?.recoveryReady ?? "—"}
+        />
+        <BackupKpi
+          instant={formatBackupInstantParts(summary?.lastSuccessfulBackup ?? null)}
+          label="Last successful backup"
+          note="Latest Succeeded or Verified backup"
+          value={formatBackupInstant(summary?.lastSuccessfulBackup ?? null)}
+        />
+        <BackupKpi
+          instant={formatBackupInstantParts(summary?.nextScheduled ?? null)}
+          label="Next scheduled backup"
+          note={policy.schedule}
+          value={formatBackupInstant(summary?.nextScheduled ?? null)}
+        />
+        <BackupKpi
+          label="Retention"
+          note="Stored recovery window"
+          value={`${summary?.retentionDays ?? policy.retentionDays} days`}
+        />
+        <BackupKpi
+          label="RPO / RTO"
+          note={`${summary?.rpoHours ?? policy.rpoHours} hour recovery point, ${summary?.rtoHours ?? policy.rtoHours} hour recovery time`}
+          value={`${summary?.rpoHours ?? policy.rpoHours}h / ${summary?.rtoHours ?? policy.rtoHours}h`}
+        />
+        <BackupKpi
+          label="Failed jobs"
+          note={summary?.persisted ? "Jobs persist in the platform database" : "Job history is in API memory until 0018 is applied"}
+          tone={(summary?.failedJobs ?? 0) > 0 ? "severe" : "ready"}
+          value={String(summary?.failedJobs ?? 0)}
+        />
+      </div>
+      <form
+        className="backup-policy-bar"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSavePolicy(draft);
+        }}
+      >
+        <label>
+          Schedule
+          <select
+            value={draft.schedule}
+            onChange={(event) => setDraft((current) => ({ ...current, schedule: event.target.value }))}
+          >
+            <option>Daily 02:00 IST</option>
+            <option>Daily 14:00 IST</option>
+            <option>Weekly Sunday 02:00 IST</option>
+          </select>
+        </label>
+        <label>
+          Retention days
+          <input
+            type="number"
+            min={7}
+            max={365}
+            value={draft.retentionDays}
+            onChange={(event) =>
+              setDraft((current) => ({ ...current, retentionDays: Number(event.target.value) }))
+            }
+          />
+        </label>
+        <label>
+          RPO hours
+          <input
+            type="number"
+            min={1}
+            max={168}
+            value={draft.rpoHours}
+            onChange={(event) => setDraft((current) => ({ ...current, rpoHours: Number(event.target.value) }))}
+          />
+        </label>
+        <label>
+          RTO hours
+          <input
+            type="number"
+            min={1}
+            max={72}
+            value={draft.rtoHours}
+            onChange={(event) => setDraft((current) => ({ ...current, rtoHours: Number(event.target.value) }))}
+          />
+        </label>
+        <button className="quiet-button" type="submit" disabled={busy}>
+          Save policy
+        </button>
+      </form>
+    </section>
+  );
+}
+
 function RecordDrawer({
   row,
   onClose,
-  openAction,
+  onProvisioningUpdated,
 }: {
   row: PlatformRow;
   onClose: () => void;
-  openAction: (title: string) => void;
+  onProvisioningUpdated?: () => void;
 }) {
   const dialogRef = useDialogFocus<HTMLElement>();
+  const [retrying, setRetrying] = useState(false);
+  const [retryError, setRetryError] = useState("");
+  const isProvisioningJob = isProvisioningJobRow(row);
   const preferred = Object.entries(row)
-    .filter(([key]) => key !== "id")
+    .filter(([key]) => !["id", "jobKey", "jobType", "statusKey", "canRetry", "companyId", "recordId", "occurredAt"].includes(key))
     .slice(0, 12);
-  const detailHref = row.id.startsWith("tnt_")
-    ? `/super-admin/companies/${row.id}`
-    : row.id.startsWith("plan_")
-      ? `/super-admin/plans/${row.id}`
-      : row.id.startsWith("sub_")
-        ? `/super-admin/subscriptions/${row.id}`
-        : row.id.startsWith("inv_")
-          ? `/super-admin/billing/${row.id}`
-          : row.id.startsWith("TKT-")
-            ? `/super-admin/tickets/${row.id}`
-            : row.id.startsWith("txn_")
-              ? `/super-admin/payments/${row.id}`
-              : undefined;
+  const detailHref = recordDetailHref(row);
+  const canRetry = canRetryProvisioningJob(row);
+
+  const retryJob = async () => {
+    if (!canRetry || retrying) return;
+    setRetrying(true);
+    setRetryError("");
+    try {
+      await retryProvisioningJobRequest(row);
+      onProvisioningUpdated?.();
+      onClose();
+    } catch (error) {
+      setRetryError(error instanceof Error ? error.message : "Unable to refresh this provisioning job.");
+    } finally {
+      setRetrying(false);
+    }
+  };
+
   return (
     <div
       className="overlay"
@@ -4749,9 +6798,9 @@ function RecordDrawer({
       >
         <div className="drawer-head">
           <div>
-            <span className="eyebrow">PLATFORM RECORD</span>
-            <h2>{row.name ?? row.company ?? row.title ?? row.subject ?? row.plan ?? row.id}</h2>
-            <small>{row.id}</small>
+            <span className="eyebrow">{isProvisioningJob ? "PROVISIONING JOB" : "PLATFORM RECORD"}</span>
+            <h2>{row.type ?? row.name ?? row.company ?? row.title ?? row.subject ?? row.plan ?? row.id}</h2>
+            <small>{row.tenant ? `${row.tenant} · ${row.id}` : row.id}</small>
           </div>
           <button className="icon-button" aria-label="Close details" onClick={onClose}>
             <Icon name="close" />
@@ -4760,7 +6809,15 @@ function RecordDrawer({
         <div className="drawer-body">
           <div className="detail-warning compact-warning">
             <Icon name="shield" size={15} />
-            <span>Platform metadata only · Demo data</span>
+            <span>
+              {isProvisioningJob
+                ? "Live company setup job from the platform database"
+                : row.recordId
+                  ? "Platform metadata only"
+                  : row.company && row.tenant
+                    ? "Platform metadata only"
+                    : "Platform metadata only · Demo data"}
+            </span>
           </div>
           <div className="drawer-fields">
             {preferred.map(([key, value]) => (
@@ -4774,29 +6831,31 @@ function RecordDrawer({
               </div>
             ))}
           </div>
+          {retryError && (
+            <p className="setting-form-error" role="alert">
+              {retryError}
+            </p>
+          )}
           <div className="muted-note">
-            This panel contains administrative metadata. Tenant business records and live provider
-            payloads are not available.
+            {isProvisioningJob
+              ? "Retry re-checks the live tenant administrator state. Password and workspace jobs stay waiting until the tenant administrator changes the temporary password."
+              : "This panel contains administrative metadata. Tenant business records and live provider payloads are not available."}
           </div>
         </div>
         <div className="drawer-foot">
           <button className="secondary-button" onClick={onClose}>
             Close
           </button>
+          {canRetry && (
+            <button className="secondary-button" type="button" disabled={retrying} onClick={() => void retryJob()}>
+              {retrying ? "Refreshing…" : "Retry job"}
+            </button>
+          )}
           {detailHref && (
             <Link className="secondary-button" href={detailHref}>
-              Open full record
+              {isProvisioningJob ? "Open company" : "Open full record"}
             </Link>
           )}
-          <button
-            className="primary-button"
-            onClick={() => {
-              onClose();
-              openAction("Preview record action");
-            }}
-          >
-            Preview action
-          </button>
         </div>
       </aside>
     </div>
@@ -4915,95 +6974,67 @@ function ActionDialog({
   );
 }
 
-function SearchPalette({
-  search,
-  setSearch,
-  setSearchOpen,
-  globalResults,
-}: {
-  search: string;
-  setSearch: (value: string) => void;
-  setSearchOpen: (value: boolean) => void;
-  globalResults: { title: string; detail: string; href: string; kind: string }[];
-}) {
-  const dialogRef = useDialogFocus<HTMLElement>();
-  return (
-    <div
-      className="overlay palette-overlay"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) setSearchOpen(false);
-      }}
-    >
-      <section
-        ref={dialogRef}
-        className="search-palette"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Search platform resources"
-      >
-        <div className="palette-input">
-          <Icon name="search" />
-          <input
-            autoFocus
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search companies, subscriptions, invoices…"
-          />
-          <kbd>ESC</kbd>
-          <button
-            className="icon-button"
-            aria-label="Close search"
-            onClick={() => setSearchOpen(false)}
-          >
-            <Icon name="close" size={17} />
-          </button>
-        </div>
-        <div className="palette-caption">AUTHORIZED PLATFORM RESOURCES</div>
-        <div className="palette-results">
-          {globalResults.length ? (
-            globalResults.map((result) => (
-              <Link
-                key={`${result.kind}-${result.title}`}
-                href={result.href}
-                onClick={() => setSearchOpen(false)}
-              >
-                <span className="result-icon">
-                  <Icon
-                    name={
-                      result.kind === "Company"
-                        ? "building"
-                        : result.kind === "Billing invoice"
-                          ? "receipt"
-                          : "refresh"
-                    }
-                    size={16}
-                  />
-                </span>
-                <span>
-                  <strong>{result.title}</strong>
-                  <small>{result.detail}</small>
-                </span>
-                <em>{result.kind}</em>
-                <Icon name="chevron" size={14} />
-              </Link>
-            ))
-          ) : (
-            <div className="empty-search">No matching platform resources</div>
-          )}
-        </div>
-        <div className="palette-footer">
-          <span>Platform resources only</span>
-          <span>
-            <kbd>Tab</kbd> to move through results
-          </span>
-          <span>
-            <kbd>Ctrl</kbd> + <kbd>K</kbd> to search
-          </span>
-        </div>
-      </section>
-    </div>
+function searchPortal(
+  query: string,
+  tenants: NonNullable<PlatformSignals["tenants"]>,
+): PortalSuggestion[] {
+  const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!terms.length) return [];
+  const features = navigation.flatMap((group) =>
+    group.items.map((item) => ({
+      title: item.label,
+      section: group.label,
+      detail: "Feature",
+      href: item.slug === "dashboard" ? "/super-admin" : `/super-admin/${item.slug}`,
+    })),
   );
+  const companies = tenants.flatMap((tenant) => [
+    {
+      title: tenant.name,
+      section: "Company Management",
+      detail: `${tenant.tenantCode ?? "Tenant"} · ${tenant.subscriptionCode ?? "Subscription"} · ${tenant.planName} · ${tenant.status} · ${tenant.adminName}`,
+      href: `/super-admin/companies/${tenant.id}`,
+    },
+    {
+      title: tenant.subscriptionCode ?? tenant.name,
+      section: "Commercial Management",
+      detail: `Subscription · ${tenant.name} · ${tenant.tenantCode ?? "Tenant"} · ${tenant.planName}`,
+      href: `/super-admin/subscriptions/${tenant.subscriptionCode ?? tenant.id}`,
+    },
+    {
+      title: tenant.subscriptionCode?.replace(/^SUB-/, "INV-") ?? tenant.name,
+      section: "Commercial Management",
+      detail: `Invoice · ${tenant.name} · ${tenant.tenantCode ?? "Tenant"} · ${tenant.subscriptionCode ?? "Subscription"}`,
+      href: `/super-admin/billing/${tenant.subscriptionCode?.replace(/^SUB-/, "INV-") ?? tenant.id}`,
+    },
+    {
+      title: tenant.adminName,
+      section: "Company Management",
+      detail: `Tenant administrator · ${tenant.name} · ${tenant.tenantCode ?? "Tenant"} · ${tenant.adminEmail}`,
+      href: `/super-admin/companies/${tenant.id}`,
+    },
+  ]);
+  return [...features, ...companies]
+    .map((item) => ({ item, score: suggestionScore(item, terms) }))
+    .filter((entry) => entry.score > 0)
+    .sort((left, right) => right.score - left.score || left.item.title.localeCompare(right.item.title))
+    .slice(0, 8)
+    .map((entry) => entry.item);
 }
+
+function suggestionScore(item: PortalSuggestion, terms: string[]) {
+  const title = item.title.toLowerCase();
+  const section = item.section.toLowerCase();
+  const detail = item.detail.toLowerCase();
+  if (!terms.every((term) => `${title} ${section} ${detail}`.includes(term))) return 0;
+  const phrase = terms.join(" ");
+  if (title.startsWith(phrase)) return 4;
+  if (title.includes(phrase)) return 3;
+  if (section.includes(phrase)) return 2;
+  return 1;
+}
+
+type PortalSuggestion = { title: string; section: string; detail: string; href: string };
 
 function NotFound() {
   return (

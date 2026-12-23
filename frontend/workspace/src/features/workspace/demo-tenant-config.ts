@@ -175,21 +175,8 @@ export function defaultWorkspaceConfiguration(): DemoWorkspaceConfiguration {
           region: "India",
         },
         currency: "INR",
-        salesOutreach: {
-          headerImage: "",
-          footerImage: "",
-          defaults: {
-            signature: "",
-            sectionHeading: "Commercial details",
-            priceLabel: "Product price",
-            priceSuffix: "",
-            currency: "INR",
-            amount: "",
-            includesHeading: "Included items",
-            includesItems: "",
-          },
-          documents: [],
-        },
+        salesOutreach: neutralSalesOutreachConfiguration(),
+
         orderTrackingWorkflow: defaultOrderTrackingWorkflow.map((stage) => ({ ...stage })),
         orderTrackingTemplate: "general-business",
         orderTrackingWorkflowVersion: 1,
@@ -198,6 +185,24 @@ export function defaultWorkspaceConfiguration(): DemoWorkspaceConfiguration {
   );
 }
 
+/** The neutral starting point for sales outreach; a company's saved settings are layered over it. */
+export function neutralSalesOutreachConfiguration(): DemoSalesOutreachConfiguration {
+  return {
+    headerImage: "",
+    footerImage: "",
+    defaults: {
+      signature: "",
+      sectionHeading: "Commercial details",
+      priceLabel: "Product price",
+      priceSuffix: "",
+      currency: "INR",
+      amount: "",
+      includesHeading: "Included items",
+      includesItems: "",
+    },
+    documents: [],
+  };
+}
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }

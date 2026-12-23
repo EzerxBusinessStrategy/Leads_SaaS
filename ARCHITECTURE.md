@@ -149,8 +149,10 @@ The shared shell is a future composition boundary for sidebar, header, workspace
 notifications, profile, breadcrumbs, responsive behavior, loading and empty states. Navigation
 may reflect configuration and entitlements, but it never grants access. Use design tokens rather
 than business-component colors. The current shell is intentionally smaller than this proposal.
-The workspace and admin apps have demo sign-in screens and per-tab client-side session gates for
-preview navigation only. These do not implement authentication or authorization enforcement.
+The workspace signs tenant administrators in through the API. The API verifies a scrypt password
+hash stored on `platform.tenant_admins` and issues opaque session tokens. The admin app uses
+platform operator authentication. Frontend session gates remain presentation only; authorization
+is enforced by the API.
 Route-group folders remain structural only.
 
 ## 10. Backend architecture
@@ -320,9 +322,11 @@ flowchart LR
 
 Use REST endpoints under /api/v1 for business APIs, with stable contracts, explicit validation,
 consistent pagination, and documented errors. The API currently registers schema-based validation
-and Swagger at /api/docs; its document contains only implemented routes. Health is at /health and
-reports only process readiness; it does not prove database, queue, or storage health. Do not let
-frontends connect directly to PostgreSQL.
+and Swagger at /api/docs; its document contains only implemented routes. `GET /health` reports
+process liveness only. Super Admin System Health reads `GET /api/v1/platform/status`, which probes
+the live APIs, PostgreSQL, Auth, storage, email, billing, and usage jobs. Super Admin Backup &
+Recovery reads `GET /api/v1/platform/backups` for live recovery scopes and logical backup jobs.
+Do not let frontends connect directly to PostgreSQL.
 
 ## 18. Commercial document architecture
 
@@ -382,10 +386,11 @@ infrastructure supports it.
 
 ## 22. Background job architecture
 
-The API publishes validated, idempotent job messages through BullMQ. Worker handlers establish
-tenant context before reading tenant data, use tenant-scoped object paths, and record retry and
-failure state. Avoid sensitive fields in job logs. The current worker is a process shell and does
-not connect to Redis.
+The API publishes validated, idempotent job messages through BullMQ when Redis is approved. Worker
+handlers establish tenant context before reading tenant data, use tenant-scoped object paths, and
+record retry and failure state. Avoid sensitive fields in job logs. Usage storage collection
+currently uses Supabase job rows because BullMQ requires Redis and Redis is not part of the
+current local setup. The worker claims those jobs and remasures every company every 45 minutes IST.
 
 ```mermaid
 flowchart LR

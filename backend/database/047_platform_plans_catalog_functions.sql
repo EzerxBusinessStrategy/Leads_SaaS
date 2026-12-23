@@ -1,0 +1,9 @@
+-- 047 | platform plan catalog functions
+-- Owner: platform operations. Super Admin lists, creates, updates, and deletes rows in platform.plans.
+-- Purpose: Live Plans & Entitlements directory and plan maintenance without browser table grants.
+-- Source: packages/database/migrations/0012_platform_plans_catalog.sql
+-- REFERENCE ONLY: do not run this file as a migration.
+-- Functions: public.platform_list_plans, public.platform_create_plan,
+-- public.platform_update_plan, public.platform_delete_plan.
+-- Delete is blocked while tenants still reference the plan name.
+-- Deployment: 0012 applied to Supabase project dsrkpowffwtmfcwelkwa on 2026-12-15.

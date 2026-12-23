@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { formatInvoiceMoney } from "../e-invoices/e-invoice-filters";
+import { displayInvoiceDate } from "../tax-invoices/invoice-display";
 import type { DemoRecord } from "./mock-data";
 
 function field(record: DemoRecord, section: string, label: string) {
@@ -29,6 +31,14 @@ function amountInMinorUnits(value: string) {
   return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"));
 }
 
+function invoiceAmount(record: DemoRecord, currency: string) {
+  const raw = record.invoiceDetails
+    ? field(record, "Amount summary", "Grand total") || ""
+    : String(record.amount);
+  const code = (record.invoiceDetails && field(record, "Document type & currency", "Currency")) || currency;
+  return raw ? formatInvoiceMoney(raw, code) : "Not entered";
+}
+
 export function InvoiceRecords({
   creditNotes,
   records,
@@ -36,6 +46,8 @@ export function InvoiceRecords({
   onOpen,
   onCreate,
   onExport,
+  loadError,
+  onReload,
 }: {
   creditNotes: boolean;
   records: DemoRecord[];
@@ -43,6 +55,8 @@ export function InvoiceRecords({
   onOpen: (record: DemoRecord) => void;
   onCreate: (kind: string) => void;
   onExport: (rows: DemoRecord[]) => void;
+  loadError?: string;
+  onReload?: () => void;
 }) {
   const [search, setSearch] = useState("");
   const [year, setYear] = useState("");
@@ -53,7 +67,7 @@ export function InvoiceRecords({
   const currentYear = new Date().getFullYear();
   const dateFor = (record: DemoRecord) =>
     creditNotes
-      ? record.createdAt?.slice(0, 10) || ""
+      ? field(record, "Credit note details", "Credit note date") || record.createdAt?.slice(0, 10) || ""
       : field(record, "Invoice header", "Invoice date");
   const rows = records.filter((record) => {
     if (record.kind !== kind) return false;
@@ -72,12 +86,6 @@ export function InvoiceRecords({
   const total = amounts.every((amount) => amount !== null)
     ? amounts.reduce((sum, amount) => sum + (amount ?? 0n), 0n)
     : null;
-  const money = (amount: number | bigint) =>
-    new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 2,
-    }).format(amount);
   const moneyInMinorUnits = (amount: bigint) =>
     new Intl.NumberFormat("en-IN", {
       style: "currency",
@@ -103,7 +111,11 @@ export function InvoiceRecords({
       <div className="quote-page-heading">
         <div>
           <h1>{creditNotes ? "Credit notes" : "Tax invoices"}</h1>
-          <p>Demo records reset when the page is refreshed.</p>
+          <p>
+            {creditNotes
+              ? "Each credit note is issued against a stored tax invoice and stays available after refresh."
+              : "Each invoice belongs to a lead. The Reference column shows the lead ID, payment status and e-invoice."}
+          </p>
         </div>
       </div>
       {creditNotes && (
@@ -111,13 +123,23 @@ export function InvoiceRecords({
           <div>
             <span>Total deduction</span>
             <strong>{total === null ? "Not available" : moneyInMinorUnits(total)}</strong>
-            <small>Filtered demo records</small>
+            <small>Filtered records</small>
           </div>
           <div>
             <span>Count</span>
             <strong>{rows.length}</strong>
             <small>Credit notes in filter</small>
           </div>
+        </div>
+      )}
+      {loadError && (
+        <div className="leads-data-banner" role="alert">
+          <span>{loadError}</span>
+          {onReload && (
+            <button type="button" onClick={onReload}>
+              Try again
+            </button>
+          )}
         </div>
       )}
       <section className="panel invoice-records-panel">
@@ -127,29 +149,18 @@ export function InvoiceRecords({
           </h2>
           <div className="invoice-list-actions">
             {!creditNotes && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (window.confirm(`Export ${rows.length} filtered invoice records as CSV?`))
-                      onExport(rows);
-                  }}
-                >
-                  Export CSV
-                </button>
-                <button type="button" disabled title="PDF downloads are not connected">
-                  Download PDF
-                </button>
-                <button type="button" disabled title="Bulk invoicing is not connected">
-                  Bulk tax invoices
-                </button>
-                <button type="button" disabled title="Debtor balances are not connected">
-                  Debtors
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm(`Export ${rows.length} filtered invoice records as CSV?`))
+                    onExport(rows);
+                }}
+              >
+                Export CSV
+              </button>
             )}
             <button type="button" className="primary-button" onClick={() => onCreate(kind)}>
-              {creditNotes ? "Add credit note draft" : "New tax invoice"}
+              {creditNotes ? "Generate credit note" : "New tax invoice"}
             </button>
             <button type="button" onClick={clear}>
               Clear
@@ -163,7 +174,7 @@ export function InvoiceRecords({
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder={
-                creditNotes ? "Credit note, invoice or customer" : "Invoice number or customer"
+                creditNotes ? "Credit note, invoice or customer" : "Invoice ID, lead ID or customer"
               }
             />
           </label>
@@ -224,14 +235,11 @@ export function InvoiceRecords({
           </label>
         </div>
         {!creditNotes && (
-          <p className="invoice-list-note">
-            PDF downloads, bulk invoices and debtor balances are not connected. CSV export contains
-            the filtered demo records.
-          </p>
+          <p className="invoice-list-note">CSV export contains the filtered records.</p>
         )}
         {creditNotes && (
           <p className="invoice-list-note">
-            Dates reflect when demo records were created. Existing records without a date are
+            Dates are the credit note dates. Existing records without a date are
             excluded when filtering by date.
           </p>
         )}
@@ -245,7 +253,7 @@ export function InvoiceRecords({
             <thead>
               <tr>
                 <th>{creditNotes ? "Credit note no." : "Invoice no."}</th>
-                <th>{creditNotes ? "Created date" : "Invoice date"}</th>
+                <th>{creditNotes ? "Credit note date" : "Invoice date"}</th>
                 <th>Customer / record</th>
                 <th>{creditNotes ? "Details" : "Reference"}</th>
                 <th>Status</th>
@@ -263,17 +271,18 @@ export function InvoiceRecords({
                       ? record.id
                       : field(record, "Invoice header", "Invoice number") || record.id}
                   </td>
-                  <td>{dateFor(record) || "Not available"}</td>
+                  <td>{displayInvoiceDate(dateFor(record))}</td>
                   <td>{record.name}</td>
                   <td>{record.detail || "Not available"}</td>
                   <td>{record.status}</td>
                   {!creditNotes && <td>{warranty(record)}</td>}
-                  <td>
+                  <td className="invoice-amount">
                     {creditNotes
-                      ? `${field(record, "Credit note details", "Currency") || currency} ${creditAmount(record)}`
-                      : record.invoiceDetails
-                        ? `${field(record, "Document type & currency", "Currency") || currency} ${field(record, "Amount summary", "Grand total") || "Not entered"}`
-                        : money(record.amount)}
+                      ? formatInvoiceMoney(
+                          creditAmount(record),
+                          field(record, "Credit note details", "Currency") || currency,
+                        )
+                      : invoiceAmount(record, currency)}
                   </td>
                   <td>{record.owner}</td>
                   <td>

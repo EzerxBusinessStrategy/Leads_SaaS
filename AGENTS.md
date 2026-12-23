@@ -76,6 +76,10 @@ or legacy source is unavailable, record that evidence gap instead of inferring i
 
 ## Database and tenant safety
 
+- Maintain numbered SQL table references in `backend/database/` with every application
+  table creation, rename, or retirement in the same change. Preserve existing reference numbers,
+  distinguish migration availability from verified deployment, and keep references separate from
+  executable migrations.
 - PostgreSQL is the system of record. Every schema change belongs in a reviewed, version-controlled
   SQL migration; do not edit schema state manually or run destructive SQL automatically.
 - Never alter production data or run a remote migration without explicit authorization and a

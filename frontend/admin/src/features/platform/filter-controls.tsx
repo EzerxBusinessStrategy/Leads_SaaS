@@ -5,11 +5,9 @@ import type { PlatformRow } from "./data";
 import {
   makeFilterId,
   matchesCondition,
-  mapFilterGroups,
   operatorsForField,
   pruneEmptyGroups,
   quickOptions,
-  removeFilterGroup,
   flattenConditions,
   validateGroups,
   type FilterCondition,
@@ -18,6 +16,43 @@ import {
   type FilterOperator,
   type FilterSchema,
 } from "./filtering";
+
+const valueOptionalOperators = new Set([
+  "is_empty",
+  "not_empty",
+  "today",
+  "yesterday",
+  "this_month",
+  "last_month",
+]);
+
+function createCondition(schema: FilterSchema): FilterCondition | null {
+  const field = schema.fields[0];
+  if (!field) return null;
+  return {
+    id: makeFilterId(),
+    field: field.key,
+    operator: operatorsForField(field)[0]!.value,
+    value: "",
+  };
+}
+
+function createSimpleGroup(schema: FilterSchema, withStarter = true): FilterGroup {
+  const starter = withStarter ? createCondition(schema) : null;
+  return {
+    id: makeFilterId(),
+    join: "and",
+    conditions: starter ? [starter] : [],
+  };
+}
+
+function toSimpleGroups(initial: FilterGroup[], schema: FilterSchema): FilterGroup[] {
+  if (!initial.length) return [createSimpleGroup(schema)];
+  const conditions = flattenConditions(initial);
+  const join = initial[0]?.join === "or" ? "or" : "and";
+  if (!conditions.length) return [createSimpleGroup(schema)];
+  return [{ id: makeFilterId(), join, conditions: conditions.map((condition) => ({ ...condition })) }];
+}
 
 export function AdvancedFilterDrawer({
   schema,
@@ -37,14 +72,13 @@ export function AdvancedFilterDrawer({
   const root = useRef<HTMLElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
-  const [groups, setGroups] = useState<FilterGroup[]>(() =>
-    initial.length ? initial : [{ id: makeFilterId(), join: "and", conditions: [] }],
-  );
+  const [groups, setGroups] = useState<FilterGroup[]>(() => toSimpleGroups(initial, schema));
   const [error, setError] = useState("");
-  const activeConditionCount = flattenConditions(groups).length;
-  const countGroups = (items: FilterGroup[]): number =>
-    items.reduce((count, group) => count + 1 + countGroups(group.groups ?? []), 0);
-  const groupCount = countGroups(groups);
+  const group = groups[0] ?? createSimpleGroup(schema, false);
+  const conditions = group.conditions;
+  const activeConditionCount = conditions.filter(
+    (condition) => valueOptionalOperators.has(condition.operator) || condition.value.trim(),
+  ).length;
 
   useEffect(() => {
     const node = root.current;
@@ -76,13 +110,16 @@ export function AdvancedFilterDrawer({
     };
   }, []);
 
-  const updateCondition = (conditionId: string, update: Partial<FilterCondition>) => {
+  const setPrimaryGroup = (update: (current: FilterGroup) => FilterGroup) => {
     setGroups((current) => {
-      let parent: FilterCondition | undefined;
-      flattenConditions(current).some((condition) => {
-        if (condition.id === conditionId) parent = condition;
-        return Boolean(parent);
-      });
+      const primary = current[0] ?? createSimpleGroup(schema, false);
+      return [update(primary)];
+    });
+  };
+
+  const updateCondition = (conditionId: string, update: Partial<FilterCondition>) => {
+    setPrimaryGroup((primary) => {
+      const parent = primary.conditions.find((condition) => condition.id === conditionId);
       const parentChanged =
         parent &&
         ((update.field !== undefined && update.field !== parent.field) ||
@@ -93,236 +130,49 @@ export function AdvancedFilterDrawer({
           .filter((field) => parentChanged && field.dependsOn === parent?.field)
           .map((field) => field.key),
       );
-      return mapFilterGroups(current, (group) => ({
-        ...group,
-        conditions: group.conditions.map((condition) =>
+      return {
+        ...primary,
+        conditions: primary.conditions.map((condition) =>
           condition.id === conditionId
             ? { ...condition, ...update }
             : dependentFields.has(condition.field)
               ? { ...condition, value: "", valueTo: "" }
               : condition,
         ),
-      }));
+      };
     });
     setError("");
   };
 
-  const addCondition = (groupId: string) => {
-    const field = schema.fields[0];
-    if (!field) return;
-    setGroups((current) =>
-      flattenConditions(current).length >= 24
-        ? current
-        : mapFilterGroups(current, (group) =>
-            group.id === groupId
-              ? {
-                  ...group,
-                  conditions: [
-                    ...group.conditions,
-                    {
-                      id: makeFilterId(),
-                      field: field.key,
-                      operator: operatorsForField(field)[0]!.value,
-                      value: "",
-                    },
-                  ],
-                }
-              : group,
-          ),
+  const addCondition = () => {
+    const next = createCondition(schema);
+    if (!next) return;
+    setPrimaryGroup((primary) =>
+      primary.conditions.length >= 24
+        ? primary
+        : { ...primary, conditions: [...primary.conditions, next] },
     );
     setError("");
   };
-
-  const addGroup = (parentId?: string) => {
-    const group: FilterGroup = { id: makeFilterId(), join: "and", conditions: [] };
-    setGroups((current) =>
-      parentId
-        ? mapFilterGroups(current, (item) =>
-            item.id === parentId ? { ...item, groups: [...(item.groups ?? []), group] } : item,
-          )
-        : [...current, group],
-    );
-    setError("");
-  };
-
-  const updateJoin = (id: string, join: FilterGroup["join"]) =>
-    setGroups((current) =>
-      mapFilterGroups(current, (group) => (group.id === id ? { ...group, join } : group)),
-    );
 
   const removeCondition = (id: string) => {
-    setGroups((current) =>
-      pruneEmptyGroups(
-        mapFilterGroups(current, (group) => ({
-          ...group,
-          conditions: group.conditions.filter((condition) => condition.id !== id),
-        })),
-      ),
-    );
+    setPrimaryGroup((primary) => ({
+      ...primary,
+      conditions: primary.conditions.filter((condition) => condition.id !== id),
+    }));
   };
 
-  const renderGroup = (group: FilterGroup, index: string, depth: number): React.ReactNode => (
-    <section
-      className={depth === 1 ? "filter-group" : "filter-group nested-filter-group"}
-      key={group.id}
-      aria-label={`Filter group ${index}`}
-    >
-      <div className="filter-group-heading">
-        <strong>Group {index}</strong>
-        <label>
-          <span>Match conditions</span>
-          <select
-            value={group.join}
-            aria-label={`Match conditions in group ${index}`}
-            onChange={(event) => updateJoin(group.id, event.target.value as FilterGroup["join"])}
-          >
-            <option value="and">All (AND)</option>
-            <option value="or">Any (OR)</option>
-          </select>
-        </label>
-        {(depth > 1 || groups.length > 1) && (
-          <button
-            className="quiet-button"
-            onClick={() => setGroups((current) => removeFilterGroup(current, group.id))}
-          >
-            Remove group
-          </button>
-        )}
-      </div>
-      {group.conditions.map((condition, conditionIndex) => {
-        const field =
-          schema.fields.find((item) => item.key === condition.field) ?? schema.fields[0];
-        if (!field) return null;
-        const operators = operatorsForField(field);
-        const needsValue = ![
-          "is_empty",
-          "not_empty",
-          "today",
-          "yesterday",
-          "this_month",
-          "last_month",
-        ].includes(condition.operator);
-        const parentCondition = field.dependsOn
-          ? group.conditions.find(
-              (item) => item.id !== condition.id && item.field === field.dependsOn,
-            )
-          : undefined;
-        const parentValue = field.dependsOn ? quickFilters[field.dependsOn] : undefined;
-        const valueRows = parentCondition
-          ? rows.filter((row) => matchesCondition(row, parentCondition, schema))
-          : parentValue
-            ? rows.filter((row) =>
-                (row[field.dependsOn!] ?? "")
-                  .split(",")
-                  .map((value) => value.trim())
-                  .includes(parentValue),
-              )
-            : rows;
-        return (
-          <div className="filter-condition" key={condition.id}>
-            <span className="filter-condition-label">
-              {conditionIndex ? group.join.toUpperCase() : "WHERE"}
-            </span>
-            <label>
-              <span>Field</span>
-              <select
-                aria-label={`Group ${index} condition ${conditionIndex + 1} field`}
-                value={field.key}
-                onChange={(event) => {
-                  const next = schema.fields.find((item) => item.key === event.target.value)!;
-                  updateCondition(condition.id, {
-                    field: next.key,
-                    operator: operatorsForField(next)[0]!.value,
-                    value: "",
-                    valueTo: "",
-                  });
-                }}
-              >
-                {schema.fields.map((item) => (
-                  <option key={item.key} value={item.key}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>Operator</span>
-              <select
-                aria-label={`Group ${index} condition ${conditionIndex + 1} operator`}
-                value={condition.operator}
-                onChange={(event) =>
-                  updateCondition(condition.id, {
-                    operator: event.target.value as FilterOperator,
-                    value: "",
-                    valueTo: "",
-                  })
-                }
-              >
-                {operators.map((operator) => (
-                  <option key={operator.value} value={operator.value}>
-                    {operator.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {needsValue && (
-              <div className="filter-values">
-                <FilterValueInput
-                  field={field}
-                  operator={condition.operator}
-                  rows={valueRows}
-                  value={condition.value}
-                  onChange={(value) => updateCondition(condition.id, { value })}
-                  label={`Group ${index} condition ${conditionIndex + 1} value`}
-                />
-                {condition.operator === "between" && (
-                  <FilterValueInput
-                    field={field}
-                    operator={condition.operator}
-                    rows={valueRows}
-                    value={condition.valueTo ?? ""}
-                    onChange={(value) => updateCondition(condition.id, { valueTo: value })}
-                    label={`Group ${index} condition ${conditionIndex + 1} maximum`}
-                  />
-                )}
-              </div>
-            )}
-            <button
-              className="icon-button remove-condition"
-              aria-label={`Remove ${field.label} condition`}
-              onClick={() => removeCondition(condition.id)}
-            >
-              ×
-            </button>
-          </div>
-        );
-      })}
-      {group.groups?.map((child, childIndex) =>
-        renderGroup(child, `${index}.${childIndex + 1}`, depth + 1),
-      )}
-      <div className="filter-group-actions">
-        <button
-          className="quiet-button"
-          disabled={activeConditionCount >= 24}
-          onClick={() => addCondition(group.id)}
-        >
-          + Add condition
-        </button>
-        {depth < 3 && (
-          <button
-            className="quiet-button"
-            disabled={groupCount >= 8}
-            onClick={() => addGroup(group.id)}
-          >
-            + Add nested group
-          </button>
-        )}
-      </div>
-    </section>
-  );
-
   const apply = () => {
-    const nonEmpty = pruneEmptyGroups(groups);
+    const filled: FilterGroup[] = [
+      {
+        id: group.id,
+        join: group.join,
+        conditions: group.conditions.filter(
+          (condition) => valueOptionalOperators.has(condition.operator) || condition.value.trim(),
+        ),
+      },
+    ];
+    const nonEmpty = pruneEmptyGroups(filled);
     const validation = validateGroups(nonEmpty, schema);
     if (validation) {
       setError(validation);
@@ -346,45 +196,186 @@ export function AdvancedFilterDrawer({
       >
         <div className="filter-drawer-heading">
           <div>
-            <span className="eyebrow">FILTER BUILDER</span>
-            <h2 id="advanced-filter-title">Advanced filters</h2>
-            <p>
-              {activeConditionCount} active{" "}
-              {activeConditionCount === 1 ? "condition" : "conditions"} · Groups combine with AND;
-              each group can use AND or OR.
-            </p>
+            <h2 id="advanced-filter-title">More filters</h2>
+            <p>Pick a column, choose a rule, and enter a value. Keep it simple—one list of rules.</p>
           </div>
-          <button className="icon-button" aria-label="Close advanced filters" onClick={onClose}>
+          <button className="icon-button" aria-label="Close more filters" onClick={onClose}>
             ×
           </button>
         </div>
         <div className="filter-drawer-body">
-          {groups.map((group, groupIndex) => renderGroup(group, String(groupIndex + 1), 1))}
-          <button
-            className="quiet-button add-filter-group"
-            disabled={groupCount >= 8}
-            onClick={() => addGroup()}
-          >
-            + Add condition group
-          </button>
+          {!schema.fields.length ? (
+            <p className="muted-note">No filterable fields are available on this page.</p>
+          ) : (
+            <section className="filter-simple-panel" aria-label="Filter rules">
+              <div className="filter-match-bar">
+                <label className="filter-match-control">
+                  <span>Show rows that match</span>
+                  <select
+                    value={group.join}
+                    aria-label="Show rows that match all or any rules"
+                    onChange={(event) =>
+                      setPrimaryGroup((primary) => ({
+                        ...primary,
+                        join: event.target.value as FilterGroup["join"],
+                      }))
+                    }
+                  >
+                    <option value="and">All of these rules</option>
+                    <option value="or">Any of these rules</option>
+                  </select>
+                </label>
+                <span className="filter-match-count">
+                  {activeConditionCount} ready
+                </span>
+              </div>
+
+              {conditions.length ? (
+                <ul className="filter-rule-list">
+                  {conditions.map((condition, conditionIndex) => {
+                    const field =
+                      schema.fields.find((item) => item.key === condition.field) ??
+                      schema.fields[0];
+                    if (!field) return null;
+                    const operators = operatorsForField(field);
+                    const needsValue = !valueOptionalOperators.has(condition.operator);
+                    const parentCondition = field.dependsOn
+                      ? conditions.find(
+                          (item) => item.id !== condition.id && item.field === field.dependsOn,
+                        )
+                      : undefined;
+                    const parentValue = field.dependsOn ? quickFilters[field.dependsOn] : undefined;
+                    const valueRows = parentCondition
+                      ? rows.filter((row) => matchesCondition(row, parentCondition, schema))
+                      : parentValue
+                        ? rows.filter((row) =>
+                            (row[field.dependsOn!] ?? "")
+                              .split(",")
+                              .map((value) => value.trim())
+                              .includes(parentValue),
+                          )
+                        : rows;
+                    return (
+                      <li className="filter-rule" key={condition.id}>
+                        {conditionIndex > 0 && (
+                          <p className="filter-rule-join" aria-hidden="true">
+                            {group.join === "and" ? "and" : "or"}
+                          </p>
+                        )}
+                        <div className="filter-rule-row">
+                          <label>
+                            <span>Column</span>
+                            <select
+                              aria-label={`Rule ${conditionIndex + 1} column`}
+                              value={field.key}
+                              onChange={(event) => {
+                                const next = schema.fields.find(
+                                  (item) => item.key === event.target.value,
+                                )!;
+                                updateCondition(condition.id, {
+                                  field: next.key,
+                                  operator: operatorsForField(next)[0]!.value,
+                                  value: "",
+                                  valueTo: "",
+                                });
+                              }}
+                            >
+                              {schema.fields.map((item) => (
+                                <option key={item.key} value={item.key}>
+                                  {item.label}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label>
+                            <span>Rule</span>
+                            <select
+                              aria-label={`Rule ${conditionIndex + 1} comparison`}
+                              value={condition.operator}
+                              onChange={(event) =>
+                                updateCondition(condition.id, {
+                                  operator: event.target.value as FilterOperator,
+                                  value: "",
+                                  valueTo: "",
+                                })
+                              }
+                            >
+                              {operators.map((operator) => (
+                                <option key={operator.value} value={operator.value}>
+                                  {operator.label}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          {needsValue ? (
+                            <div className="filter-values">
+                              <FilterValueInput
+                                field={field}
+                                operator={condition.operator}
+                                rows={valueRows}
+                                value={condition.value}
+                                onChange={(value) => updateCondition(condition.id, { value })}
+                                label={`Rule ${conditionIndex + 1} value`}
+                              />
+                              {condition.operator === "between" && (
+                                <FilterValueInput
+                                  field={field}
+                                  operator={condition.operator}
+                                  rows={valueRows}
+                                  value={condition.valueTo ?? ""}
+                                  onChange={(value) =>
+                                    updateCondition(condition.id, { valueTo: value })
+                                  }
+                                  label={`Rule ${conditionIndex + 1} end value`}
+                                />
+                              )}
+                            </div>
+                          ) : (
+                            <p className="filter-rule-note">No value needed</p>
+                          )}
+                          <button
+                            className="quiet-button filter-rule-remove"
+                            aria-label={`Remove rule ${conditionIndex + 1}`}
+                            onClick={() => removeCondition(condition.id)}
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <div className="filter-empty-state">
+                  <strong>No rules yet</strong>
+                  <p>Add a rule to narrow the list by column, status, date, or company.</p>
+                </div>
+              )}
+
+              <button
+                className="secondary-button filter-add-rule"
+                disabled={conditions.length >= 24 || !schema.fields.length}
+                onClick={addCondition}
+              >
+                + Add rule
+              </button>
+            </section>
+          )}
           {error && (
             <p className="filter-error" role="alert">
               {error}
             </p>
-          )}
-          {!schema.fields.length && (
-            <p className="muted-note">No filterable metadata is available for this page.</p>
           )}
         </div>
         <div className="filter-drawer-footer">
           <button
             className="quiet-button"
             onClick={() => {
-              setGroups([{ id: makeFilterId(), join: "and", conditions: [] }]);
+              setGroups([createSimpleGroup(schema)]);
               setError("");
             }}
           >
-            Reset draft
+            Clear rules
           </button>
           <button className="secondary-button" onClick={onClose}>
             Cancel
@@ -430,7 +421,7 @@ function FilterValueInput({
             )
           }
         >
-          <option value="">Choose a value</option>
+          <option value="">{field.multiValue ? "Choose values" : "Choose a value"}</option>
           {quickOptions(rows, field).map((option) => (
             <option key={option} value={option}>
               {option}
@@ -442,13 +433,14 @@ function FilterValueInput({
   if (operator === "last_n_days" || operator === "next_n_days")
     return (
       <label>
-        <span>Days (1–3650)</span>
+        <span>Days</span>
         <input
           aria-label={label}
           type="number"
           min="1"
           max="3650"
           step="1"
+          placeholder="e.g. 7"
           value={value}
           onChange={(event) => onChange(event.target.value)}
         />
@@ -470,7 +462,9 @@ function FilterValueInput({
         placeholder={
           field.kind === "identifier" && ["in", "not_in"].includes(operator)
             ? "Comma-separated IDs"
-            : undefined
+            : field.kind === "text"
+              ? "Type a value"
+              : undefined
         }
         value={value}
         onChange={(event) => onChange(event.target.value)}

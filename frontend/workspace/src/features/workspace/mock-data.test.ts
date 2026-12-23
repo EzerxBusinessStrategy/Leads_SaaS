@@ -18,7 +18,6 @@ describe("workspace demo configuration", () => {
       "E-Waybill",
       "Tax invoice",
       "Operations",
-      "Global search",
       "Analysis",
       "Admin",
       "Customers",
@@ -88,13 +87,9 @@ describe("workspace demo configuration", () => {
     ).toContain("/operations/order-tracking");
   });
 
-  it("keeps fictional records in separate tenant datasets", () => {
-    const firstTenantIds = new Set(initialRecords.map((record) => record.id));
-    const secondTenantNames = new Set(orchardRecords.map((record) => record.name));
-
-    expect(orchardRecords.every((record) => !firstTenantIds.has(record.id))).toBe(true);
-    expect(secondTenantNames.has("Northstar Medical")).toBe(false);
-    expect(new Set(initialRecords.map((record) => record.name)).has("Cobalt Clinics")).toBe(false);
+  it("starts each tenant workspace without seeded records", () => {
+    expect(initialRecords).toEqual([]);
+    expect(orchardRecords).toEqual([]);
   });
 
   it("keeps Super Admin feature paths aligned with workspace navigation", () => {

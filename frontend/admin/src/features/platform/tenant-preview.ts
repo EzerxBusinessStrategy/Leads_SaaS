@@ -6,8 +6,39 @@ export type TenantPreviewDraft = {
   company: string;
   owner: string;
   email: string;
+  mobile: string;
   plan: string;
+  industry: string;
+  temporaryPassword: string;
 };
+
+export function tenantMobileNumberError(value: string) {
+  const compact = value.trim().replace(/[\s()-]/g, "");
+  if (!compact) return "Enter the administrator mobile number.";
+  if (
+    /^\+[1-9]\d{7,14}$/.test(compact) ||
+    /^[6-9]\d{9}$/.test(compact) ||
+    /^0[6-9]\d{9}$/.test(compact) ||
+    /^91[6-9]\d{9}$/.test(compact)
+  ) {
+    return "";
+  }
+  return "Enter a valid mobile number, such as 9876543210 or +919876543210.";
+}
+
+const temporaryPasswordAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
+
+export function createTenantTemporaryPassword() {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => temporaryPasswordAlphabet[byte % temporaryPasswordAlphabet.length]).join("");
+}
+
+export function tenantTemporaryPasswordError(value: string) {
+  if (value.length < 12) return "Enter a temporary password of at least 12 characters.";
+  if (value.length > 72) return "Use a temporary password of 72 characters or fewer.";
+  return "";
+}
 
 export function createTenantPreviewRow(
   draft: TenantPreviewDraft,

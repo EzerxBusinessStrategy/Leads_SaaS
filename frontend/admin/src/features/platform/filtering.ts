@@ -85,7 +85,9 @@ export const filterPresets: Record<string, FilterPreset[]> = {
     },
   ],
   provisioning: [
-    { id: "running-jobs", label: "Running provisioning jobs", quick: { state: "Running" } },
+    { id: "waiting-jobs", label: "Waiting provisioning jobs", quick: { state: "Waiting" } },
+    { id: "failed-jobs", label: "Failed provisioning jobs", quick: { state: "Failed" } },
+    { id: "completed-jobs", label: "Completed provisioning jobs", quick: { state: "Completed" } },
   ],
   subscriptions: [
     {
@@ -103,6 +105,16 @@ export const filterPresets: Record<string, FilterPreset[]> = {
   ],
   usage: [
     { id: "exceeded-quotas", label: "Exceeded usage limits", quick: { alert: "Exceeded email" } },
+    { id: "exceeded-storage", label: "Exceeded storage", quick: { alert: "Exceeded storage" } },
+    { id: "near-storage", label: "Near storage limit", quick: { alert: "Near storage limit" } },
+    { id: "near-multiple", label: "Near several limits", quick: { alert: "Near multiple limits" } },
+    { id: "within-limit", label: "Within limit", quick: { alert: "Within limit" } },
+  ],
+  backups: [
+    { id: "recovery-scopes", label: "Live recovery scopes", quick: { kind: "Recovery scope" } },
+    { id: "backup-jobs", label: "Backup jobs", quick: { kind: "Backup job" } },
+    { id: "failed-backups", label: "Failed or mismatched jobs", quick: { status: "Failed" } },
+    { id: "ready-recovery", label: "Recovery ready", quick: { recovery: "Ready" } },
   ],
   tickets: [
     {
@@ -111,10 +123,6 @@ export const filterPresets: Record<string, FilterPreset[]> = {
       quick: { assignee: "Unassigned" },
     },
   ],
-  "support-access": [
-    { id: "expired-grants", label: "Expired support grants", quick: { status: "Expired" } },
-  ],
-  incidents: [{ id: "minor-incidents", label: "Minor incidents", quick: { severity: "Minor" } }],
   audit: [
     {
       id: "recent-admin-changes",
@@ -172,76 +180,84 @@ const schemas: Record<string, FilterSchema> = {
     fields: [
       f("company", "Company", "text", { safeInUrl: false }),
       f("tenant", "Tenant ID", "identifier", { safeInUrl: false }),
+      f("subscription", "Subscription ID", "identifier", { safeInUrl: false }),
       f("slug", "Workspace slug", "text", { safeInUrl: false }),
       f("owner", "Owner", "text", { safeInUrl: false }),
+      f("email", "Administrator email", "text", { safeInUrl: false }),
       f("plan", "Plan", "select"),
       f("status", "Lifecycle", "select"),
       f("registered", "Registration date", "date"),
       f("renewal", "Renewal date", "date"),
     ],
     quickFields: ["status", "plan"],
-    searchFields: ["company", "tenant", "slug", "owner", "plan"],
+    searchFields: ["company", "tenant", "subscription", "id", "slug", "owner", "email", "plan"],
     queryInUrl: false,
-    searchPlaceholder: "Search company name, tenant ID or workspace slug",
+    searchPlaceholder: "Search company, tenant ID, subscription ID, workspace, owner or email",
   },
   provisioning: {
     fields: [
       f("id", "Job ID", "identifier", { safeInUrl: false }),
       f("type", "Job type", "select"),
-      f("tenant", "Company", "text", { safeInUrl: false, source: "related" }),
+      f("tenant", "Company", "select", { source: "related" }),
       f("state", "Status", "select"),
-      f("attempts", "Attempts", "number"),
-      f("queued", "Queued date", "date"),
+      f("attemptsCount", "Attempts", "number"),
+      f("queuedDate", "Queued date", "date"),
       f("duration", "Duration"),
       f("error", "Sanitized error", "text", { safeInUrl: false }),
     ],
     quickFields: ["state", "type", "tenant"],
-    searchFields: ["id", "type", "tenant", "state"],
+    searchFields: ["id", "type", "tenant", "state", "slug", "error"],
     queryInUrl: false,
+    searchPlaceholder: "Search job ID, company, workspace, or status",
   },
   identities: {
     fields: [
-      f("name", "Identity", "text", { safeInUrl: false }),
+      f("name", "Name", "text", { safeInUrl: false }),
       f("email", "Email", "text", { safeInUrl: false }),
-      f("identity", "Identity reference", "identifier", { safeInUrl: false }),
-      f("status", "Identity status", "select"),
-      f("companies", "Membership count", "text", { safeInUrl: false }),
+      f("mobile", "Mobile", "text", { safeInUrl: false }),
+      f("company", "Company", "text", { safeInUrl: false }),
+      f("slug", "Workspace", "text", { safeInUrl: false }),
+      f("status", "Status", "select"),
       f("membership", "Company role", "select", { safeInUrl: false }),
       f("lastSeen", "Last active", "date", { safeInUrl: false }),
+      f("identity", "Auth user ID", "identifier", { safeInUrl: false }),
+      f("companies", "Membership count", "text", { safeInUrl: false }),
     ],
-    quickFields: ["status", "membership"],
-    searchFields: ["name", "email", "identity", "membership"],
+    quickFields: ["status", "company", "membership"],
+    searchFields: ["name", "email", "mobile", "company", "slug", "membership", "identity"],
     queryInUrl: false,
+    searchPlaceholder: "Search name, email, mobile, or company",
   },
   modules: {
     fields: [
       f("module", "Module"),
       f("key", "Module key"),
       f("category", "Category", "select"),
-      f("description", "Description"),
+      f("description", "Workspace pages"),
+      f("pages", "Pages", "number"),
       f("availability", "Availability", "select"),
-      f("dependencies", "Dependencies"),
+      f("dependencies", "Grant rule"),
       f("plans", "Eligible plans", "select", { multiValue: true }),
     ],
     quickFields: ["category", "availability"],
-    searchFields: ["module", "key", "category", "availability"],
+    searchFields: ["module", "key", "category", "description", "availability"],
+    searchPlaceholder: "Search module, key, category, or pages",
   },
   plans: {
     fields: [
       f("plan", "Plan"),
-      f("version", "Version"),
-      f("price", "Indicative price", "number", { unit: "INR", financial: true, safeInUrl: false }),
-      f("billing", "Billing interval", "select"),
-      f("storage", "Storage limit", "number"),
-      f("email", "Email limit", "number"),
+      f("price", "Catalog price", "number", { unit: "INR", financial: true, safeInUrl: false }),
+      f("companies", "Companies", "number"),
       f("status", "Status", "select"),
     ],
-    quickFields: ["status", "billing"],
-    searchFields: ["plan", "version", "billing", "status"],
+    quickFields: ["status"],
+    searchFields: ["plan", "price", "status"],
+    searchPlaceholder: "Search plan, price, or status",
   },
   subscriptions: {
     fields: [
       f("id", "Subscription ID", "identifier", { safeInUrl: false }),
+      f("tenant", "Tenant ID", "identifier", { safeInUrl: false }),
       f("company", "Company", "select", { safeInUrl: false, multiValue: true, source: "related" }),
       f("companyStatus", "Company lifecycle", "select", {
         dependsOn: "company",
@@ -252,41 +268,38 @@ const schemas: Record<string, FilterSchema> = {
         source: "related",
       }),
       f("plan", "Plan", "select"),
-      f("version", "Plan version", "select", { dependsOn: "plan" }),
       f("interval", "Billing interval", "select"),
       f("amount", "Amount", "number", { unit: "INR", financial: true, safeInUrl: false }),
       f("status", "Lifecycle", "select"),
       f("period", "Billing period"),
       f("renewal", "Renewal date", "date"),
-      f("provider", "Provider", "text", { safeInUrl: false }),
-      f("cancel", "Cancel at period end", "select"),
     ],
     quickFields: ["status", "plan", "interval"],
-    searchFields: ["id", "company", "plan", "interval", "status", "provider"],
+    searchFields: ["id", "subscription", "tenant", "companyId", "company", "slug", "plan", "interval", "status"],
     queryInUrl: false,
-    searchPlaceholder: "Search subscription ID, company or provider reference",
+    searchPlaceholder: "Search subscription ID, tenant ID, company or plan",
   },
   billing: {
     fields: [
       f("number", "Invoice number", "identifier", { safeInUrl: false }),
       f("company", "Company", "select", { safeInUrl: false, multiValue: true, source: "related" }),
+      f("tenant", "Tenant ID", "identifier", { safeInUrl: false }),
       f("subscription", "Subscription", "identifier", {
         safeInUrl: false,
         multiValue: true,
         dependsOn: "company",
         source: "related",
       }),
-      f("currency", "Currency", "select"),
+      f("plan", "Plan", "select"),
       f("total", "Invoice total", "number", { unit: "INR", financial: true, safeInUrl: false }),
       f("paid", "Paid amount", "number", { unit: "INR", financial: true, safeInUrl: false }),
       f("due", "Due date", "date"),
       f("status", "Invoice state", "select"),
-      f("provider", "Provider reference", "identifier", { safeInUrl: false }),
     ],
-    quickFields: ["status", "currency"],
-    searchFields: ["number", "company", "subscription"],
+    quickFields: ["status", "plan"],
+    searchFields: ["number", "company", "tenant", "subscription", "plan", "email"],
     queryInUrl: false,
-    searchPlaceholder: "Search invoice number, company or billing reference",
+    searchPlaceholder: "Search invoice, company, tenant ID or subscription",
   },
   payments: {
     fields: [
@@ -306,55 +319,60 @@ const schemas: Record<string, FilterSchema> = {
       f("providerRef", "Provider reference", "identifier", { safeInUrl: false }),
     ],
     quickFields: ["status", "currency"],
-    searchFields: ["transaction", "company", "invoice", "providerRef"],
+    searchFields: ["transaction", "company", "tenant", "subscription", "invoice", "providerRef"],
     queryInUrl: false,
-    searchPlaceholder: "Search transaction ID, provider reference or invoice",
+    searchPlaceholder: "Search payment, company, tenant ID, invoice or subscription",
   },
   usage: {
     fields: [
       f("company", "Company", "text", { safeInUrl: false, source: "related" }),
+      f("tenant", "Tenant ID", "identifier", { safeInUrl: false }),
+      f("subscription", "Subscription ID", "identifier", { safeInUrl: false }),
       f("plan", "Plan", "select"),
-      f("storage", "Storage used (GB)", "number", { safeInUrl: false }),
-      f("email", "Emails used", "number", { safeInUrl: false }),
-      f("api", "API requests used", "number", { safeInUrl: false }),
+      f("storageUsed", "Storage used (GB)", "number", { safeInUrl: false }),
+      f("emailUsed", "Emails used", "number", { safeInUrl: false }),
+      f("apiUsed", "API requests used", "number", { safeInUrl: false }),
       f("period", "Billing period", "select"),
+      f("measured", "Measured date", "date"),
       f("alert", "Reported threshold", "select"),
     ],
     quickFields: ["plan", "alert"],
-    searchFields: ["company", "plan", "period", "alert"],
+    searchFields: ["company", "tenant", "subscription", "plan", "period", "alert"],
     queryInUrl: false,
+    searchPlaceholder: "Search company, tenant ID, subscription, plan, or period",
   },
   health: {
-    fields: [f("service", "Service")],
-    quickFields: [],
-    searchFields: ["service"],
-  },
-  incidents: {
     fields: [
-      f("title", "Incident"),
-      f("severity", "Severity", "select"),
       f("service", "Service", "select"),
-      f("status", "Status", "select"),
-      f("detected", "Detected date", "date"),
-      f("impact", "Impact summary"),
-      f("owner", "Assigned operator", "select"),
+      f("endpoint", "Endpoint", "text", { safeInUrl: false }),
+      f("status", "Health status", "select"),
+      f("severity", "Severity", "select"),
+      f("issue", "Issue", "text", { safeInUrl: false }),
     ],
     quickFields: ["status", "severity"],
-    searchFields: ["title", "service", "status", "owner"],
+    searchFields: ["service", "endpoint", "status", "severity", "issue"],
     queryInUrl: false,
+    searchPlaceholder: "Search service, endpoint, status, or issue",
   },
   backups: {
     fields: [
       f("backup", "Backup"),
+      f("kind", "Type", "select"),
       f("created", "Created date", "date"),
       f("scope", "Scope", "select"),
-      f("status", "Provider status", "select"),
+      f("status", "Status", "select"),
+      f("severity", "Severity", "select"),
       f("retention", "Retention"),
       f("recovery", "Recovery readiness", "select"),
+      f("size", "Size"),
+      f("checksum", "Checksum"),
       f("source", "Evidence"),
+      f("issue", "Issue", "text", { safeInUrl: false }),
     ],
-    quickFields: [],
-    searchFields: ["backup", "scope"],
+    quickFields: ["kind", "status", "recovery"],
+    searchFields: ["backup", "kind", "scope", "status", "severity", "recovery", "source", "issue", "checksum"],
+    queryInUrl: false,
+    searchPlaceholder: "Search backup, scope, status, recovery, or issue",
   },
   tickets: {
     fields: [
@@ -367,31 +385,12 @@ const schemas: Record<string, FilterSchema> = {
       f("created", "Created date", "date"),
       f("closed", "Closed date", "date"),
       f("category", "Category", "select"),
+      f("priority", "Priority", "select"),
     ],
     quickFields: ["status", "assignee", "category", "company"],
-    searchFields: ["id", "subject", "company", "assignee"],
+    searchFields: ["id", "subject", "company", "openedBy", "assignee", "category"],
     queryInUrl: false,
-    searchPlaceholder: "Search ticket ID, subject or company",
-  },
-  "support-access": {
-    fields: [
-      f("id", "Grant", "identifier", { safeInUrl: false }),
-      f("ticket", "Ticket", "identifier", {
-        safeInUrl: false,
-        multiValue: true,
-        dependsOn: "company",
-        source: "related",
-      }),
-      f("company", "Company", "select", { safeInUrl: false, multiValue: true, source: "related" }),
-      f("operator", "Operator", "select", { safeInUrl: false }),
-      f("approver", "Customer approver", "text", { safeInUrl: false }),
-      f("scope", "Approved scope", "text", { safeInUrl: false }),
-      f("expires", "Expires", "date", { safeInUrl: false }),
-      f("status", "Grant status", "select"),
-    ],
-    quickFields: ["status", "operator"],
-    searchFields: ["ticket", "company", "operator", "status"],
-    queryInUrl: false,
+    searchPlaceholder: "Search ticket ID, subject, company, or requester",
   },
   announcements: {
     fields: [
@@ -404,13 +403,15 @@ const schemas: Record<string, FilterSchema> = {
       f("updated", "Updated date", "date"),
     ],
     quickFields: ["status", "type"],
-    searchFields: ["title", "type", "audience", "status"],
+    searchFields: ["id", "title", "type", "audience", "status"],
+    queryInUrl: false,
+    searchPlaceholder: "Search announcement, type, audience",
   },
   administrators: {
     fields: [
       f("name", "Administrator"),
       f("email", "Email", "text", { safeInUrl: false }),
-      f("role", "Proposed role", "select"),
+      f("role", "Role", "select"),
       f("status", "Status", "select"),
       f("mfa", "MFA", "select"),
       f("lastLogin", "Last login", "date", { safeInUrl: false }),
@@ -418,6 +419,7 @@ const schemas: Record<string, FilterSchema> = {
     quickFields: ["status", "role", "mfa"],
     searchFields: ["name", "email", "role", "status"],
     queryInUrl: false,
+    searchPlaceholder: "Search administrator, email, or role",
   },
   audit: {
     fields: [
@@ -430,7 +432,8 @@ const schemas: Record<string, FilterSchema> = {
       f("details", "Sanitized detail", "text", { safeInUrl: false }),
     ],
     quickFields: ["action"],
-    searchFields: ["id", "actor", "action", "company", "target"],
+    searchFields: ["id", "actor", "action", "company", "target", "tenant"],
+    searchPlaceholder: "Search event reference, actor, action",
     queryInUrl: false,
   },
   settings: {
@@ -442,7 +445,9 @@ const schemas: Record<string, FilterSchema> = {
       f("updated", "Updated date", "date"),
     ],
     quickFields: ["capability", "state"],
-    searchFields: ["setting", "capability", "state"],
+    searchFields: ["id", "setting", "current", "capability", "state"],
+    queryInUrl: false,
+    searchPlaceholder: "Search setting, availability, configuration state",
   },
 };
 
@@ -581,10 +586,69 @@ function minorUnits(value: string | undefined, allowSuffix = false) {
   return negative ? -cents : cents;
 }
 
+const platformTimeZone = "Asia/Kolkata";
+
+function istDateKey(value: Date) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: platformTimeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(value);
+}
+
+function istDayStart(dateKey: string) {
+  return Date.parse(`${dateKey}T00:00:00+05:30`);
+}
+
+function shiftIstDate(dateKey: string, days: number) {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  if (year === undefined || month === undefined || day === undefined) return dateKey;
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
+
 function dateValue(value: string | undefined) {
   if (!value || isEmptyValue(value)) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return istDayStart(value);
   const time = Date.parse(value);
-  return Number.isNaN(time) ? null : time;
+  if (!Number.isNaN(time)) return time;
+  return parseIstDisplayDate(value);
+}
+
+const istMonths: Record<string, number> = {
+  jan: 0,
+  feb: 1,
+  mar: 2,
+  apr: 3,
+  may: 4,
+  jun: 5,
+  jul: 6,
+  aug: 7,
+  sep: 8,
+  oct: 9,
+  nov: 10,
+  dec: 11,
+};
+
+function parseIstDisplayDate(value: string) {
+  const normalized = value.replace(/\u202f|\u00a0/g, " ").replace(/\s+/g, " ").trim();
+  const match = normalized.match(
+    /^(\d{1,2}) ([A-Za-z]{3}) (\d{4})(?:, (\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap]m))?$/i,
+  );
+  if (!match) return null;
+  const day = Number(match[1]);
+  const month = istMonths[match[2]!.toLowerCase()];
+  const year = Number(match[3]);
+  if (month === undefined || !Number.isInteger(day) || !Number.isInteger(year)) return null;
+  let hour = match[4] ? Number(match[4]) : 0;
+  const minute = match[5] ? Number(match[5]) : 0;
+  const second = match[6] ? Number(match[6]) : 0;
+  const meridiem = match[7]?.toLowerCase();
+  if (meridiem === "pm" && hour < 12) hour += 12;
+  if (meridiem === "am" && hour === 12) hour = 0;
+  const iso = `${String(year).padStart(4, "0")}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:${String(second).padStart(2, "0")}+05:30`;
+  const parsed = Date.parse(iso);
+  return Number.isNaN(parsed) ? null : parsed;
 }
 
 export function matchesCondition(
@@ -642,24 +706,24 @@ export function matchesCondition(
         condition.operator,
       )
     ) {
-      const now = new Date();
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-      const tomorrow = today + 86_400_000;
-      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
-      const nextMonthStart = new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime();
+      const todayKey = istDateKey(new Date());
+      const today = istDayStart(todayKey);
+      const tomorrow = istDayStart(shiftIstDate(todayKey, 1));
+      const monthStart = istDayStart(`${todayKey.slice(0, 7)}-01`);
+      const nextMonthStart = istDayStart(`${shiftIstDate(`${todayKey.slice(0, 7)}-01`, 32).slice(0, 7)}-01`);
       if (condition.operator === "today") return actual >= today && actual < tomorrow;
-      if (condition.operator === "yesterday") return actual >= today - 86_400_000 && actual < today;
+      if (condition.operator === "yesterday") return actual >= istDayStart(shiftIstDate(todayKey, -1)) && actual < today;
       if (condition.operator === "this_month")
         return actual >= monthStart && actual < nextMonthStart;
       if (condition.operator === "last_month") {
-        const previousMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime();
+        const previousMonthStart = istDayStart(`${shiftIstDate(`${todayKey.slice(0, 7)}-01`, -1).slice(0, 7)}-01`);
         return actual >= previousMonthStart && actual < monthStart;
       }
       const days = Number(condition.value);
       if (!Number.isInteger(days) || days < 1 || days > 3650) return false;
       return condition.operator === "last_n_days"
-        ? actual >= today - (days - 1) * 86_400_000 && actual < tomorrow
-        : actual >= tomorrow && actual < tomorrow + days * 86_400_000;
+        ? actual >= istDayStart(shiftIstDate(todayKey, 1 - days)) && actual < tomorrow
+        : actual >= tomorrow && actual < istDayStart(shiftIstDate(todayKey, days + 1));
     }
     const expected = dateValue(condition.value);
     if (expected === null) return false;

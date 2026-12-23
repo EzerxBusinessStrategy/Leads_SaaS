@@ -21,5 +21,7 @@ tenant-scoped database context. Reject by default when any required fact is miss
 Use the same authorization service for APIs, exports, background-job initiation, and file access.
 Do not trust role names, permissions, company IDs, or entitlement flags supplied by the client.
 
-Authentication flows and a permission model are not implemented yet. See
-[multi-tenancy](MULTI_TENANCY.md) and [API standards](../api/API_STANDARDS.md).
+Tenant administrator sign-in is implemented against hashed passwords in `platform.tenant_admins`.
+The API verifies the hash, issues opaque session tokens, and resolves the company from that
+session. Super Admin sign-in remains a separate platform path. A full company permission model is
+not implemented yet. See [multi-tenancy](MULTI_TENANCY.md) and [API standards](../api/API_STANDARDS.md).

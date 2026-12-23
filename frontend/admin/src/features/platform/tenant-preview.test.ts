@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   createTenantPreviewRow,
+  createTenantTemporaryPassword,
   parseTenantPreviewRows,
+  tenantTemporaryPasswordError,
   tenantWorkspaceSlug,
 } from "./tenant-preview";
 
@@ -12,7 +14,10 @@ describe("tenant preview rows", () => {
         company: "  Northstar Medical  ",
         owner: "  Nina Kapoor  ",
         email: "  NINA@EXAMPLE.TEST  ",
+        mobile: "9876543210",
         plan: "Growth",
+        industry: "Healthcare services",
+        temporaryPassword: "TempPassw0rd!",
       },
       "tenant_preview_1",
       "northstar-medical",
@@ -36,7 +41,10 @@ describe("tenant preview rows", () => {
         company: "Northstar Medical",
         owner: "Nina Kapoor",
         email: "nina@example.test",
+        mobile: "9876543210",
         plan: "Growth",
+        industry: "Healthcare services",
+        temporaryPassword: "TempPassw0rd!",
       },
       "tenant_preview_1",
       "northstar-medical",
@@ -50,5 +58,11 @@ describe("tenant preview rows", () => {
 
   it("makes a workspace slug from a company name", () => {
     expect(tenantWorkspaceSlug("  Café Northstar & Co.  ")).toBe("cafe-northstar-co");
+  });
+
+  it("generates a temporary password and rejects a short one", () => {
+    expect(createTenantTemporaryPassword()).toHaveLength(16);
+    expect(tenantTemporaryPasswordError("short")).toBe("Enter a temporary password of at least 12 characters.");
+    expect(tenantTemporaryPasswordError("TempPassw0rd!")).toBe("");
   });
 });

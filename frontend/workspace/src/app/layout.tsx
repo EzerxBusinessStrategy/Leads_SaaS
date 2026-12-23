@@ -5,7 +5,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "CRMS Workspace | Demo",
-  description: "A frontend-only CRMS tenant workspace preview with fictional data.",
+  description: "A frontend-only CRMS tenant workspace. Modules start empty.",
 };
 
 export default function RootLayout({

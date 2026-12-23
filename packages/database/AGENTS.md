@@ -1,5 +1,10 @@
 # Database-specific instructions
 
+- Maintain one numbered SQL reference in `backend/database/` for every application
+  table creation, rename, or retirement in the same change. Name new files
+  `NNN_schema_table.sql`, using the next unused number (`042` after the initial snapshot). Preserve
+  numbers, record the migration and verified deployment status, and keep references separate from
+  executable migrations. Retain renamed or retired table references with their status in comments.
 - Use PostgreSQL and ordered SQL migrations; review every change for tenant scope, RLS, financial
   precision, constraints, indexes, locks, and issued-document history.
 - Keep platform and tenant-owned app data in their documented schemas. Do not execute the supplied

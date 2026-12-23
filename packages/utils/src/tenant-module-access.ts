@@ -85,7 +85,6 @@ export const tenantWorkspaceModules: TenantWorkspaceModule[] = [
       { path: "/reports/payments", label: "Payment report" },
       { path: "/reports/customers", label: "Customer report" },
       { path: "/reports/geography", label: "Geographic report" },
-      { path: "/global-search", label: "Global search" },
     ],
   },
   {
@@ -116,6 +115,25 @@ const featureModuleByPath = new Map(
     module.features.map((feature) => [feature.path, module.id] as const),
   ),
 );
+
+export function liveTenantDefaultAssignment(): TenantModuleAccessAssignment {
+  const moduleIds = [
+    "dashboard",
+    "leads",
+    "customers",
+    "sales-documents",
+    "finance",
+    "operations",
+    "reports",
+    "settings",
+    "profile",
+  ];
+  const modules = moduleIds.flatMap((id) => moduleById.get(id) ?? []);
+  return {
+    moduleIds,
+    featurePaths: modules.flatMap((module) => module.features.map((feature) => feature.path)),
+  };
+}
 
 export function defaultTenantModuleAssignment(
   tenantKey: string,

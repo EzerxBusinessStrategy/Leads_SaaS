@@ -1,100 +1,146 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@crms/ui";
+import {
+  fetchEligibleCreditInvoices,
+  type ApiEligibleCreditInvoice,
+} from "../credit-notes/credit-note-api";
+import { issueCreditNote } from "../credit-notes/credit-note-records";
+import { fetchTaxInvoices } from "../e-invoices/e-invoice-api";
+import { fetchAllEligiblePages } from "../e-invoices/eligible-invoice-pages";
+import { formatInvoiceMoney } from "../e-invoices/e-invoice-filters";
+import { displayInvoiceDate } from "../tax-invoices/invoice-display";
+import { parseMinorUnits } from "../tax-invoices/tax-invoice-records";
 import type { DemoRecord } from "./mock-data";
+import { TenantApiError } from "./tenant-api";
 
-const invoiceField = (record: DemoRecord, section: string, label: string) =>
-  record.invoiceDetails
-    ?.find((item) => item.section === section)
-    ?.fields.find((item) => item.label === label)?.value || "";
+type Candidates = {
+  phase: "loading" | "ready" | "error";
+  items: ApiEligibleCreditInvoice[];
+  total: number;
+  message: string;
+};
+
+function invoiceOptionLabel(invoice: ApiEligibleCreditInvoice) {
+  return `${invoice.code} · ${invoice.customerName} · ${formatInvoiceMoney(invoice.remaining, invoice.currency)} remaining`;
+}
+
+async function loadEligibleInvoices(signal: AbortSignal) {
+  try {
+    return await fetchAllEligiblePages(fetchEligibleCreditInvoices, signal);
+  } catch (failure) {
+    if (signal.aborted) throw failure;
+    // Until the credit-note table is applied, still offer live issued invoices for selection.
+    if (!(failure instanceof TenantApiError) || failure.status !== 503) throw failure;
+    const page = await fetchTaxInvoices("status=Issued&limit=200", signal);
+    const items = page.items
+      .filter((invoice) => invoice.status === "Issued")
+      .map((invoice) => ({
+        code: invoice.code,
+        customerName: invoice.customerName,
+        invoiceDate: invoice.invoiceDate,
+        currency: invoice.currency,
+        total: invoice.total,
+        credited: "0.00",
+        remaining: invoice.total,
+        leadCode: invoice.leadCode,
+        status: "Issued" as const,
+      }));
+    return { items, total: items.length };
+  }
+}
 
 export function CreditNoteForm({
-  invoices,
   currency,
   onCancel,
-  onSave,
+  onIssued,
 }: {
-  invoices: DemoRecord[];
   currency: string;
   onCancel: () => void;
-  onSave: (record: DemoRecord) => void;
+  onIssued: (record: DemoRecord) => void;
 }) {
   const [step, setStep] = useState(1);
-  const [search, setSearch] = useState("");
-  const [invoiceId, setInvoiceId] = useState("");
+  const [candidates, setCandidates] = useState<Candidates>({
+    phase: "loading",
+    items: [],
+    total: 0,
+    message: "",
+  });
+  const [retry, setRetry] = useState(0);
+  const [invoiceCode, setInvoiceCode] = useState("");
   const [deduction, setDeduction] = useState("");
   const [reason, setReason] = useState("");
   const now = new Date();
   const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const [date, setDate] = useState(localDate);
   const [error, setError] = useState("");
-  const matches = useMemo(
-    () =>
-      invoices.filter((invoice) =>
-        [
-          invoice.id,
-          invoice.name,
-          invoice.detail,
-          invoiceField(invoice, "Invoice header", "Invoice number"),
-        ]
-          .join(" ")
-          .toLowerCase()
-          .includes(search.trim().toLowerCase()),
-      ),
-    [invoices, search],
-  );
-  const invoice = invoices.find((item) => item.id === invoiceId);
-  const number = invoice
-    ? invoiceField(invoice, "Invoice header", "Invoice number") || invoice.id
-    : "";
-  const customer = invoice
-    ? invoiceField(invoice, "Customer details", "Customer / organization name") || invoice.name
-    : "";
-  const invoiceDate = invoice ? invoiceField(invoice, "Invoice header", "Invoice date") : "";
-  const invoiceTotal = invoice ? invoiceField(invoice, "Amount summary", "Grand total") : "";
+  const [saving, setSaving] = useState(false);
+  const invoice = candidates.items.find((item) => item.code === invoiceCode) ?? null;
+  const invoiceCurrency = invoice?.currency || currency;
 
-  const save = () => {
-    const amount = Number(deduction);
-    if (!invoice) return setError("Load a tax invoice before continuing.");
-    if (!/^\d+(\.\d{1,2})?$/.test(deduction))
-      return setError("Enter a credit amount with up to two decimal places.");
-    if (!Number.isFinite(amount) || amount <= 0)
-      return setError("Enter a deduction greater than zero.");
+  useEffect(() => {
+    const controller = new AbortController();
+    setCandidates((current) => ({ ...current, phase: "loading", message: "" }));
+    loadEligibleInvoices(controller.signal)
+      .then((page) => {
+        if (controller.signal.aborted) return;
+        setCandidates({ phase: "ready", items: page.items, total: page.total, message: "" });
+        setInvoiceCode((current) => (page.items.some((item) => item.code === current) ? current : ""));
+      })
+      .catch((failure: unknown) => {
+        if (controller.signal.aborted) return;
+        setCandidates({
+          phase: "error",
+          items: [],
+          total: 0,
+          message:
+            failure instanceof Error && failure.message
+              ? failure.message
+              : "Issued tax invoices could not be loaded.",
+        });
+      });
+    return () => controller.abort();
+  }, [retry]);
+
+  const reviewAmount = () => {
+    if (!invoice) return "Select an issued tax invoice.";
+    if (!/^\d+(\.\d{1,2})?$/.test(deduction)) return "Enter a credit amount with up to two decimal places.";
+    const amount = parseMinorUnits(deduction);
+    const remaining = parseMinorUnits(invoice.remaining);
+    if (amount === null || amount <= 0n) return "Enter a deduction greater than zero.";
+    if (remaining === null || amount > remaining) {
+      return "The credit amount cannot be more than the remaining invoice total.";
+    }
+    if (!reason.trim()) return "Enter the reason for this credit note.";
+    return "";
+  };
+
+  const issue = async () => {
+    const problem = reviewAmount();
+    if (problem) return setError(problem);
+    if (!invoice) return setError("Select an issued tax invoice.");
     if (!date) return setError("Select the credit note date.");
-    onSave({
-      id: `CN-${String(Date.now()).slice(-6)}`,
-      name: customer,
-      detail: `${number} · ${reason.trim()}`,
-      kind: "Credit note",
-      status: "Draft",
-      owner: invoice.owner,
-      amount,
-      updated: "Just now",
-      createdAt: new Date(`${date}T12:00:00`).toISOString(),
-      invoiceDetails: [
-        {
-          section: "Credit note details",
-          fields: [
-            { label: "Linked tax invoice", value: number },
-            { label: "Tax invoice record ID", value: invoice.id },
-            { label: "Credit note date", value: date },
-            { label: "Customer", value: customer },
-            {
-              label: "Currency",
-              value: invoiceField(invoice, "Document type & currency", "Currency") || currency,
-            },
-            {
-              label: "Currency",
-              value: invoiceField(invoice, "Document type & currency", "Currency") || currency,
-            },
-            { label: "Original invoice total", value: invoiceTotal },
-            { label: "Deduction amount", value: deduction },
-            { label: "Reason", value: reason.trim() },
-          ],
-        },
-      ],
-    });
+    setSaving(true);
+    setError("");
+    try {
+      onIssued(
+        await issueCreditNote({
+          taxInvoiceCode: invoice.code,
+          creditNoteDate: date,
+          amount: deduction,
+          reason: reason.trim(),
+        }),
+      );
+    } catch (failure) {
+      setError(
+        failure instanceof Error && failure.message
+          ? failure.message
+          : "The credit note could not be issued.",
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -103,7 +149,7 @@ export function CreditNoteForm({
         <div>
           <p>SALES DOCUMENTS</p>
           <h1>Generate credit note</h1>
-          <p>Link a tax invoice, review the deduction and set the document date.</p>
+          <p>Select an issued tax invoice, review the deduction and set the document date.</p>
         </div>
         <Button type="button" onClick={onCancel}>
           Back to credit notes
@@ -111,7 +157,7 @@ export function CreditNoteForm({
       </div>
       <section className="credit-note-steps" aria-label="Credit note steps">
         {[
-          ["Link tax invoice", "Search and select the invoice"],
+          ["Link tax invoice", "Select the invoice number"],
           ["Review details", "Verify customer and amounts"],
           ["Issue credit note", "Set date and confirm"],
         ].map(([title, description], index) => (
@@ -128,52 +174,63 @@ export function CreditNoteForm({
 
       {step === 1 && (
         <section className="panel credit-note-card">
-          <header>TAX INVOICE LOOKUP</header>
+          <header>TAX INVOICE</header>
           <div className="credit-note-card-body">
-            <label className="field">
+            <label className="field credit-note-invoice-select">
               <span>Invoice number</span>
-              <input
-                autoFocus
-                value={search}
+              <select
+                aria-label="Invoice number"
+                value={invoiceCode}
+                disabled={candidates.phase !== "ready" || candidates.items.length === 0}
                 onChange={(event) => {
-                  setSearch(event.target.value);
-                  setInvoiceId("");
+                  setInvoiceCode(event.target.value);
                   setError("");
                 }}
-                placeholder="Type invoice number or customer name..."
-              />
+              >
+                <option value="">
+                  {candidates.phase === "loading"
+                    ? "Loading issued tax invoices…"
+                    : "Select an invoice number"}
+                </option>
+                {candidates.items.map((item) => (
+                  <option key={item.code} value={item.code}>
+                    {invoiceOptionLabel(item)}
+                  </option>
+                ))}
+              </select>
             </label>
-            {search && (
-              <label className="field">
-                <span>Matching issued invoices</span>
-                <select value={invoiceId} onChange={(event) => setInvoiceId(event.target.value)}>
-                  <option value="">Select an invoice</option>
-                  {matches.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {invoiceField(item, "Invoice header", "Invoice number") || item.id} ·{" "}
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            <p className="invoice-list-note" aria-live="polite">
+              {candidates.phase === "loading"
+                ? "Loading issued tax invoices…"
+                : candidates.phase === "error"
+                  ? "Issued tax invoices could not be loaded."
+                  : `${candidates.total} issued ${candidates.total === 1 ? "invoice is" : "invoices are"} available to credit`}
+            </p>
+            {candidates.phase === "error" && (
+              <div className="leads-data-banner" role="alert">
+                <span>{candidates.message}</span>
+                <button type="button" onClick={() => setRetry((value) => value + 1)}>
+                  Try again
+                </button>
+              </div>
+            )}
+            {candidates.phase === "ready" && candidates.items.length === 0 && (
+              <p className="invoice-list-note">No issued tax invoices have remaining credit to link.</p>
             )}
             <Button
               className="primary-button"
               type="button"
-              disabled={!invoiceId}
+              disabled={!invoice}
               onClick={() => {
                 setStep(2);
                 setError("");
               }}
             >
-              Load invoice
+              Continue
             </Button>
             <div className="credit-note-selected">
-              Selected: <strong>{invoice ? number : "—"}</strong>
+              Selected: <strong>{invoice ? invoice.code : "—"}</strong>
             </div>
-            {invoices.length === 0 && (
-              <p className="invoice-list-note">No issued tax invoices are available to link.</p>
-            )}
             {error && (
               <p role="alert" className="credit-note-error">
                 {error}
@@ -190,33 +247,37 @@ export function CreditNoteForm({
             <dl>
               <div>
                 <dt>Tax invoice</dt>
-                <dd>{number}</dd>
+                <dd>{invoice.code}</dd>
               </div>
               <div>
                 <dt>Customer</dt>
-                <dd>{customer}</dd>
+                <dd>{invoice.customerName}</dd>
               </div>
               <div>
                 <dt>Invoice date</dt>
-                <dd>{invoiceDate || "Not available"}</dd>
+                <dd>{displayInvoiceDate(invoice.invoiceDate)}</dd>
               </div>
               <div>
                 <dt>Original total</dt>
-                <dd>{invoiceTotal || "Not available"}</dd>
+                <dd>{formatInvoiceMoney(invoice.total, invoiceCurrency)}</dd>
+              </div>
+              <div>
+                <dt>Already credited</dt>
+                <dd>{formatInvoiceMoney(invoice.credited, invoiceCurrency)}</dd>
+              </div>
+              <div>
+                <dt>Remaining</dt>
+                <dd>{formatInvoiceMoney(invoice.remaining, invoiceCurrency)}</dd>
               </div>
             </dl>
             <label className="field">
-              <span>
-                Credit amount (
-                {invoiceField(invoice, "Document type & currency", "Currency") || currency})
-              </span>
+              <span>Credit amount ({invoiceCurrency})</span>
               <input
-                type="number"
-                min="0.01"
-                step="0.01"
+                type="text"
+                inputMode="decimal"
                 required
                 value={deduction}
-                onChange={(event) => setDeduction(event.target.value)}
+                onChange={(event) => setDeduction(event.target.value.trim())}
                 placeholder="Enter deduction amount"
               />
             </label>
@@ -230,6 +291,11 @@ export function CreditNoteForm({
                 placeholder="Describe why this credit note is needed"
               />
             </label>
+            {error && (
+              <p role="alert" className="credit-note-error">
+                {error}
+              </p>
+            )}
           </div>
           <div className="credit-note-footer">
             <Button type="button" onClick={() => setStep(1)}>
@@ -240,6 +306,8 @@ export function CreditNoteForm({
               type="button"
               disabled={!deduction || !reason.trim()}
               onClick={() => {
+                const problem = reviewAmount();
+                if (problem) return setError(problem);
                 setStep(3);
                 setError("");
               }}
@@ -257,18 +325,15 @@ export function CreditNoteForm({
             <dl>
               <div>
                 <dt>Tax invoice</dt>
-                <dd>{number}</dd>
+                <dd>{invoice.code}</dd>
               </div>
               <div>
                 <dt>Customer</dt>
-                <dd>{customer}</dd>
+                <dd>{invoice.customerName}</dd>
               </div>
               <div>
                 <dt>Credit amount</dt>
-                <dd>
-                  {deduction}{" "}
-                  {invoiceField(invoice, "Document type & currency", "Currency") || currency}
-                </dd>
+                <dd>{formatInvoiceMoney(deduction, invoiceCurrency)}</dd>
               </div>
               <div>
                 <dt>Reason</dt>
@@ -285,7 +350,7 @@ export function CreditNoteForm({
               />
             </label>
             <p className="invoice-list-note">
-              Saving creates a demo draft. It does not issue a legal or accounting document.
+              Issuing stores this credit note against the selected tax invoice. Issued credit notes cannot be edited.
             </p>
             {error && (
               <p role="alert" className="credit-note-error">
@@ -294,11 +359,11 @@ export function CreditNoteForm({
             )}
           </div>
           <div className="credit-note-footer">
-            <Button type="button" onClick={() => setStep(2)}>
+            <Button type="button" onClick={() => setStep(2)} disabled={saving}>
               Back
             </Button>
-            <Button className="primary-button" type="button" onClick={save}>
-              Save credit note draft
+            <Button className="primary-button" type="button" onClick={() => void issue()} disabled={saving}>
+              {saving ? "Issuing…" : "Issue credit note"}
             </Button>
           </div>
         </section>

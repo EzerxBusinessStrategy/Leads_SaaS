@@ -6,6 +6,7 @@ import {
 } from "./tenant-optional-features";
 import {
   defaultTenantModuleAssignment,
+  liveTenantDefaultAssignment,
   parseTenantModuleAccess,
   tenantWorkspaceModules,
 } from "./tenant-module-access";

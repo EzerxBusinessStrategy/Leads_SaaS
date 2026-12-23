@@ -4,6 +4,11 @@ Store ordered SQL files in packages/database/migrations with a numeric prefix an
 name, for example 0002_add_customer_status.sql. Keep forward changes explicit and review them with
 the domain owner.
 
+For every application table created, renamed, or retired, update its numbered SQL reference in
+`backend/database/` in the same change. Reference numbers are independent of migration
+filenames and must remain stable. Record deployment status only when known for the target database.
+Reference files are snapshots, not executable migrations.
+
 ## Before applying
 
 - Confirm the target database and connection role.

@@ -222,28 +222,7 @@ export const invoices = [
   },
 ] as const;
 
-export const jobs = [
-  {
-    id: "job_prv_0081",
-    type: "Workspace provisioning",
-    tenant: companies[5].name,
-    state: "Running",
-    attempts: "1 / 3",
-    queued: "26 Nov, 10:42",
-    duration: "2m 18s",
-    error: "—",
-  },
-  {
-    id: "job_exp_0132",
-    type: "Usage export",
-    tenant: companies[0].name,
-    state: "Completed",
-    attempts: "1 / 3",
-    queued: "25 Nov, 14:21",
-    duration: "42s",
-    error: "—",
-  },
-] as const;
+export const jobs = [] as const;
 
 export const tickets = [
   {
@@ -270,49 +249,25 @@ export const tickets = [
   },
 ] as const;
 
-export const grants = [
-  {
-    id: "sag_038",
-    ticket: "TKT-2016",
-    company: companies[2].name,
-    operator: "Samir Das",
-    approver: "Rohan Shah",
-    scope: "Subscription metadata",
-    expires: "21 Nov 2026, 17:00",
-    status: "Expired",
-    history: "Expired automatically",
-  },
-] as const;
-
 const rows = (items: readonly Record<string, string>[]): PlatformRow[] =>
   items.map((item, index) => ({ ...item, id: item.id || `row-${index + 1}` }));
 const define = (
   title: string,
   description: string,
-  data: readonly Record<string, string>[],
+  _data: readonly Record<string, string>[],
   columns: [string, string][],
   primaryAction?: string,
   filters?: string[],
 ): PlatformSection => ({
   title,
   description,
-  rows: rows(data),
+  // Live platform records are not connected; do not expose the legacy sample fixtures.
+  rows: [],
   columns: columns.map(([key, label]) => ({ key, label })),
   ...(primaryAction ? { primaryAction } : {}),
   ...(filters ? { filters } : {}),
 });
 
-const companyRows = companies.map((company) => ({
-  id: company.id,
-  company: company.name,
-  tenant: company.id,
-  slug: company.slug,
-  owner: company.owner,
-  plan: company.plan,
-  status: company.status,
-  registered: company.registered,
-  renewal: company.renewal,
-}));
 const planRows = plans.map((plan) => ({
   ...plan,
   id: plan.id,
@@ -324,162 +279,7 @@ const planRows = plans.map((plan) => ({
   storage: plan.storage,
 }));
 const subRows = subscriptions.map((sub) => ({ ...sub }));
-const invoiceRows = invoices.map((invoice) => ({ ...invoice }));
-const jobRows = jobs.map((job) => ({ ...job }));
 const ticketRows = tickets.map((ticket) => ({ ...ticket }));
-const grantRows = grants.map((grant) => ({ ...grant }));
-
-const identityRows = companies.slice(0, 5).map((company, index) => ({
-  id: `usr_${index + 1}`,
-  name: company.owner,
-  email: company.email,
-  identity: `idp_01J00${index + 1}`,
-  status: index === 4 ? "Invited" : "Active",
-  companies: index === 0 ? "1 membership" : "1 membership",
-  membership: index === 3 ? "Owner · Grace" : "Owner · Active",
-  lastSeen: `${24 - index} Nov 2026`,
-}));
-
-const moduleRows = [
-  [
-    "CRM",
-    "Leads",
-    "crm.leads",
-    "Lead intake and qualification",
-    "Available",
-    "Accounts",
-    "Starter, Growth, Business, Enterprise",
-  ],
-  [
-    "CRM",
-    "Activities",
-    "crm.activities",
-    "Tasks, calls and follow-ups",
-    "Available",
-    "Leads",
-    "Starter+",
-  ],
-  [
-    "CRM",
-    "Accounts & Contacts",
-    "crm.accounts",
-    "Company and contact records",
-    "Available",
-    "—",
-    "Starter+",
-  ],
-  [
-    "Catalogue",
-    "Products & Services",
-    "catalogue.items",
-    "Tenant catalogue and price books",
-    "Available",
-    "—",
-    "Growth+",
-  ],
-  [
-    "Sales",
-    "Quotations",
-    "sales.quotations",
-    "Versioned commercial proposals",
-    "Available",
-    "Products",
-    "Growth+",
-  ],
-  [
-    "Finance",
-    "Payments & Collections",
-    "finance.collections",
-    "Tenant payment recording",
-    "Planned",
-    "Tax invoices",
-    "Business+",
-  ],
-  [
-    "Compliance",
-    "E-Invoice Repository",
-    "compliance.einvoice",
-    "Store and retrieve issued documents",
-    "Integration-dependent",
-    "Tax invoices",
-    "Business+",
-  ],
-  [
-    "Operations",
-    "Fulfillment & Warranty",
-    "ops.fulfillment",
-    "Challans, shipment and warranty records",
-    "Planned",
-    "Orders",
-    "Growth+",
-  ],
-  [
-    "Customization",
-    "Workflows & Approvals",
-    "custom.workflows",
-    "Validated tenant workflow configuration",
-    "Planned",
-    "Roles",
-    "Business+",
-  ],
-  [
-    "Automation",
-    "API Access",
-    "automation.api",
-    "Tenant-scoped API access",
-    "Future",
-    "Entitlements",
-    "Enterprise",
-  ],
-].map((values) => ({
-  id: values[2]!,
-  category: values[0]!,
-  module: values[1]!,
-  key: values[2]!,
-  description: values[3]!,
-  availability: values[4]!,
-  dependencies: values[5]!,
-  plans: values[6]!,
-}));
-
-const paymentRows = [
-  {
-    id: "txn_71D9",
-    transaction: "txn_71D9",
-    company: companies[0].name,
-    invoice: invoices[0].number,
-    provider: "Demo billing adapter",
-    amount: "₹12,999",
-    currency: "INR",
-    status: "Succeeded",
-    date: "12 Nov 2026",
-    providerRef: "demo_71D9",
-  },
-  {
-    id: "txn_62B3",
-    transaction: "txn_62B3",
-    company: companies[3].name,
-    invoice: invoices[2].number,
-    provider: "Demo billing adapter",
-    amount: "₹1,499",
-    currency: "INR",
-    status: "Failed",
-    date: "22 Nov 2026",
-    providerRef: "demo_62B3",
-  },
-  {
-    id: "txn_59A1",
-    transaction: "txn_59A1",
-    company: companies[1].name,
-    invoice: "—",
-    provider: "Demo billing adapter",
-    amount: "₹4,999",
-    currency: "INR",
-    status: "Pending",
-    date: "—",
-    providerRef: "—",
-  },
-];
 
 const usageRows = companies.slice(0, 5).map((company, index) => ({
   id: company.id,
@@ -492,46 +292,6 @@ const usageRows = companies.slice(0, 5).map((company, index) => ({
   alert: index === 3 ? "Exceeded email" : "Within limit",
 }));
 
-const healthRows = [
-  "Next.js Admin",
-  "Node.js API",
-  "PostgreSQL",
-  "Redis & queues",
-  "Object storage",
-  "Email delivery",
-  "Billing adapter",
-].map((service, index) => ({
-  id: `svc_${index + 1}`,
-  service,
-  status: "Monitoring not connected",
-  uptime: "—",
-  latency: "—",
-  errors: "—",
-  lastCheck: "No telemetry source",
-}));
-const incidentRows: Record<string, string>[] = [];
-const backupRows = [
-  {
-    id: "bkp_2026_1126",
-    backup: "Scheduled snapshot",
-    created: "26 Nov 2026, 02:00",
-    scope: "Managed PostgreSQL",
-    status: "Provider status unavailable",
-    retention: "Managed provider policy",
-    recovery: "Not verified",
-    source: "Provider integration required",
-  },
-  {
-    id: "bkp_2026_1125",
-    backup: "Scheduled snapshot",
-    created: "25 Nov 2026, 02:00",
-    scope: "Managed PostgreSQL",
-    status: "Provider status unavailable",
-    retention: "Managed provider policy",
-    recovery: "Not verified",
-    source: "Provider integration required",
-  },
-];
 const announcementRows = [
   {
     id: "ann_014",
@@ -583,60 +343,18 @@ const adminRows = [
     lastLogin: "—",
   },
 ];
-const auditRows = [
-  {
-    id: "evt_9E88",
-    actor: "Samir Das",
-    action: "Provisioning retry preview",
-    company: companies[5].name,
-    target: "job_prv_0081",
-    timestamp: "26 Nov 2026, 17:02",
-    details: "Preview only; no retry was sent",
-  },
-  {
-    id: "evt_9D11",
-    actor: "Priya Nair",
-    action: "Plan detail viewed",
-    company: "—",
-    target: "plan_business_v2",
-    timestamp: "26 Nov 2026, 15:34",
-    details: "Plan metadata opened",
-  },
-];
-const settingsRows = [
-  "General platform information",
-  "Default locale and timezone",
-  "Default currency",
-  "Onboarding defaults",
-  "Subscription policies",
-  "Trial and grace periods",
-  "Usage warning thresholds",
-  "Notification preferences",
-  "Support policies",
-  "Data retention",
-  "Maintenance configuration",
-].map((name, index) => ({
-  id: `setting_${index + 1}`,
-  setting: name,
-  current:
-    index === 1
-      ? "en-IN · Asia/Kolkata"
-      : index === 2
-        ? "INR (illustrative default)"
-        : "Not configured",
-  capability: index < 3 ? "Proposed control" : "Integration-dependent",
-  state: "Preview only",
-  updated: "—",
-}));
+const auditRows: Array<Record<string, string> & { id: string }> = [];
+const settingsRows: Array<Record<string, string> & { id: string }> = [];
 
 export const sections: Record<string, PlatformSection> = {
   companies: define(
     "Companies",
-    "Tenant directory and lifecycle metadata. Tenant business records are not available in this console.",
-    companyRows,
+    "Live tenant directory and lifecycle metadata from the platform database. Tenant business records are not available in this console.",
+    [],
     [
       ["company", "Company"],
       ["tenant", "Tenant ID"],
+      ["subscription", "Subscription ID"],
       ["slug", "Workspace slug"],
       ["owner", "Owner"],
       ["plan", "Plan"],
@@ -649,8 +367,8 @@ export const sections: Record<string, PlatformSection> = {
   ),
   provisioning: define(
     "Onboarding & Provisioning",
-    "Registration milestones and workspace jobs. Retry actions are preview-only until a provisioning API is available.",
-    jobRows,
+    "Live setup jobs for each company: register company, create administrator, first password change, and activate workspace. Retry refreshes waiting or failed jobs from the platform database.",
+    [],
     [
       ["id", "Job ID"],
       ["type", "Job type"],
@@ -661,175 +379,172 @@ export const sections: Record<string, PlatformSection> = {
       ["duration", "Duration"],
       ["error", "Last error"],
     ],
-    "Review requests",
-    ["All states", "Running", "Failed", "Completed"],
+    undefined,
+    ["All states", "Queued", "Running", "Waiting", "Failed", "Completed"],
   ),
   identities: define(
     "Identity Directory",
-    "Platform login identity references and company memberships. Membership roles remain distinct from platform roles.",
-    rows(identityRows),
+    "Point-of-contact login details for each company: administrator name, email, company, status, and last active. Each company currently has one administrator membership; company roles remain distinct from platform Super Admin roles.",
+    [],
     [
-      ["name", "Identity"],
+      ["name", "Name"],
       ["email", "Email"],
-      ["identity", "Identity reference"],
-      ["status", "Identity status"],
-      ["companies", "Memberships"],
+      ["mobile", "Mobile"],
+      ["company", "Company"],
+      ["slug", "Workspace"],
+      ["status", "Status"],
       ["membership", "Company role"],
       ["lastSeen", "Last active"],
+      ["identity", "Auth user ID"],
     ],
   ),
   modules: define(
     "Modules & Features",
-    "Assign tenant modules and individual workspace pages, then review the product capability catalog below.",
-    rows(moduleRows),
+    "Select a company to review the modules and workspace pages granted to that tenant. The table stays empty until a tenant is chosen, then shows only that company's current entitlements from the platform database.",
+    [],
     [
       ["module", "Module"],
       ["key", "Module key"],
       ["category", "Category"],
-      ["description", "Description"],
+      ["description", "Workspace pages"],
+      ["pages", "Pages"],
       ["availability", "Availability"],
-      ["dependencies", "Dependencies"],
+      ["dependencies", "Grant rule"],
       ["plans", "Eligible plans"],
     ],
-    "Add capability",
-    ["All categories", "CRM", "Sales", "Finance", "Operations", "Compliance"],
   ),
   plans: define(
     "Plans & Entitlements",
-    "Illustrative plan catalog and version metadata. Pricing is unapproved and editing is a local preview.",
+    "Live commercial plan catalog from the platform database. Create, edit, or delete plans here, and review which companies use each plan. Billing interval is chosen per company; storage and email limits appear after usage-limit migration 0007 is applied.",
     planRows,
     [
       ["plan", "Plan"],
-      ["version", "Version"],
-      ["price", "Indicative price"],
-      ["billing", "Billing"],
-      ["storage", "Storage"],
+      ["price", "Catalog price"],
+      ["companies", "Companies"],
       ["status", "Status"],
     ],
     "Create plan",
-    ["All states", "Active", "Draft", "Retired"],
+    ["All states", "Active", "Retired"],
   ),
   subscriptions: define(
     "Subscriptions",
-    "CRMS platform subscriptions. This section does not represent tenant customer transactions.",
+    "Live platform subscriptions, one per company, taken from stored tenant commercial fields. Each subscription ID such as SUB-000001 is linked to that company's tenant ID. This section does not represent tenant customer transactions. Creating a company also creates its subscription and a live platform invoice.",
     subRows,
     [
       ["id", "Subscription ID"],
+      ["tenant", "Tenant ID"],
       ["company", "Company"],
-      ["plan", "Plan / version"],
+      ["plan", "Plan"],
       ["interval", "Interval"],
       ["amount", "Amount"],
       ["status", "Status"],
       ["period", "Billing period"],
       ["renewal", "Next renewal"],
-      ["provider", "Provider reference"],
-      ["cancel", "Cancel at period end"],
     ],
     "Create subscription",
-    ["All lifecycle states", "Trial", "Active", "Grace", "Suspended", "Cancelled"],
+    ["All lifecycle states", "Trial", "Active", "Grace", "Provisioning", "Suspended"],
   ),
   billing: define(
     "Billing & Invoices",
-    "SaaS invoices issued by CRMS to subscribing companies; not tenant-generated tax invoices.",
-    invoiceRows,
+    "Live platform subscription invoices generated from each company's stored tenant and billing details. A generated invoice is recorded as Paid. Invoice layout comes from Platform Settings.",
+    [],
     [
       ["number", "Invoice"],
       ["company", "Company"],
+      ["tenant", "Tenant ID"],
       ["subscription", "Subscription"],
-      ["currency", "Currency"],
+      ["plan", "Plan"],
       ["total", "Total"],
       ["paid", "Paid"],
+      ["issued", "Issued"],
       ["due", "Due date"],
       ["status", "Status"],
-      ["provider", "Provider reference"],
     ],
-    "Export metadata",
+    undefined,
     ["All invoice states", "Paid", "Open", "Overdue"],
   ),
   payments: define(
     "Payments & Refunds",
-    "Platform billing transaction metadata. Refund and payment execution are not available in this prototype.",
-    rows(paymentRows),
+    "Live platform subscription settlement records. A generated invoice is recorded as Paid. Payment and refund execution are not available.",
+    [],
     [
       ["transaction", "Transaction"],
       ["company", "Company"],
+      ["tenant", "Tenant ID"],
+      ["subscription", "Subscription"],
       ["invoice", "Billing invoice"],
       ["provider", "Provider"],
       ["amount", "Amount"],
       ["currency", "Currency"],
       ["status", "Status"],
-      ["date", "Date"],
+      ["date", "Date and time"],
       ["providerRef", "Provider reference"],
     ],
     undefined,
-    ["All states", "Succeeded", "Pending", "Failed", "Refunded"],
+    ["All states", "Paid", "Pending", "Failed", "Refunded"],
   ),
   usage: define(
     "Usage & Limits",
-    "Tenant-level storage, email and API usage. Demo values are illustrative, not metered live usage.",
+    "Saved storage, email, and API usage for each company in the current IST month. Storage is collected on the interval set in Platform Settings (default every 45 minutes). Near limit alerts use the warning percentages from Platform Settings. Select a tenant to show only that company, or leave it unselected to review every company with pagination.",
     rows(usageRows),
     [
       ["company", "Company"],
+      ["tenant", "Tenant ID"],
+      ["subscription", "Subscription"],
       ["plan", "Plan"],
       ["storage", "Storage"],
       ["email", "Email usage"],
       ["api", "API usage"],
       ["period", "Period"],
+      ["measured", "Measured"],
       ["alert", "Threshold"],
     ],
     "Export usage",
   ),
   health: define(
     "System Health",
-    "Service monitoring is not connected. Health values are intentionally unavailable rather than simulated.",
-    rows(healthRows),
+    "Live checks for Super Admin APIs, tenant APIs, PostgreSQL, Auth, storage, email, billing, and usage jobs. Healthy rows stay green. Warnings are orange and include the issue. Severe failures are red and include the issue so debugging is faster.",
+    [],
     [
       ["service", "Service"],
+      ["endpoint", "Endpoint"],
       ["status", "Status"],
-      ["uptime", "Uptime"],
-      ["latency", "Latency"],
-      ["errors", "Error rate"],
-      ["lastCheck", "Telemetry"],
-    ],
-  ),
-  incidents: define(
-    "Incidents",
-    "Operational incident register. Incident changes are local previews pending monitoring integration.",
-    rows(incidentRows),
-    [
-      ["title", "Incident"],
       ["severity", "Severity"],
-      ["service", "Service"],
-      ["status", "Status"],
-      ["detected", "Detected"],
-      ["impact", "Impact summary"],
-      ["owner", "Assigned operator"],
+      ["latency", "Latency"],
+      ["lastCheck", "Last check"],
+      ["issue", "Issue"],
     ],
-    "Create incident",
-    ["All states", "Investigating", "Identified", "Monitoring", "Resolved"],
   ),
   backups: define(
     "Backup & Recovery",
-    "Provider-backed recovery evidence is unavailable. Restore operations are intentionally disabled.",
-    rows(backupRows),
+    "Live recovery scopes, logical platform backups, verification, restore drills, and retention policy. Production restore stays blocked until a reviewed restore window is approved.",
+    [],
     [
       ["backup", "Backup"],
+      ["kind", "Type"],
       ["created", "Created"],
       ["scope", "Scope"],
       ["status", "Status"],
+      ["severity", "Severity"],
       ["retention", "Retention"],
       ["recovery", "Recovery readiness"],
+      ["size", "Size"],
+      ["checksum", "Checksum"],
       ["source", "Evidence"],
+      ["issue", "Issue"],
     ],
+    "Create backup",
   ),
   tickets: define(
     "Support Tickets",
-    "Customer support metadata and service requests; no tenant business records are exposed.",
+    "Company support requests. Open a ticket to assign, note, or change status. Tenant business records stay out of this queue.",
     ticketRows,
     [
       ["id", "Ticket"],
       ["subject", "Subject"],
       ["company", "Company"],
+      ["category", "Category"],
+      ["priority", "Priority"],
       ["openedBy", "Opened by"],
       ["assignee", "Assignee"],
       ["status", "Status"],
@@ -839,26 +554,9 @@ export const sections: Record<string, PlatformSection> = {
     "New ticket",
     ["All states", "Open", "Waiting", "Resolved"],
   ),
-  "support-access": define(
-    "Support Access",
-    "Customer-approved, scoped, time-limited access grants. There is no impersonation flow.",
-    grantRows,
-    [
-      ["id", "Grant"],
-      ["ticket", "Ticket"],
-      ["company", "Company"],
-      ["operator", "Operator"],
-      ["approver", "Customer approver"],
-      ["scope", "Scope"],
-      ["expires", "Expires"],
-      ["status", "Status"],
-    ],
-    "Request scoped access",
-    ["All grant states", "Pending", "Active", "Expired", "Revoked"],
-  ),
   announcements: define(
     "Announcements",
-    "Platform communication drafts and history. Publication requires a future communications service.",
+    "Live platform notices for companies or plans. Compose a draft, schedule it, or publish it. Email delivery is not connected.",
     rows(announcementRows),
     [
       ["title", "Announcement"],
@@ -873,12 +571,12 @@ export const sections: Record<string, PlatformSection> = {
   ),
   administrators: define(
     "Administrators & Roles",
-    "Internal platform administrator directory. Proposed roles are separate from tenant employees.",
+    "Live platform administrator directory and roles. These operators are separate from tenant employees and cannot open tenant business records.",
     rows(adminRows),
     [
       ["name", "Administrator"],
       ["email", "Email"],
-      ["role", "Proposed role"],
+      ["role", "Role"],
       ["status", "Status"],
       ["mfa", "MFA"],
       ["lastLogin", "Last login"],
@@ -887,7 +585,7 @@ export const sections: Record<string, PlatformSection> = {
   ),
   audit: define(
     "Audit Logs",
-    "Searchable, read-only platform event history. Audit records cannot be edited or deleted.",
+    "Searchable, read-only platform event history from the platform database. Audit records cannot be edited or deleted.",
     rows(auditRows),
     [
       ["id", "Event reference"],
@@ -901,16 +599,9 @@ export const sections: Record<string, PlatformSection> = {
   ),
   settings: define(
     "Platform Settings",
-    "Add and review platform setting previews. New settings are saved in this browser only; live configuration is unchanged.",
+    "Configure the platform profile, branding, invoice rules, billing policy, and usage thresholds.",
     rows(settingsRows),
-    [
-      ["setting", "Setting"],
-      ["current", "Current value"],
-      ["capability", "Availability"],
-      ["state", "State"],
-      ["updated", "Updated"],
-    ],
-    "Add setting",
+    [["setting", "Setting"]],
   ),
 };
 
@@ -950,7 +641,6 @@ export const navigation = [
     label: "Platform Operations",
     items: [
       { label: "System Health", slug: "health", icon: "pulse" },
-      { label: "Incidents", slug: "incidents", icon: "warning" },
       { label: "Backup & Recovery", slug: "backups", icon: "shield" },
     ],
   },
@@ -958,7 +648,6 @@ export const navigation = [
     label: "Customer Success",
     items: [
       { label: "Support Tickets", slug: "tickets", icon: "message" },
-      { label: "Support Access", slug: "support-access", icon: "key" },
       { label: "Announcements", slug: "announcements", icon: "megaphone" },
     ],
   },
@@ -974,38 +663,11 @@ export const navigation = [
 
 export const companyTabs = [
   "Overview",
-  "Optional Features",
   "Organization & Owner",
   "Subscription",
   "Entitlements",
   "Usage & Limits",
-  "Users & Memberships",
-  "Provisioning History",
   "Billing History",
   "Support History",
-  "Access Grants",
   "Audit History",
-];
-
-export const actions = [
-  {
-    label: "Trial expires soon",
-    detail: "Northstar Medical · 6 days remaining",
-    href: "/super-admin/companies/tnt_01HZY2K",
-  },
-  {
-    label: "Renewal due",
-    detail: "EzeRx Demonstration · 12 Dec 2026",
-    href: "/super-admin/subscriptions/sub_01J001",
-  },
-  {
-    label: "Failed payment",
-    detail: "Meridian Advisory · invoice CRMS-2026-1168",
-    href: "/super-admin/payments/txn_62B3",
-  },
-  {
-    label: "Quota warning",
-    detail: "Meridian Advisory · email allowance exceeded",
-    href: "/super-admin/usage",
-  },
 ];

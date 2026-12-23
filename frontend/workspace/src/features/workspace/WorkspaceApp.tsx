@@ -15,19 +15,87 @@ import {
   type SetStateAction,
 } from "react";
 import Link from "next/link";
+import { ProformaList } from "./ProformaPage";
 import { QuotationForm, QuotationsList } from "./QuotationPage";
+import { ProformaDecisionDialog } from "../quotations/ProformaDecisionDialog";
 import { InvoiceRecords } from "./InvoiceRecords";
+import {
+  displayInvoiceDateTime,
+  displayInvoiceDetailValue,
+} from "../tax-invoices/invoice-display";
+import { formatInvoiceMoney } from "../e-invoices/e-invoice-filters";
+import {
+  buildProformaRequest,
+  fetchProformaRecords,
+  moveProforma,
+  proformaNextStatuses,
+  saveProforma,
+} from "../proforma-invoices/proforma-records";
+import {
+  fetchOutreachSettings,
+  saveOutreachSettings,
+  type ApiOutreachSettings,
+  type OutreachSettingsPatch,
+} from "../sales-outreach/outreach-api";
+import { fetchOutreachRecords, markOutreachSent, mergeOutreachSettings } from "../sales-outreach/outreach-records";
+import {
+  buildQuotationRequest,
+  fetchQuotationRecords,
+  moveQuotation,
+  quotationNextStatuses,
+  removeQuotationDraft,
+  saveProformaDecision,
+  saveQuotationDraft,
+} from "../quotations/quotation-records";
+import { deliverQuotationPdf } from "../quotations/quotation-send";
+import { BlockedWorkspace, SubscriptionNotices } from "./SubscriptionNotice";
+import { parseWorkspaceState, type WorkspaceState } from "./workspace-state";
 import { CreditNoteForm } from "./CreditNoteForm";
-import { EInvoiceForm } from "./EInvoiceForm";
-import { DeliveryChallanPage } from "./DeliveryChallanPage";
+import { EWaybillGenerate } from "../e-waybills/EWaybillGenerate";
+import { EWaybillsPage } from "../e-waybills/EWaybillsPage";
+import { EInvoiceGenerate } from "../e-invoices/EInvoiceGenerate";
+import { EInvoicesPage } from "../e-invoices/EInvoicesPage";
+import { fetchTaxInvoiceRecords } from "../tax-invoices/tax-invoice-records";
+import { fetchCreditNoteRecords } from "../credit-notes/credit-note-records";
+import { DeliveryChallanPage } from "../delivery-challans/DeliveryChallanPage";
 import { SalesOutreachPage } from "./SalesOutreachPage";
-import { OrderTrackingPage } from "./OrderTrackingPage";
-import { AnalysisReport } from "./AnalysisReport";
-import { PaymentReport } from "./PaymentReport";
-import { CustomerReport } from "./CustomerReport";
-import { GeographicReport } from "./GeographicReport";
+import { OrderTrackingPage } from "../order-tracking/OrderTrackingPage";
+import { OrderInvoiceGenerate } from "../order-tracking/OrderInvoiceGenerate";
+import { OrderWorkflowSettings } from "../order-tracking/OrderWorkflowSettings";
+import { TenantReportPage } from "../reports/TenantReportPage";
 import { WorkspaceTour } from "./WorkspaceTour";
-import { filterDashboardLeads } from "./dashboard-filtering";
+import { WorkspaceSearch } from "../global-search/WorkspaceSearch";
+import { DashboardFilters } from "../dashboard/DashboardFilters";
+import {
+  buildDashboardQuery,
+  dashboardFilterError,
+  emptyDashboardFilters,
+  type DashboardFilterState,
+} from "../dashboard/dashboard-filters";
+import { useDashboardSummary } from "../dashboard/useDashboardSummary";
+import { createLeadRecord, fetchLeadRecords, leadToRecord, updateLeadRecord } from "../leads/lead-records";
+import { LeadsToolbar } from "../leads/LeadsToolbar";
+import { LeadJourneyPage } from "../lead-journey/LeadJourneyPage";
+import {
+  createdWithinPreset,
+  groupFollowUps,
+  leadDirectionOptions,
+  leadDirectionValue,
+  leadOriginChoices,
+  leadOriginOptions,
+  leadStatusOptions,
+  localCalendarDate,
+  pipelineColumns,
+  uniqueValues,
+  type FollowUpGroups,
+  type LeadDatePreset,
+} from "../leads/lead-views";
+import { TenantApiError } from "./tenant-api";
+import {
+  createPaymentRecord,
+  fetchPaymentRecords,
+  updatePaymentStatus,
+} from "../payments-collections/payment-records";
 import {
   canAccessSettingsRoute,
   hasModuleAccessForRoute,
@@ -37,6 +105,7 @@ import AppearanceStudio from "./AppearanceStudio";
 import { usePathname } from "next/navigation";
 import { Button } from "@crms/ui";
 import {
+  parseTenantModuleAccess,
   readTenantModuleAssignment,
   readTenantOptionalFeatures,
   serialsWarrantyFeatureId,
@@ -60,27 +129,21 @@ import {
   orchardRecords,
   pageDefinitions,
   settingsCategories,
-  taxInvoiceRelatedRecordIds,
   tenants,
   type DemoRecord,
 } from "./mock-data";
 import {
-  demoAccountForTenant,
   demoCurrencyOptions,
   demoEmployee,
   demoPassword,
   demoTenantConfigStorageKey,
   defaultWorkspaceConfiguration,
-  findDemoLogin,
   parseWorkspaceConfiguration,
-  orderTrackingWorkflowTemplates,
   tenantConfigId,
   type DemoLogin,
   type DemoCurrencyCode,
   type DemoWorkspaceUser,
   type DemoWorkspaceConfiguration,
-  type DemoOrderTrackingStageDefinition,
-  type OrderTrackingWorkflowTemplate,
 } from "./demo-tenant-config";
 
 const currencyLocales: Partial<Record<DemoCurrencyCode, string>> = {
@@ -119,7 +182,16 @@ type OnboardingDraft = {
 };
 const settingPath = (key: string) => `/settings/${key}`;
 const settingKeyFromPath = (path: string) => path.split("/").at(-1) ?? "organization";
-const demoSessionKey = "crms-workspace-demo-session";
+type TenantSession = {
+  email: string;
+  name: string;
+  tenantName: string;
+  slug: string;
+  planName: string;
+  status: string;
+  mustChangePassword: boolean;
+  workspace: WorkspaceState | null;
+};
 const initialTenant = tenants[0]!;
 type OrganizationSettings = {
   name: string;
@@ -153,6 +225,42 @@ function moduleForRecordKind(kind: string) {
   return "unavailable";
 }
 
+const leadStageOrder = primaryStages;
+
+function nextLeadStage(status: string): string | null {
+  const index = leadStageOrder.indexOf(status);
+  return index >= 0 ? (leadStageOrder[index + 1] ?? null) : null;
+}
+
+function nextPaymentStatus(status: string): string | null {
+  if (status === "Draft") return "Pending";
+  return status === "Pending" || status === "Overdue" ? "Received" : null;
+}
+
+/** Leads, payments, tax invoices, credit notes, quotations, proforma invoices, and sales outreach are stored through the tenant API; other kinds are preview-only. */
+function isPersistedKind(kind: string) {
+  return (
+    kind === "Lead" ||
+    kind === "Payment" ||
+    kind === "Tax invoice" ||
+    kind === "Credit note" ||
+    kind === "Quotation" ||
+    kind === "Proforma invoice" ||
+    kind === "Introduction"
+  );
+}
+
+const proformaActionLabels = {
+  Issued: "Mark as issued →",
+  Cancelled: "Cancel proforma invoice",
+} as const;
+
+const quotationActionLabels = {
+  Sent: "Send quotation",
+  Accepted: "Accept",
+  Rejected: "Deny",
+} as const;
+
 function displayRecordKind(kind: string) {
   return kind === "Introduction" ? "Sales Outreach" : kind;
 }
@@ -162,14 +270,7 @@ function displayRecordKindLower(kind: string) {
 }
 
 function leadOwnerId(record: DemoRecord) {
-  return (
-    record.ownerId ??
-    (record.owner === "Aarav Shah"
-      ? "demo-admin"
-      : record.owner === "Mira Patel"
-        ? "demo-employee"
-        : undefined)
-  );
+  return record.ownerId;
 }
 
 function isRecycledLead(record: DemoRecord) {
@@ -181,17 +282,6 @@ function isRecycledLead(record: DemoRecord) {
 
 function defaultPathForModules() {
   return "/dashboard";
-}
-
-function localToday() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-}
-
-function localDateDaysAgo(days: number) {
-  const date = new Date();
-  date.setDate(date.getDate() - days);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
 const organizationDefaults = (tenant: (typeof tenants)[number]): OrganizationSettings => ({
@@ -237,7 +327,8 @@ export function WorkspaceApp() {
   const path = pathname === "/" ? "/login" : pathname;
   const [authReady, setAuthReady] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [signedInUsername, setSignedInUsername] = useState("admin");
+  const [signedInUsername, setSignedInUsername] = useState("");
+  const [tenantSession, setTenantSession] = useState<TenantSession | null>(null);
   const [workspaceConfigReady, setWorkspaceConfigReady] = useState(false);
   const [workspaceConfig, setWorkspaceConfig] = useState<DemoWorkspaceConfiguration>(
     defaultWorkspaceConfiguration,
@@ -252,9 +343,18 @@ export function WorkspaceApp() {
   const [invoiceFormOpen, setInvoiceFormOpen] = useState(false);
   const [creditNoteFormOpen, setCreditNoteFormOpen] = useState(false);
   const [quotationFormOpen, setQuotationFormOpen] = useState(false);
+  const [quotationDraft, setQuotationDraft] = useState<DemoRecord | null>(null);
+  const [quotationSection, setQuotationSection] = useState<"drafts" | "issued">("drafts");
   const [outreachFormOpen, setOutreachFormOpen] = useState(false);
+  const [outreachSettings, setOutreachSettings] = useState<ApiOutreachSettings | null>(null);
+  const salesOutreachConfiguration = useMemo(() => mergeOutreachSettings(outreachSettings), [outreachSettings]);
   const [orderFormOpen, setOrderFormOpen] = useState(false);
   const [proformaFormOpen, setProformaFormOpen] = useState(false);
+  const [proformaPromptOpen, setProformaPromptOpen] = useState(false);
+  const [proformaPromptCode, setProformaPromptCode] = useState("");
+  const [proformaPromptBusy, setProformaPromptBusy] = useState(false);
+  const [proformaPromptError, setProformaPromptError] = useState("");
+  const [proformaPrefill, setProformaPrefill] = useState<{ leadId: string; quotationId: string } | null>(null);
   const [modules, setModules] = useState<string[]>([...initialTenant.modules]);
   const [tenantOptionalFeatures, setTenantOptionalFeatures] = useState<string[]>([]);
   const [tenantModuleAssignment, setTenantModuleAssignment] =
@@ -267,6 +367,8 @@ export function WorkspaceApp() {
   const [selectedRecord, setSelectedRecord] = useState<DemoRecord | null>(null);
   const [selectedKind, setSelectedKind] = useState("Lead");
   const [toast, setToast] = useState("");
+  const [dashboardRevision, setDashboardRevision] = useState(0);
+  const [saving, setSaving] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -288,10 +390,19 @@ export function WorkspaceApp() {
   useEffect(() => {
     if (path !== "/sales-documents/introductions") setOutreachFormOpen(false);
     if (path !== "/operations/order-tracking") setOrderFormOpen(false);
+    if (path !== "/sales-documents/quotations") setProformaPromptOpen(false);
+    if (path !== "/sales-documents/proforma-invoices") {
+      setProformaFormOpen(false);
+      setProformaPrefill(null);
+    }
   }, [path]);
 
   const tenant = {
     ...tenants[tenantIndex]!,
+    // A signed-in company administrator always sees their real company, plan, and workspace ID.
+    ...(tenantSession
+      ? { name: tenantSession.tenantName, slug: tenantSession.slug, plan: tenantSession.planName }
+      : {}),
     modules:
       tenantModuleAssignment?.moduleIds ??
       Array.from(
@@ -304,10 +415,11 @@ export function WorkspaceApp() {
       ),
   };
   useEffect(() => {
+    const accessKey = tenantSession?.slug ?? tenants[tenantIndex]!.slug;
     const refreshTenantAccess = () => {
-      const key = tenants[tenantIndex]!.slug;
-      const assignment = readTenantModuleAssignment(key);
-      const optionalFeatures = readTenantOptionalFeatures(key);
+      if (tenantSession?.slug) return;
+      const assignment = readTenantModuleAssignment(accessKey);
+      const optionalFeatures = readTenantOptionalFeatures(accessKey);
       setTenantModuleAssignment((current) =>
         JSON.stringify(current) === JSON.stringify(assignment) ? current : assignment,
       );
@@ -315,25 +427,96 @@ export function WorkspaceApp() {
         current.join(",") === optionalFeatures.join(",") ? current : optionalFeatures,
       );
     };
+    const refreshLiveEntitlements = async () => {
+      if (!tenantSession?.slug) return;
+      try {
+        const response = await fetch("/api/tenant/entitlements", { cache: "no-store" });
+        if (!response.ok) return;
+        const body: unknown = await response.json();
+        if (!body || typeof body !== "object" || Array.isArray(body)) return;
+        const record = body as { moduleIds?: unknown; featurePaths?: unknown };
+        const assignment = parseTenantModuleAccess(
+          JSON.stringify({ moduleIds: record.moduleIds, featurePaths: record.featurePaths }),
+        );
+        if (!assignment) return;
+        setTenantModuleAssignment((current) =>
+          JSON.stringify(current) === JSON.stringify(assignment) ? current : assignment,
+        );
+        setTenantOptionalFeatures(
+          assignment.featurePaths.includes("/operations/warranty") ? [serialsWarrantyFeatureId] : [],
+        );
+      } catch {
+        // Keep the last known grants if the entitlements service is briefly unavailable.
+      }
+    };
     refreshTenantAccess();
-    const interval = window.setInterval(refreshTenantAccess, 750);
+    void refreshLiveEntitlements();
+    const interval = window.setInterval(() => {
+      refreshTenantAccess();
+      void refreshLiveEntitlements();
+    }, 500);
     window.addEventListener("focus", refreshTenantAccess);
     document.addEventListener("visibilitychange", refreshTenantAccess);
+    const onFocus = () => {
+      void refreshLiveEntitlements();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
     return () => {
       window.clearInterval(interval);
       window.removeEventListener("focus", refreshTenantAccess);
       document.removeEventListener("visibilitychange", refreshTenantAccess);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
     };
-  }, [tenantIndex]);
+  }, [tenantIndex, tenantSession]);
   const availableTenantModules = tenant.modules;
   const tenantConfigIdValue = tenantConfigId(tenant);
-  const tenantConfiguration =
+  const storedConfiguration =
     workspaceConfig[tenantConfigIdValue] ?? defaultWorkspaceConfiguration()[tenantConfigIdValue]!;
+  // Preview-only branding keeps its demo defaults until an administrator edits them; until then the
+  // identity shown in the workspace comes from the verified company record.
+  const tenantConfiguration = useMemo(() => {
+    if (!tenantSession) return storedConfiguration;
+    const demoDefaults = defaultWorkspaceConfiguration()[tenantConfigIdValue]!;
+    return {
+      ...storedConfiguration,
+      appearance:
+        storedConfiguration.appearance.workspaceDisplayName ===
+        demoDefaults.appearance.workspaceDisplayName
+          ? { ...storedConfiguration.appearance, workspaceDisplayName: tenantSession.tenantName }
+          : storedConfiguration.appearance,
+      currency:
+        tenantSession.workspace && storedConfiguration.currency === demoDefaults.currency
+          ? tenantSession.workspace.defaults.currency
+          : storedConfiguration.currency,
+      organization: {
+        ...storedConfiguration.organization,
+        email:
+          storedConfiguration.organization.email === demoDefaults.organization.email
+            ? tenantSession.email
+            : storedConfiguration.organization.email,
+        subdomain:
+          storedConfiguration.organization.subdomain === demoDefaults.organization.subdomain
+            ? tenantSession.slug
+            : storedConfiguration.organization.subdomain,
+      },
+    };
+  }, [storedConfiguration, tenantConfigIdValue, tenantSession]);
   const appearance = tenantConfiguration.appearance;
   useEffect(() => {
     setOrganization({ name: appearance.workspaceDisplayName, ...tenantConfiguration.organization });
   }, [tenantConfigIdValue, appearance.workspaceDisplayName, tenantConfiguration.organization]);
-  const currentUser = demoAccountForTenant(signedInUsername, tenantIndex, workspaceConfig);
+  const currentUser: DemoLogin | null = tenantSession
+    ? {
+        id: tenantSession.email,
+        name: tenantSession.name,
+        email: tenantSession.email,
+        role: "Company admin",
+        modules: tenant.modules,
+        tenantIndex,
+      }
+    : null;
   const role = currentUser?.role ?? "Employee";
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -375,7 +558,7 @@ export function WorkspaceApp() {
     const entry = group?.items.find((item) => item.path === featurePath);
     if (!group || !entry) return [];
     const moduleId = entry.moduleId ?? group.moduleId ?? group.id;
-    return [moduleId === "global-search" ? "reports" : moduleId];
+    return [moduleId];
   });
   const effectiveModules = Array.from(
     new Set([
@@ -434,7 +617,7 @@ export function WorkspaceApp() {
         );
   const activeRecords = visibleRecords.filter((record) => !isRecycledLead(record));
   const assignableModules = groups
-    .filter((group) => !["admin", "global-search", "settings"].includes(group.id))
+    .filter((group) => !["admin", "settings"].includes(group.id))
     .map((group) => ({ id: group.moduleId ?? group.id, label: group.label }))
     .filter(
       (module, index, all) =>
@@ -447,11 +630,7 @@ export function WorkspaceApp() {
       group.items
         .filter(
           (item) =>
-            availableTenantModules.includes(
-              (item.moduleId ?? group.moduleId ?? group.id) === "global-search"
-                ? "reports"
-                : (item.moduleId ?? group.moduleId ?? group.id),
-            ) &&
+            availableTenantModules.includes(item.moduleId ?? group.moduleId ?? group.id) &&
             (!tenantModuleAssignment || tenantModuleAssignment.featurePaths.includes(item.path)),
         )
         .map((item) => ({ ...item, section: group.section })),
@@ -489,9 +668,7 @@ export function WorkspaceApp() {
   const activeModule =
     path === "/settings/profile"
       ? "profile"
-      : activeGroup === "global-search"
-        ? "reports"
-        : (groups
+      : (groups
             .find((group) => group.id === activeGroup)
             ?.items.find((item) => item.path === path)?.moduleId ??
           groups.find((group) => group.id === activeGroup)?.moduleId ??
@@ -522,6 +699,7 @@ export function WorkspaceApp() {
     .filter((group) => group.items.length > 0);
   const isStarterPath = [
     "/login",
+    "/change-password",
     "/activation",
     "/invite/expired",
     "/workspace/unavailable",
@@ -540,18 +718,6 @@ export function WorkspaceApp() {
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
   }, []);
-
-  const searchableRecords = useMemo(
-    () =>
-      activeRecords
-        .filter((record) =>
-          `${record.name} ${record.detail} ${record.id} ${record.owner}`
-            .toLowerCase()
-            .includes(search.toLowerCase()),
-        )
-        .slice(0, 5),
-    [search, activeRecords],
-  );
 
   const notify = (message: string) => {
     setToast(message);
@@ -623,42 +789,16 @@ export function WorkspaceApp() {
     return true;
   };
 
-  const updateSalesOutreachSettings = (
-    updates: Partial<(typeof tenantConfiguration)["salesOutreach"]>,
-  ) => {
-    if (role !== "Company admin") return;
-    setWorkspaceConfig((current) => {
-      const configuration = current[tenantConfigIdValue] ?? tenantConfiguration;
-      return {
-        ...current,
-        [tenantConfigIdValue]: {
-          ...configuration,
-          salesOutreach: { ...configuration.salesOutreach, ...updates },
-        },
-      };
-    });
-  };
-
-  const saveOrderTrackingWorkflow = (
-    workflow: DemoOrderTrackingStageDefinition[],
-    template: OrderTrackingWorkflowTemplate,
-  ) => {
-    if (role !== "Company admin" || !tenant.modules.includes("operations")) return;
-    setWorkspaceConfig((current) => {
-      const configuration = current[tenantConfigIdValue] ?? tenantConfiguration;
-      return {
-        ...current,
-        [tenantConfigIdValue]: {
-          ...configuration,
-          orderTrackingWorkflow: workflow.map((stage, index) => ({
-            ...stage,
-            sequence: index + 1,
-          })),
-          orderTrackingTemplate: template,
-          orderTrackingWorkflowVersion: configuration.orderTrackingWorkflowVersion + 1,
-        },
-      };
-    });
+  // Letterhead, defaults and the attachment library are stored per company in the database.
+  const updateSalesOutreachSettings = async (patch: OutreachSettingsPatch) => {
+    if (role !== "Company admin") return false;
+    try {
+      setOutreachSettings(await saveOutreachSettings(patch));
+      return true;
+    } catch (error) {
+      notifyFailure(error, "The sales outreach settings could not be saved.");
+      return false;
+    }
   };
 
   const createWorkspaceUser = (draft: NewWorkspaceUser): string | null => {
@@ -718,59 +858,77 @@ export function WorkspaceApp() {
     return null;
   };
 
-  const authenticateDemoUser = (usernameInput: string) => {
-    const account = findDemoLogin(usernameInput.trim().toLowerCase(), workspaceConfig);
-    if (!account) return null;
-    try {
-      window.sessionStorage.setItem(demoSessionKey, account.email);
-    } catch {
-      // The preview session remains available until this tab is closed.
-    }
-    setSignedInUsername(account.email);
-    setTenantIndex(account.tenantIndex);
-    setModules([...tenants[account.tenantIndex]!.modules]);
+  const authenticateTenant = async (emailInput: string, password: string) => {
+    const response = await fetch("/api/tenant-auth/password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: emailInput.trim().toLowerCase(), password }),
+    });
+    const result = (await response.json()) as { message?: string; mustChangePassword?: boolean };
+    if (!response.ok) throw new Error(result.message ?? "Invalid sign-in details.");
+    const me = await fetch("/api/tenant-auth/me", { cache: "no-store" });
+    const sessionBody = (await me.json()) as TenantSession & { message?: string };
+    if (!me.ok) throw new Error(sessionBody.message ?? "Unable to load the tenant account.");
+    const session: TenantSession = { ...sessionBody, workspace: parseWorkspaceState(sessionBody.workspace) };
+    setTenantSession(session);
+    setSignedInUsername(session.email);
+    setTenantIndex(0);
+    setModules([...tenants[0]!.modules]);
     setIsAuthenticated(true);
+    return session.mustChangePassword || result.mustChangePassword
+      ? "/change-password"
+      : defaultPathForModules();
+  };
+
+  const completePasswordChange = async (password: string, newPassword: string) => {
+    const response = await fetch("/api/tenant-auth/password-change", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password, newPassword }),
+    });
+    const result = (await response.json()) as { message?: string };
+    if (!response.ok) throw new Error(result.message ?? "Unable to update the password.");
+    setTenantSession((current) => (current ? { ...current, mustChangePassword: false } : current));
     return defaultPathForModules();
   };
 
   const logOut = () => {
-    try {
-      window.sessionStorage.removeItem(demoSessionKey);
-    } catch {
-      // The preview can still return to the sign-in screen when browser storage is disabled.
-    }
+    void fetch("/api/tenant-auth/logout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
     setIsAuthenticated(false);
+    setTenantSession(null);
     setSignedInUsername("");
+    setRecordsByTenant((current) => ({ ...current, 0: [] }));
+    setDataSync({ state: "loading", syncedAt: null });
+    setSelectedRecord(null);
+    setDialog(null);
     navigate("/login");
   };
 
   useEffect(() => {
     let storedConfiguration: string | null = null;
-    let storedUsername: string | null = null;
     try {
       storedConfiguration = window.localStorage.getItem(demoTenantConfigStorageKey);
-      storedUsername = window.sessionStorage.getItem(demoSessionKey);
     } catch {
       // The preview can still run when browser storage is disabled.
     }
-    const configuration = parseWorkspaceConfiguration(storedConfiguration);
-    setWorkspaceConfig(configuration);
-    const username = storedUsername === "signed-in" ? "admin" : storedUsername?.toLowerCase();
-    const account = username ? findDemoLogin(username, configuration) : null;
-    if (account) {
-      setSignedInUsername(account.email);
-      setTenantIndex(account.tenantIndex);
-      setModules([...tenants[account.tenantIndex]!.modules]);
-      setIsAuthenticated(true);
-    } else {
-      try {
-        window.sessionStorage.removeItem(demoSessionKey);
-      } catch {
-        // The preview can still run when browser storage is disabled.
-      }
-    }
+    setWorkspaceConfig(parseWorkspaceConfiguration(storedConfiguration));
     setWorkspaceConfigReady(true);
-    setAuthReady(true);
+    void fetch("/api/tenant-auth/me", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const sessionBody = (await response.json()) as TenantSession;
+        const session: TenantSession = { ...sessionBody, workspace: parseWorkspaceState(sessionBody.workspace) };
+        setTenantSession(session);
+        setSignedInUsername(session.email);
+        setTenantIndex(0);
+        setModules([...tenants[0]!.modules]);
+        setIsAuthenticated(true);
+      })
+      .finally(() => setAuthReady(true));
   }, []);
 
   useEffect(() => {
@@ -796,16 +954,160 @@ export function WorkspaceApp() {
 
   useEffect(() => {
     if (!authReady) return;
-    if (isAuthenticated && path === "/login" && currentUser)
+    if (isAuthenticated && tenantSession?.mustChangePassword && path !== "/change-password")
+      router.replace("/change-password");
+    else if (
+      isAuthenticated &&
+      !tenantSession?.mustChangePassword &&
+      (path === "/login" || path === "/change-password") &&
+      currentUser
+    )
       router.replace(defaultPathForModules());
-    else if (!isAuthenticated && !isStarterPath) router.replace("/login");
-  }, [authReady, currentUser, isAuthenticated, isStarterPath, modules, path, router]);
+    else if (!isAuthenticated && (path === "/change-password" || !isStarterPath))
+      router.replace("/login");
+  }, [authReady, currentUser, isAuthenticated, isStarterPath, modules, path, router, tenantSession]);
 
   const updateRecords = (transform: (current: DemoRecord[]) => DemoRecord[]) => {
     setRecordsByTenant((current) => ({
       ...current,
       [tenantIndex]: transform(current[tenantIndex] ?? []),
     }));
+  };
+
+  // Leads, payments, tax invoices, credit notes, quotations, proforma invoices, and outreach are
+  // persisted through the tenant API. Other kinds stay browser-memory preview data.
+  const businessDataTenant =
+    isAuthenticated && tenantSession && !tenantSession.mustChangePassword ? tenantSession.slug : null;
+  const [dataSync, setDataSync] = useState<{ state: "loading" | "ready" | "error"; syncedAt: string | null }>({
+    state: "loading",
+    syncedAt: null,
+  });
+  const [dataReload, setDataReload] = useState(0);
+  const [creditNotesError, setCreditNotesError] = useState("");
+  useEffect(() => {
+    if (!businessDataTenant) return;
+    const controller = new AbortController();
+    setDataSync((current) => (current.syncedAt ? current : { state: "loading", syncedAt: null }));
+    void Promise.allSettled([
+      fetchLeadRecords(controller.signal),
+      fetchPaymentRecords(controller.signal),
+      fetchTaxInvoiceRecords(controller.signal),
+      fetchCreditNoteRecords(controller.signal),
+      fetchQuotationRecords(controller.signal),
+      fetchProformaRecords(controller.signal),
+      fetchOutreachRecords(controller.signal),
+      fetchOutreachSettings(controller.signal),
+    ]).then(([leads, payments, invoices, creditNotes, quotations, proformas, outreach, outreachConfig]) => {
+      if (controller.signal.aborted) return;
+      if (outreachConfig.status === "fulfilled") setOutreachSettings(outreachConfig.value);
+      setCreditNotesError(
+        creditNotes.status === "rejected"
+          ? creditNotes.reason instanceof Error && creditNotes.reason.message
+            ? creditNotes.reason.message
+            : "Credit notes could not be loaded."
+          : "",
+      );
+      // A failed read keeps the last rows that were loaded from the database; it never falls back
+      // to sample data.
+      setRecordsByTenant((current) => {
+        const existing = current[0] ?? [];
+        return {
+          ...current,
+          0: [
+            ...(leads.status === "fulfilled"
+              ? leads.value
+              : existing.filter((record) => record.kind === "Lead")),
+            ...(payments.status === "fulfilled"
+              ? payments.value
+              : existing.filter((record) => record.kind === "Payment")),
+            ...(invoices.status === "fulfilled"
+              ? invoices.value
+              : existing.filter((record) => record.kind === "Tax invoice")),
+            ...(creditNotes.status === "fulfilled"
+              ? creditNotes.value
+              : existing.filter((record) => record.kind === "Credit note")),
+            ...(quotations.status === "fulfilled"
+              ? quotations.value
+              : existing.filter((record) => record.kind === "Quotation")),
+            ...(proformas.status === "fulfilled"
+              ? proformas.value
+              : existing.filter((record) => record.kind === "Proforma invoice")),
+            ...(outreach.status === "fulfilled"
+              ? outreach.value
+              : existing.filter((record) => record.kind === "Introduction")),
+            ...existing.filter(
+              (record) =>
+                record.kind !== "Lead" &&
+                record.kind !== "Payment" &&
+                record.kind !== "Tax invoice" &&
+                record.kind !== "Credit note" &&
+                record.kind !== "Quotation" &&
+                record.kind !== "Proforma invoice" &&
+                record.kind !== "Introduction",
+            ),
+          ],
+        };
+      });
+      setDashboardRevision((value) => value + 1);
+      const failed = [leads, payments, invoices, creditNotes, quotations, proformas, outreach, outreachConfig].some(
+        (result) =>
+          result.status === "rejected" &&
+          !(result.reason instanceof TenantApiError && result.reason.status === 403),
+      );
+      setDataSync((current) =>
+        failed
+          ? { state: "error", syncedAt: current.syncedAt }
+          : { state: "ready", syncedAt: new Date().toISOString() },
+      );
+    });
+    return () => controller.abort();
+  }, [businessDataTenant, dataReload]);
+  // Leads, tax invoices, and payments can change outside this page (for example a payment
+  // marked Received changes an invoice's payment status), so re-read them when opening these areas.
+  const inLeadsSection =
+    path.startsWith("/leads") ||
+    path.startsWith("/sales-documents/tax-invoices") ||
+    path.startsWith("/sales-documents/credit-notes") ||
+    path.startsWith("/finance");
+  const leadsSectionSeen = useRef(false);
+  useEffect(() => {
+    // Pick up changes made elsewhere each time the Leads section is opened.
+    if (!leadsSectionSeen.current) {
+      leadsSectionSeen.current = true;
+      return;
+    }
+    if (inLeadsSection) setDataReload((value) => value + 1);
+  }, [inLeadsSection]);
+
+  const notifyFailure = (error: unknown, fallback: string) =>
+    notify(error instanceof Error && error.message ? error.message : fallback);
+
+  // A saved outreach is added to the loaded records, or replaces the copy already there.
+  const applyOutreachRecord = (saved: DemoRecord) => {
+    updateRecords((current) =>
+      current.some((item) => item.id === saved.id)
+        ? current.map((item) => (item.id === saved.id ? saved : item))
+        : [saved, ...current],
+    );
+    setSelectedRecord((current) => (current?.id === saved.id ? saved : current));
+    setDashboardRevision((value) => value + 1);
+  };
+
+  const applyServerRecord = (updated: DemoRecord) => {
+    updateRecords((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+    setSelectedRecord((current) => (current?.id === updated.id ? updated : current));
+    setDashboardRevision((value) => value + 1);
+  };
+
+  const updateLeadOnServer = async (record: DemoRecord, patch: Parameters<typeof updateLeadRecord>[1], success: string) => {
+    try {
+      applyServerRecord(await updateLeadRecord(record.id, patch));
+      notify(success);
+      return true;
+    } catch (error) {
+      notifyFailure(error, "The lead could not be saved.");
+      return false;
+    }
   };
 
   const openCreate = (kind = "Lead") => {
@@ -818,6 +1120,7 @@ export function WorkspaceApp() {
       return;
     }
     if (kind === "Proforma invoice") {
+      setProformaPrefill(null);
       setProformaFormOpen(true);
       return;
     }
@@ -851,34 +1154,6 @@ export function WorkspaceApp() {
 
   const exportCsv = (rows: DemoRecord[]) => {
     const escape = (value: unknown) => `"${String(value ?? "").replaceAll('"', '""')}"`;
-    if (rows.length > 0 && rows.every((row) => row.kind === "E-Waybill")) {
-      const field = (record: DemoRecord, label: string) =>
-        record.invoiceDetails
-          ?.flatMap((section) => section.fields)
-          .find((item) => item.label === label)?.value ?? "";
-      const csv = [
-        ["E-Waybill no.", "Tax invoice", "Customer", "Copies", "Notes", "Saved by", "Created"],
-        ...rows.map((row) => [
-          row.id,
-          field(row, "Linked tax invoice"),
-          row.name,
-          field(row, "Attached copies"),
-          field(row, "Notes"),
-          row.owner,
-          row.createdAt,
-        ]),
-      ]
-        .map((line) => line.map(escape).join(","))
-        .join("\r\n");
-      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = "crms-demo-e-waybills.csv";
-      anchor.click();
-      URL.revokeObjectURL(url);
-      notify("Demo E-Waybills exported as CSV");
-      return;
-    }
     if (rows.length > 0 && rows.every((row) => row.kind === "Lead")) {
       const headers = [
         "Lead ID",
@@ -894,8 +1169,10 @@ export function WorkspaceApp() {
         "WhatsApp status",
         "Country ISO",
         "Origin",
+        "Lead type",
         "Assigned to",
         "Status",
+        "Estimated value",
       ];
       const csv = [
         headers.map(escape).join(","),
@@ -915,8 +1192,10 @@ export function WorkspaceApp() {
             lead?.whatsappStatus,
             lead?.countryIso,
             lead?.origin,
+            leadDirectionValue(lead?.leadDirection),
             row.owner,
             row.status,
+            row.amount.toFixed(2),
           ]
             .map(escape)
             .join(",");
@@ -925,10 +1204,10 @@ export function WorkspaceApp() {
       const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
       const anchor = document.createElement("a");
       anchor.href = url;
-      anchor.download = "crms-demo-leads.csv";
+      anchor.download = `leads-${localCalendarDate(new Date())}.csv`;
       anchor.click();
       URL.revokeObjectURL(url);
-      notify("Demo leads exported as CSV");
+      notify(`${rows.length} ${rows.length === 1 ? "lead" : "leads"} exported as CSV`);
       return;
     }
     const csv = [
@@ -948,42 +1227,63 @@ export function WorkspaceApp() {
     notify("Demo records exported as CSV");
   };
 
-  const handleCreate = (event: FormEvent<HTMLFormElement>) => {
+  const readLeadForm = (data: FormData) => ({
+    firstName: String(data.get("firstName") ?? "").trim(),
+    lastName: String(data.get("lastName") ?? "").trim(),
+    email: String(data.get("email") ?? "").trim(),
+    phone: String(data.get("phone") ?? "").trim(),
+    purpose: String(data.get("purpose") ?? "").trim(),
+    requestFor: String(data.get("requestFor") ?? "").trim(),
+    organization: String(data.get("organization") ?? "").trim(),
+    address: String(data.get("address") ?? "").trim(),
+    countryIso: String(data.get("countryIso") ?? "IN").trim().toUpperCase(),
+    origin: String(data.get("origin") ?? "Manual entry"),
+    leadDirection: String(data.get("leadDirection") ?? ""),
+  });
+
+  const handleCreate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (saving) return;
     const data = new FormData(event.currentTarget);
-    const firstName = String(data.get("firstName") ?? "").trim();
-    const lastName = String(data.get("lastName") ?? "").trim();
-    const name =
-      selectedKind === "Lead"
-        ? `${firstName} ${lastName}`.trim()
-        : String(data.get("name") ?? "").trim();
+    if (selectedKind === "Lead" || selectedKind === "Payment") {
+      setSaving(true);
+      try {
+        const amount = String(data.get("amount") ?? "").trim();
+        const record =
+          selectedKind === "Lead"
+            ? await createLeadRecord({ ...readLeadForm(data), amount })
+            : await createPaymentRecord({
+                name: String(data.get("name") ?? "").trim(),
+                detail: String(data.get("detail") ?? "").trim(),
+                amount,
+                // A linked invoice decides the lead, so the lead select only applies without one.
+                ...(data.get("taxInvoiceId")
+                  ? { taxInvoiceCode: String(data.get("taxInvoiceId")) }
+                  : data.get("leadId")
+                    ? { leadCode: String(data.get("leadId")) }
+                    : {}),
+              });
+        updateRecords((current) => [record, ...current]);
+        if (record.taxInvoiceId) setDataReload((value) => value + 1);
+        setDashboardRevision((value) => value + 1);
+        setDialog(null);
+        setSearch("");
+        if (selectedKind === "Lead") setFilter("All statuses");
+        notify(`${selectedKind} saved to your workspace`);
+      } catch (error) {
+        notifyFailure(error, `The ${selectedKind.toLowerCase()} could not be saved.`);
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+    const name = String(data.get("name") ?? "").trim();
     if (!name) return;
-    const leadDetails =
-      selectedKind === "Lead"
-        ? {
-            firstName,
-            lastName,
-            email: String(data.get("email") ?? "").trim(),
-            phone: String(data.get("phone") ?? "").trim(),
-            purpose: String(data.get("purpose") ?? "").trim(),
-            requestFor: String(data.get("requestFor") ?? "").trim(),
-            organization: String(data.get("organization") ?? "").trim(),
-            address: String(data.get("address") ?? "").trim(),
-            createdAt: new Date().toISOString(),
-            whatsappStatus: "Not sent",
-            countryIso: String(data.get("countryIso") ?? "IN")
-              .trim()
-              .toUpperCase(),
-            origin: String(data.get("origin") ?? "Manual entry"),
-          }
-        : undefined;
     const record: DemoRecord = {
-      id: `${selectedKind === "Lead" ? "LD" : selectedKind.slice(0, 2).toUpperCase()}-${String(Date.now()).slice(-6)}`,
-      name: leadDetails?.organization || name,
-      detail: leadDetails
-        ? [leadDetails.purpose, leadDetails.requestFor].filter(Boolean).join(" · ") || "New inquiry"
-        : String(data.get("detail") ?? "Demo workspace record"),
-      status: selectedKind === "Lead" ? "Pending" : "Draft",
+      id: `${selectedKind.slice(0, 2).toUpperCase()}-${String(Date.now()).slice(-6)}`,
+      name,
+      detail: String(data.get("detail") ?? "Demo workspace record"),
+      status: "Draft",
       owner: currentUser?.name ?? "Workspace user",
       ...(currentUser ? { ownerId: currentUser.id } : {}),
       amount: Number(data.get("amount") ?? 0) || 0,
@@ -991,56 +1291,90 @@ export function WorkspaceApp() {
       kind: selectedKind,
       createdAt: new Date().toISOString(),
       ...(data.get("leadId") ? { leadId: String(data.get("leadId")) } : {}),
-      ...(leadDetails ? { leadDetails } : {}),
     };
     updateRecords((current) => [record, ...current]);
     setDialog(null);
     setSearch("");
-    if (selectedKind === "Lead") setFilter("All statuses");
     notify(`${selectedKind} added to this demo view`);
   };
 
-  const handleUpdateLead = (event: FormEvent<HTMLFormElement>) => {
+  const handleUpdateLead = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!selectedRecord) return;
+    if (!selectedRecord || saving) return;
     const data = new FormData(event.currentTarget);
-    const lead = selectedRecord.leadDetails;
-    const firstName = String(data.get("firstName") ?? "").trim();
-    const lastName = String(data.get("lastName") ?? "").trim();
-    const leadDetails = {
-      firstName,
-      lastName,
-      email: String(data.get("email") ?? "").trim(),
-      phone: String(data.get("phone") ?? "").trim(),
-      purpose: String(data.get("purpose") ?? "").trim(),
-      requestFor: String(data.get("requestFor") ?? "").trim(),
-      organization: String(data.get("organization") ?? "").trim(),
-      address: String(data.get("address") ?? "").trim(),
-      createdAt: lead?.createdAt ?? new Date().toISOString(),
-      whatsappStatus: lead?.whatsappStatus ?? "Not sent",
-      countryIso: String(data.get("countryIso") ?? "IN")
-        .trim()
-        .toUpperCase(),
-      origin: String(data.get("origin") ?? "Manual entry"),
-    };
-    const updated: DemoRecord = {
-      ...selectedRecord,
-      name: leadDetails.organization || `${firstName} ${lastName}`.trim(),
-      detail:
-        [leadDetails.purpose, leadDetails.requestFor].filter(Boolean).join(" · ") || "Lead inquiry",
-      owner: selectedRecord.owner,
-      updated: "Just now",
-      leadDetails,
-    };
-    updateRecords((current) =>
-      current.map((record) => (record.id === updated.id ? updated : record)),
+    setSaving(true);
+    const saved = await updateLeadOnServer(
+      selectedRecord,
+      { ...readLeadForm(data), amount: String(data.get("amount") ?? "").trim() },
+      "Lead updated",
     );
-    setDialog(null);
-    notify("Lead updated in this demo view");
+    setSaving(false);
+    if (saved) setDialog(null);
   };
 
   const changeRecordStatus = (record: DemoRecord, status: string) => {
     if (record.kind === "Tax invoice") return;
+    if (record.kind === "Lead") {
+      void updateLeadOnServer(record, { status }, "Lead status updated");
+      return;
+    }
+    if (record.kind === "Quotation") {
+      if (status !== "Sent" && status !== "Accepted" && status !== "Rejected") return;
+      void (async () => {
+        try {
+          if (status === "Sent") {
+            await deliverQuotationPdf(record, {
+              name: organization.name || appearance.workspaceDisplayName,
+              email: organization.email,
+            });
+          }
+          const updated = await moveQuotation(record.id, status);
+          applyServerRecord(updated);
+          setQuotationSection(status === "Sent" ? "issued" : quotationSection);
+          setDataReload((value) => value + 1);
+          notify(
+            status === "Sent"
+              ? `Quotation ${updated.id} sent to ${updated.quotation?.email || "the customer"}`
+              : `Quotation ${updated.id} ${status === "Accepted" ? "accepted" : "denied"}`,
+          );
+        } catch (error) {
+          notifyFailure(error, "The quotation status could not be saved.");
+        }
+      })();
+      return;
+    }
+    if (record.kind === "Proforma invoice") {
+      if (status !== "Issued" && status !== "Cancelled") return;
+      void moveProforma(record.id, status)
+        .then((updated) => {
+          applyServerRecord(updated);
+          setDataReload((value) => value + 1);
+          notify(`Proforma invoice ${updated.id} ${status === "Issued" ? "issued" : "cancelled"}`);
+        })
+        .catch((error: unknown) => notifyFailure(error, "The proforma invoice status could not be saved."));
+      return;
+    }
+    if (record.kind === "Introduction") {
+      if (status !== "Sent") return;
+      void markOutreachSent(record.id)
+        .then((updated) => {
+          applyServerRecord(updated);
+          setDataReload((value) => value + 1);
+          notify(`Sales outreach ${updated.id} marked as sent`);
+        })
+        .catch((error: unknown) => notifyFailure(error, "The outreach status could not be saved."));
+      return;
+    }
+    if (record.kind === "Payment") {
+      void updatePaymentStatus(record.id, status)
+        .then((updated) => {
+          applyServerRecord(updated);
+          if (updated.taxInvoiceId) setDataReload((value) => value + 1);
+          notify("Payment status updated");
+        })
+        .catch((error: unknown) => notifyFailure(error, "The payment could not be saved."));
+      return;
+    }
     updateRecords((current) =>
       current.map((item) =>
         item.id === record.id ? { ...item, status, updated: "Just now" } : item,
@@ -1065,36 +1399,35 @@ export function WorkspaceApp() {
   };
 
   const setLeadRecycled = (record: DemoRecord, deleted: boolean) => {
-    updateRecords((current) =>
-      current.map((item) =>
-        item.id === record.id && item.kind === "Lead"
-          ? {
-              ...item,
-              deleted,
-              status:
-                !deleted && ["Archived", "Deleted"].includes(item.status) ? "Pending" : item.status,
-              updated: "Just now",
-            }
-          : item,
-      ),
-    );
-    setPage(0);
-    setFilter("All statuses");
-    notify(deleted ? "Lead moved to Recycle bin" : "Lead restored");
+    if (record.kind !== "Lead") return;
+    const restoredStatus = !deleted && ["Archived", "Deleted"].includes(record.status) ? "Pending" : null;
+    void updateLeadOnServer(
+      record,
+      { deleted, ...(restoredStatus ? { status: restoredStatus } : {}) },
+      deleted ? "Lead moved to Recycle bin" : "Lead restored",
+    ).then((saved) => {
+      if (!saved) return;
+      setPage(0);
+      setFilter("All statuses");
+    });
   };
 
-  if ((!authReady && !isStarterPath) || (path === "/login" && !workspaceConfigReady)) {
+  if ((!authReady && (!isStarterPath || path === "/change-password")) || (path === "/login" && !workspaceConfigReady)) {
     return (
       <main className="auth-check-screen" role="status">
-        Checking demo access…
+        Checking access…
       </main>
     );
+  }
+
+  if (isAuthenticated && tenantSession?.workspace?.access === "blocked") {
+    return <BlockedWorkspace state={tenantSession.workspace} onLogOut={logOut} />;
   }
 
   if (isStarterPath || (authReady && !isAuthenticated)) {
     return (
       <EntryExperience
-        path={!isAuthenticated && !isStarterPath ? "/login" : path}
+        path={!isAuthenticated && (!isStarterPath || path === "/change-password") ? "/login" : path}
         step={onboardingStep}
         setStep={setOnboardingStep}
         done={onboardingDone}
@@ -1102,7 +1435,8 @@ export function WorkspaceApp() {
         draft={onboardingDraft}
         setDraft={setOnboardingDraft}
         onNavigate={navigate}
-        onAuthenticate={authenticateDemoUser}
+        onAuthenticate={authenticateTenant}
+        onChangePassword={completePasswordChange}
       />
     );
   }
@@ -1129,7 +1463,6 @@ export function WorkspaceApp() {
   const pageDefinition = pageDefinitions[path];
   const isDashboard = path === "/dashboard";
   const tourPage = isDashboard ? "dashboard" : path === "/leads" ? "leads" : path === "/lead-journey" ? "journey" : path === "/sales-documents/introductions" ? outreachFormOpen ? "outreach-form" : "outreach" : path === "/sales-documents/quotations" ? quotationFormOpen ? "quotation-form" : "quotation" : path === "/sales-documents/proforma-invoices" ? proformaFormOpen ? "proforma-form" : "proforma" : path === "/sales-documents/tax-invoices/generate" || (path === "/sales-documents/tax-invoices" && invoiceFormOpen) ? "tax-form" : path === "/sales-documents/tax-invoices" ? "tax" : path === "/operations/e-invoice" ? "einvoice" : path === "/operations/e-invoice/generate" ? "einvoice-form" : path === "/operations/e-waybill" ? "ewaybill" : path === "/operations/e-waybill/generate" ? "ewaybill-form" : path === "/operations/delivery-challans" ? "challan" : path === "/operations/order-tracking" ? orderFormOpen ? "order-form" : "order" : "general";
-  const isGlobalSearch = path === "/global-search";
   const isSettingsRoot = path === "/settings";
   const settingKey = settingKeyFromPath(path);
   const setting =
@@ -1193,7 +1526,7 @@ export function WorkspaceApp() {
             )}
             <span>
               <strong title={appearance.workspaceDisplayName}>{appearance.workspaceDisplayName}</strong>
-              <small>{tenant.plan} plan · Demo</small>
+              <small>{tenant.plan} plan</small>
             </span>
           </Link>
           <button className="sidebar-toggle" type="button" aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} aria-controls="workspace-sidebar" aria-expanded={!sidebarCollapsed} onClick={() => setSidebarCollapsed(!sidebarCollapsed)}>
@@ -1310,7 +1643,7 @@ export function WorkspaceApp() {
                 ↗
               </button>
             </div>
-            <div className="sidebar-footnote">Preview only · demo records reset on refresh</div>
+            <div className="sidebar-footnote">Saved records stay available after refresh</div>
           </div>
         </aside>
 
@@ -1339,50 +1672,12 @@ export function WorkspaceApp() {
             </div>
             <div className="topbar-actions">
               <button type="button" className="workspace-tour-help" onClick={() => setTourReplay((value) => value + 1)}>Take a tour</button>
-              {effectiveModules.includes("reports") && (
-                <div className="global-search-wrap">
-                  <label className="global-search" onClick={() => setSearchOpen(true)}>
-                    <span aria-hidden="true">⌕</span>
-                    <input
-                      ref={searchInputRef}
-                      value={search}
-                      onChange={(event) => {
-                        setSearch(event.target.value);
-                        setSearchOpen(true);
-                      }}
-                      onFocus={() => setSearchOpen(true)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Escape") {
-                          setSearchOpen(false);
-                          setSearch("");
-                        }
-                      }}
-                      placeholder="Search workspace"
-                      aria-label="Search workspace"
-                    />
-                    <kbd>⌘ K</kbd>
-                  </label>
-                  {searchOpen && search.trim() && (
-                    <div className="search-results" role="listbox" aria-label="Search results">
-                      {searchableRecords.length ? (
-                        searchableRecords.map((record) => (
-                          <button key={record.id} onClick={() => openRecord(record)}>
-                            <span className="search-result-icon">{record.kind.slice(0, 1)}</span>
-                            <span>
-                              <strong>{record.name}</strong>
-                              <small>
-                                {record.id} · {record.kind}
-                              </small>
-                            </span>
-                          </button>
-                        ))
-                      ) : (
-                        <p>No matching demo records.</p>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
+              <WorkspaceSearch
+                inputRef={searchInputRef}
+                open={searchOpen}
+                onOpenChange={setSearchOpen}
+                onNavigate={navigate}
+              />
               {effectiveModules.includes("leads") && (
                 <div className="popover-anchor">
                   <button
@@ -1465,16 +1760,7 @@ export function WorkspaceApp() {
               if (searchOpen) setSearchOpen(false);
             }}
           >
-            <div className="preview-banner">
-              <span className="preview-indicator" /> <strong>DEMO WORKSPACE</strong>
-              <span>
-                Demo records reset on refresh; user access and appearance settings sync across this
-                browser&apos;s tabs.
-              </span>
-              <button onClick={() => navigate("/onboarding")}>
-                View setup preview <span aria-hidden="true">→</span>
-              </button>
-            </div>
+            {tenantSession?.workspace ? <SubscriptionNotices state={tenantSession.workspace} /> : null}
             {path === "/settings/profile" ? (
               <ProfilePage
                 user={currentUser}
@@ -1502,145 +1788,270 @@ export function WorkspaceApp() {
                   leads={activeRecords.filter((item) => item.kind === "Lead")}
                   stamps={stampsByTenant[tenantIndex] ?? []}
                   currency={tenantConfiguration.currency}
-                  onCancel={() => setQuotationFormOpen(false)}
-                  onSave={(record) => {
-                    if (records.some((item) => item.id === record.id)) {
-                      notify("A record with that quotation number already exists");
+                  {...(quotationDraft ? { editing: quotationDraft } : {})}
+                  onCancel={() => {
+                    setQuotationFormOpen(false);
+                    setQuotationDraft(null);
+                  }}
+                  onSave={async (record) => {
+                    const built = buildQuotationRequest(record);
+                    if ("error" in built) {
+                      notify(built.error);
                       return;
                     }
-                    updateRecords((current) => [
-                      {
-                        ...record,
-                        owner: currentUser?.name ?? "Workspace user",
-                        ...(currentUser ? { ownerId: currentUser.id } : {}),
-                      },
-                      ...current,
-                    ]);
-                    setQuotationFormOpen(false);
-                    notify("Quotation draft saved in this demo view");
+                    try {
+                      const saved = await saveQuotationDraft(quotationDraft?.id, built.request);
+                      updateRecords((current) => [saved, ...current.filter((item) => item.id !== saved.id)]);
+                      setQuotationFormOpen(false);
+                      setQuotationDraft(null);
+                      setQuotationSection("drafts");
+                      setDataReload((value) => value + 1);
+                      setProformaPromptCode(saved.id);
+                      setProformaPromptError("");
+                      setProformaPromptOpen(true);
+                      notify(`Quotation ${saved.id} saved as a draft`);
+                    } catch (error) {
+                      notifyFailure(error, "The quotation could not be saved.");
+                    }
+                  }}
+                  onSend={async (record) => {
+                    const built = buildQuotationRequest(record);
+                    if ("error" in built) {
+                      notify(built.error);
+                      return;
+                    }
+                    try {
+                      const saved = await saveQuotationDraft(quotationDraft?.id, built.request);
+                      await deliverQuotationPdf(saved, {
+                        name: organization.name || appearance.workspaceDisplayName,
+                        email: organization.email,
+                      });
+                      const sent = await moveQuotation(saved.id, "Sent");
+                      updateRecords((current) => [sent, ...current.filter((item) => item.id !== sent.id)]);
+                      setQuotationFormOpen(false);
+                      setQuotationDraft(null);
+                      setQuotationSection("issued");
+                      setDataReload((value) => value + 1);
+                      setProformaPromptCode(sent.id);
+                      setProformaPromptError("");
+                      setProformaPromptOpen(true);
+                      notify(`Quotation ${sent.id} sent to ${sent.quotation?.email || "the customer"}`);
+                    } catch (error) {
+                      notifyFailure(error, "The quotation could not be sent.");
+                    }
                   }}
                 />
               ) : (
+                <>
                 <QuotationsList
-                  records={activeRecords}
-                  onCreate={() => setQuotationFormOpen(true)}
+                  reloadKey={dataReload}
+                  section={quotationSection}
+                  onSectionChange={setQuotationSection}
+                  onCreate={() => {
+                    setQuotationDraft(null);
+                    setQuotationFormOpen(true);
+                  }}
                   onOpen={openRecord}
+                  onEdit={(record) => {
+                    setQuotationDraft(record);
+                    setQuotationFormOpen(true);
+                  }}
+                  onDelete={(record) => {
+                    if (!window.confirm(`Delete draft ${record.id}? This cannot be undone.`)) return;
+                    void removeQuotationDraft(record.id)
+                      .then(() => {
+                        updateRecords((current) => current.filter((item) => item.id !== record.id));
+                        setDataReload((value) => value + 1);
+                        notify(`Draft ${record.id} deleted`);
+                      })
+                      .catch((error: unknown) => notifyFailure(error, "The draft could not be deleted."));
+                  }}
+                  onSend={async (record) => {
+                    try {
+                      await deliverQuotationPdf(record, {
+                        name: organization.name || appearance.workspaceDisplayName,
+                        email: organization.email,
+                      });
+                      const sent = await moveQuotation(record.id, "Sent");
+                      updateRecords((current) => [sent, ...current.filter((item) => item.id !== sent.id)]);
+                      setQuotationSection("issued");
+                      setDataReload((value) => value + 1);
+                      notify(`Quotation ${sent.id} sent to ${sent.quotation?.email || "the customer"}`);
+                    } catch (error) {
+                      notifyFailure(error, "The quotation could not be sent.");
+                    }
+                  }}
+                  onAccept={(record) => changeRecordStatus(record, "Accepted")}
+                  onDeny={(record) => changeRecordStatus(record, "Rejected")}
+                  onCreateOrder={(record) => navigate(`/operations/order-tracking?quotation=${encodeURIComponent(record.id)}`)}
+                  onAskProforma={() => {
+                    const quotations = activeRecords.filter(
+                      (item) => item.kind === "Quotation" && item.status !== "Denied" && item.status !== "Rejected" && item.leadId,
+                    );
+                    if (quotations.length === 0) {
+                      notify("Create a quotation with a lead before creating a proforma invoice.");
+                      return;
+                    }
+                    setProformaPromptCode((current) =>
+                      quotations.some((item) => item.id === current) ? current : quotations[0]!.id,
+                    );
+                    setProformaPromptError("");
+                    setProformaPromptOpen(true);
+                  }}
                 />
+                {proformaPromptOpen && (
+                  <ProformaDecisionDialog
+                    quotations={activeRecords.filter(
+                      (item) =>
+                        item.kind === "Quotation" &&
+                        item.status !== "Rejected" &&
+                        item.status !== "Denied" &&
+                        item.leadId,
+                    )}
+                    selectedCode={proformaPromptCode}
+                    busy={proformaPromptBusy}
+                    error={proformaPromptError}
+                    onSelect={setProformaPromptCode}
+                    onClose={() => {
+                      if (!proformaPromptBusy) setProformaPromptOpen(false);
+                    }}
+                    onDecision={(decision) => {
+                      const quotation = activeRecords.find(
+                        (item) => item.kind === "Quotation" && item.id === proformaPromptCode,
+                      );
+                      if (!quotation) {
+                        setProformaPromptError("Choose a quotation first.");
+                        return;
+                      }
+                      setProformaPromptBusy(true);
+                      setProformaPromptError("");
+                      void saveProformaDecision(quotation.id, decision)
+                        .then((recorded) => {
+                          setProformaPromptOpen(false);
+                          switch (decision) {
+                            case "no":
+                              notify(`Proforma decision for ${quotation.id} recorded as No`);
+                              return;
+                            case "yes":
+                              if (!recorded.leadCode) {
+                                notify("This quotation has no lead, so a proforma invoice cannot be created.");
+                                return;
+                              }
+                              setProformaPrefill({ leadId: recorded.leadCode, quotationId: recorded.quotationCode });
+                              setProformaFormOpen(true);
+                              navigate(
+                                `/sales-documents/proforma-invoices?lead=${encodeURIComponent(recorded.leadCode)}&quotation=${encodeURIComponent(recorded.quotationCode)}`,
+                              );
+                              notify(`Proforma decision for ${quotation.id} recorded as Yes`);
+                              return;
+                            default: {
+                              const exhaustive: never = decision;
+                              return exhaustive;
+                            }
+                          }
+                        })
+                        .catch((error: unknown) => {
+                          setProformaPromptError(
+                            error instanceof Error ? error.message : "The proforma decision could not be saved.",
+                          );
+                        })
+                        .finally(() => setProformaPromptBusy(false));
+                    }}
+                  />
+                )}
+                </>
               )
-            ) : proformaFormOpen && path === "/sales-documents/proforma-invoices" ? (
+            ) : path === "/sales-documents/proforma-invoices" ? (
+              proformaFormOpen ? (
               <QuotationForm
                 proforma
                 leads={activeRecords.filter((item) => item.kind === "Lead")}
-                quotations={activeRecords.filter((item) => item.kind === "Quotation")}
+                quotations={activeRecords.filter(
+                  (item) => item.kind === "Quotation" && item.status !== "Rejected" && item.leadId,
+                )}
+                initialLeadId={proformaPrefill?.leadId ?? ""}
+                initialQuotationId={proformaPrefill?.quotationId ?? ""}
                 stamps={stampsByTenant[tenantIndex] ?? []}
                 currency={tenantConfiguration.currency}
-                onCancel={() => setProformaFormOpen(false)}
-                onSave={(record) => {
-                  if (records.some((item) => item.id === record.id)) {
-                    notify("A record with that invoice number already exists");
+                onCancel={() => {
+                  setProformaFormOpen(false);
+                  setProformaPrefill(null);
+                }}
+                onSave={async (record) => {
+                  const built = buildProformaRequest(record);
+                  if ("error" in built) {
+                    notify(built.error);
                     return;
                   }
-                  updateRecords((current) => [
-                    {
-                      ...record,
-                      owner: currentUser?.name ?? "Workspace user",
-                      ...(currentUser ? { ownerId: currentUser.id } : {}),
-                    },
-                    ...current,
-                  ]);
-                  setProformaFormOpen(false);
-                  notify("Proforma invoice draft saved in this demo view");
+                  try {
+                    const saved = await saveProforma(built.request);
+                    updateRecords((current) => [saved, ...current.filter((item) => item.id !== saved.id)]);
+                    setProformaFormOpen(false);
+                    setProformaPrefill(null);
+                    setDataReload((value) => value + 1);
+                    notify(`Proforma invoice ${saved.id} saved`);
+                  } catch (error) {
+                    notifyFailure(error, "The proforma invoice could not be saved.");
+                  }
                 }}
               />
+              ) : (
+                <ProformaList
+                  reloadKey={dataReload}
+                  onCreate={() => {
+                    setProformaPrefill(null);
+                    setProformaFormOpen(true);
+                  }}
+                  onOpen={openRecord}
+                />
+              )
             ) : (invoiceFormOpen && path === "/sales-documents/tax-invoices") ||
               path === "/sales-documents/tax-invoices/generate" ? (
-              <TaxInvoiceForm
-                stamps={stampsByTenant[tenantIndex] ?? []}
-                leads={activeRecords.filter((item) => item.kind === "Lead")}
-                sources={activeRecords.filter((item) =>
-                  ["Quotation", "Proforma invoice"].includes(item.kind),
-                )}
+              <OrderInvoiceGenerate
                 onCancel={() => {
                   setInvoiceFormOpen(false);
                   if (path.endsWith("/generate")) navigate("/sales-documents/tax-invoices");
                 }}
-                onSave={(record) => {
-                  if (records.some((item) => item.id === record.id)) {
-                    notify("A record with that invoice number already exists");
-                    return;
-                  }
-                  updateRecords((current) => [record, ...current]);
-                  setInvoiceFormOpen(false);
-                  if (path.endsWith("/generate")) navigate("/sales-documents/tax-invoices");
-                  notify("Tax invoice draft added to this demo view");
+                onGenerated={(order) => {
+                  setDataReload((value) => value + 1);
+                  notify(
+                    order.taxInvoice
+                      ? `Tax invoice ${order.taxInvoice.code} generated for ${order.code}`
+                      : `Invoice generated for ${order.code}`,
+                  );
                 }}
               />
             ) : path === "/operations/delivery-challans" ? (
               <DeliveryChallanPage
-                invoices={activeRecords.filter((record) => record.kind === "Tax invoice")}
-                records={activeRecords}
+                leads={activeRecords.filter((record) => record.kind === "Lead")}
                 companyName={appearance.workspaceDisplayName}
-                owner={currentUser?.name ?? "Workspace user"}
                 stamps={stampsByTenant[tenantIndex] ?? []}
-                onSave={(record) => {
-                  if (
-                    records.some(
-                      (item) =>
-                        item.kind === "Delivery challan" &&
-                        item.id.trim().toLowerCase() === record.id.trim().toLowerCase(),
-                    )
-                  ) {
-                    notify("A challan with that number already exists");
-                    return false;
-                  }
-                  updateRecords((current) => [record, ...current]);
-                  notify("Challan saved in this demo workspace");
-                  return true;
-                }}
+                onNotify={notify}
               />
             ) : path === "/operations/e-invoice/generate" ? (
-              <EInvoiceForm
-                documentKind="E-Invoice"
-                invoices={activeRecords.filter(
-                  (record) => record.kind === "Tax invoice" && record.status === "Issued",
-                )}
-                owner={currentUser?.name ?? "Workspace user"}
-                {...(currentUser ? { ownerId: currentUser.id } : {})}
-                onCancel={() => navigate("/operations/e-invoice")}
-                onSave={(record) => {
-                  if (records.some((item) => item.id === record.id)) {
-                    notify("An E-Invoice record with that ID already exists");
-                    return;
-                  }
-                  updateRecords((current) => [record, ...current]);
+              <EInvoiceGenerate
+                onDone={(created) => {
+                  setDataReload((value) => value + 1);
                   navigate("/operations/e-invoice");
-                  notify("E-Invoice record saved in this demo view");
+                  notify(`E-invoice ${created.code} registered for ${created.taxInvoice.code}`);
                 }}
               />
+            ) : path === "/operations/e-invoice" ? (
+              <EInvoicesPage onNotify={notify} />
             ) : path === "/operations/e-waybill/generate" ? (
-              <EInvoiceForm
-                documentKind="E-Waybill"
-                invoices={activeRecords.filter(
-                  (record) => record.kind === "Tax invoice" && record.status === "Issued",
-                )}
-                owner={currentUser?.name ?? "Workspace user"}
-                {...(currentUser ? { ownerId: currentUser.id } : {})}
-                onCancel={() => navigate("/operations/e-waybill")}
-                onSave={(record) => {
-                  if (records.some((item) => item.id === record.id)) {
-                    notify("An E-Waybill record with that ID already exists");
-                    return;
-                  }
-                  updateRecords((current) => [record, ...current]);
+              <EWaybillGenerate
+                onDone={(created) => {
+                  setDataReload((value) => value + 1);
                   navigate("/operations/e-waybill");
-                  notify("E-Waybill record saved in this demo view");
+                  notify(`E-way bill ${created.code} saved for ${created.taxInvoice.code}`);
                 }}
               />
+            ) : path === "/operations/e-waybill" ? (
+              <EWaybillsPage onNotify={notify} />
             ) : isDashboard ? (
               <Dashboard
-                records={activeRecords}
+                refreshKey={dashboardRevision}
                 userName={currentUser?.name ?? "Workspace user"}
-                userId={currentUser?.id ?? ""}
                 isAdmin={role === "Company admin"}
                 canLeads={effectiveModules.includes("leads")}
                 canReports={effectiveModules.includes("reports")}
@@ -1654,24 +2065,17 @@ export function WorkspaceApp() {
                 <PageHeading
                   eyebrow="LEADS"
                   title="Leads journey"
-                  description="Follow the linked records and activity for each lead."
+                  description="Select a lead to see its full journey: outreach, quotations, invoices, payments and dispatch documents in order."
                 />
-                <LinkedRecordChain
+                <LeadJourneyPage
                   records={activeRecords}
+                  refreshKey={dataReload}
                   onOpen={openRecord}
-                  onArchive={(lead) =>
-                    updateRecords((current) =>
-                      current.map((item) =>
-                        item.id === lead.id
-                          ? { ...item, journeyArchivedAt: new Date().toISOString() }
-                          : item,
-                      ),
-                    )
-                  }
+                  onArchive={(lead) => {
+                    void updateLeadOnServer(lead, { journeyArchived: true }, "Lead journey archived");
+                  }}
                 />
               </>
-            ) : isGlobalSearch ? (
-              <GlobalSearchPage records={activeRecords} onOpen={openRecord} />
             ) : isSettings || isSettingsRoot ? (
               <SettingsPage
                 setting={setting}
@@ -1688,25 +2092,16 @@ export function WorkspaceApp() {
                 onResetAppearance={resetTenantAppearance}
                 currency={tenantConfiguration.currency}
                 setCurrency={updateTenantCurrency}
-                orderTrackingWorkflow={tenantConfiguration.orderTrackingWorkflow}
-                orderTrackingTemplate={tenantConfiguration.orderTrackingTemplate}
                 moduleAccessManagedByPlatform={Boolean(tenantModuleAssignment)}
                 canConfigureOrderTrackingWorkflow={
                   role === "Company admin" && tenant.modules.includes("operations")
                 }
-                onSaveOrderTrackingWorkflow={saveOrderTrackingWorkflow}
                 saved={savedSettings}
                 setSaved={setSavedSettings}
                 notify={notify}
               />
-            ) : path === "/reports/leads" || path === "/reports/sales" ? (
-              <AnalysisReport key={`${path}:${tenantConfiguration.currency}`} type={path.endsWith("leads") ? "leads" : "sales"} records={activeRecords} currency={tenantConfiguration.currency} onExport={exportCsv} onOpen={openRecord} />
-            ) : path === "/reports/payments" ? (
-              <PaymentReport workspaceReport={<ReportPage definition={pageDefinition} records={activeRecords} onExport={() => exportCsv(activeRecords.filter((record) => record.kind === "Payment"))} />} />
-            ) : path === "/reports/customers" ? (
-              <CustomerReport workspaceReport={<ReportPage definition={pageDefinition} records={activeRecords} onExport={() => exportCsv(activeRecords.filter((record) => record.kind === "Account"))} />} />
-            ) : path === "/reports/geography" ? (
-              <GeographicReport key={tenantConfigIdValue} records={activeRecords} currency={tenantConfiguration.currency} onExport={exportCsv} onOpen={openRecord} workspaceReport={<ReportPage definition={pageDefinition} records={activeRecords} onExport={() => exportCsv(activeRecords.filter((record) => record.kind === "Account"))} />} />
+            ) : path === "/reports/leads" || path === "/reports/sales" || path === "/reports/payments" || path === "/reports/customers" || path === "/reports/geography" ? (
+              <TenantReportPage key={`${path}:${tenantConfiguration.currency}`} path={path} currency={tenantConfiguration.currency} onExport={exportCsv} onOpen={openRecord} />
             ) : isReports ? (
               <ReportPage
                 definition={pageDefinition}
@@ -1721,15 +2116,13 @@ export function WorkspaceApp() {
               />
             ) : path === "/sales-documents/credit-notes" && creditNoteFormOpen ? (
               <CreditNoteForm
-                invoices={activeRecords.filter(
-                  (record) => record.kind === "Tax invoice" && record.status === "Issued",
-                )}
                 currency={tenantConfiguration.currency}
                 onCancel={() => setCreditNoteFormOpen(false)}
-                onSave={(record) => {
+                onIssued={(record) => {
                   updateRecords((current) => [record, ...current]);
                   setCreditNoteFormOpen(false);
-                  notify("Credit note draft saved in this demo view");
+                  setDataReload((value) => value + 1);
+                  notify(`${record.id} issued`);
                 }}
               />
             ) : path === "/sales-documents/tax-invoices" ||
@@ -1742,79 +2135,31 @@ export function WorkspaceApp() {
                 onOpen={openRecord}
                 onCreate={openCreate}
                 onExport={exportCsv}
+                {...(path.endsWith("credit-notes") && creditNotesError
+                  ? { loadError: creditNotesError, onReload: () => setDataReload((value) => value + 1) }
+                  : {})}
               />
             ) : path === "/sales-documents/introductions" ? (
               <SalesOutreachPage
                 onFormChange={setOutreachFormOpen}
-                records={activeRecords}
                 leads={activeRecords.filter((record) => record.kind === "Lead")}
                 currency={tenantConfiguration.currency}
                 isAdmin={role === "Company admin"}
-                settings={tenantConfiguration.salesOutreach}
+                settings={salesOutreachConfiguration}
                 onUpdateSettings={updateSalesOutreachSettings}
-                onSave={(record) => {
-                  const existing = records.find((current) => current.id === record.id);
-                  if (
-                    existing &&
-                    (existing.kind !== "Introduction" ||
-                      !["Draft", "Email draft opened"].includes(existing.status))
-                  ) {
-                    notify("That outreach number already exists. Change it before saving.");
-                    return false;
-                  }
-                  updateRecords((current) => [
-                    record,
-                    ...current.filter((item) => item.id !== record.id),
-                  ]);
-                  notify(
-                    existing
-                      ? "Sales outreach draft updated."
-                      : "Sales outreach saved in this demo workspace.",
-                  );
-                  return true;
-                }}
+                onSaved={applyOutreachRecord}
                 onOpen={openRecord}
+                reloadKey={dataReload}
                 notify={notify}
               />
             ) : path === "/operations/order-tracking" ? (
               <OrderTrackingPage
-                onCreateTourChange={setOrderFormOpen}
-                records={activeRecords}
-                invoices={activeRecords.filter(
-                  (record) => record.kind === "Tax invoice" && record.status === "Issued",
-                )}
-                users={workspaceMembers.map(({ id, name }) => ({ id, name }))}
-                currentUser={currentUser?.name ?? "Workspace user"}
+                reloadKey={dataReload}
+                defaultAssignee={currentUser?.name ?? ""}
                 isAdmin={role === "Company admin"}
-                currency={tenantConfiguration.currency}
-                workflowStages={tenantConfiguration.orderTrackingWorkflow}
-                workflowTemplate={tenantConfiguration.orderTrackingTemplate}
-                workflowVersion={tenantConfiguration.orderTrackingWorkflowVersion}
-                onSaveWorkflow={saveOrderTrackingWorkflow}
-                onCreate={(record) => {
-                  if (
-                    records.some(
-                      (item) =>
-                        item.id.trim().toLowerCase() === record.id.trim().toLowerCase() ||
-                        (record.orderTracking?.invoiceId &&
-                          (item.orderTracking?.invoiceId === record.orderTracking.invoiceId ||
-                            (item.kind === "Order" &&
-                              item.detail.includes(record.orderTracking.invoiceId)))),
-                    )
-                  ) {
-                    notify("This invoice already has an order tracking record.");
-                    return false;
-                  }
-                  updateRecords((current) => [record, ...current]);
-                  notify("Order tracking record created in this demo workspace.");
-                  return true;
-                }}
-                onUpdate={(record) => {
-                  updateRecords((current) =>
-                    current.map((item) => (item.id === record.id ? record : item)),
-                  );
-                }}
-                onOpenInvoice={openRecord}
+                canWrite
+                onCreateTourChange={setOrderFormOpen}
+                onNotify={notify}
               />
             ) : pageDefinition ? (
               <RecordsPage
@@ -1833,6 +2178,9 @@ export function WorkspaceApp() {
                 onEdit={openEdit}
                 onRecycle={setLeadRecycled}
                 onExport={exportCsv}
+                dataState={tenantSession ? dataSync.state : "ready"}
+                syncedAt={dataSync.syncedAt}
+                onReload={() => setDataReload((value) => value + 1)}
                 {...(path === "/finance/payments"
                   ? {
                       onRemind: (record: DemoRecord) =>
@@ -1857,7 +2205,9 @@ export function WorkspaceApp() {
           <CreateDialog
             kind={selectedKind}
             leads={activeRecords.filter((item) => item.kind === "Lead")}
+            invoices={activeRecords.filter((item) => item.kind === "Tax invoice" && item.status === "Issued")}
             record={dialog === "edit" ? (selectedRecord ?? undefined) : undefined}
+            saving={saving}
             onClose={() => setDialog(null)}
             onSubmit={dialog === "edit" ? handleUpdateLead : handleCreate}
           />
@@ -1875,11 +2225,17 @@ export function WorkspaceApp() {
             onClose={() => setDialog(null)}
             onStatusChange={changeRecordStatus}
             onIssueInvoice={issueDemoInvoice}
-            onFollowUpChange={(record, followUp) =>
-              updateRecords((current) =>
-                current.map((item) => (item.id === record.id ? { ...item, followUp } : item)),
-              )
-            }
+            onFollowUpChange={(record, followUp) => {
+              void updateLeadOnServer(
+                record,
+                { followUp: followUp ?? null },
+                followUp ? "Follow-up saved" : "Follow-up completed",
+              );
+            }}
+            onCreateOrderFromQuotation={(record) => {
+              setDialog(null);
+              navigate(`/operations/order-tracking?quotation=${encodeURIComponent(record.id)}`);
+            }}
           />
         )}
         {toast && (
@@ -1916,154 +2272,9 @@ function PageHeading({
   );
 }
 
-function GlobalSearchPage({
-  records,
-  onOpen,
-}: {
-  records: DemoRecord[];
-  onOpen: (record: DemoRecord) => void;
-}) {
-  const money = useMoneyFormatters();
-  const formatMoney = money.format;
-  const [invoiceNumber, setInvoiceNumber] = useState("");
-  const [searchedNumber, setSearchedNumber] = useState<string | null>(null);
-  const invoice = records.find(
-    (record) =>
-      record.kind === "Tax invoice" &&
-      record.id.toLowerCase() === (searchedNumber ?? "").toLowerCase(),
-  );
-  const relatedRecords = invoice
-    ? (taxInvoiceRelatedRecordIds[invoice.id] ?? [])
-        .map((id) => records.find((record) => record.id === id))
-        .filter((record): record is DemoRecord => record !== undefined)
-    : [];
-  const relatedGroups = [
-    { label: "Sales documents", kinds: ["Quotation", "Proforma invoice"] },
-    { label: "Matched lead", kinds: ["Lead"] },
-    { label: "Delivery & tracking", kinds: ["Delivery challan", "Order"] },
-    { label: "E-Invoice", kinds: ["E-Invoice"] },
-  ]
-    .map((group) => ({
-      ...group,
-      records: relatedRecords.filter((record) => group.kinds.includes(record.kind)),
-    }))
-    .filter((group) => group.records.length > 0);
-
-  return (
-    <>
-      <PageHeading
-        eyebrow="INSIGHTS"
-        title="Global search"
-        description="Find the records connected to a tax invoice."
-      />
-      <section className="panel invoice-search-panel">
-        <div className="panel-heading">
-          <div>
-            <p className="eyebrow">SEARCH RECORDS</p>
-            <h2>Search by tax invoice</h2>
-          </div>
-        </div>
-        <form
-          className="invoice-search-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const value = invoiceNumber.trim();
-            if (value) setSearchedNumber(value);
-          }}
-        >
-          <div className="invoice-search-field">
-            <label htmlFor="tax-invoice-number">Tax invoice number</label>
-            <input
-              id="tax-invoice-number"
-              name="invoiceNumber"
-              autoComplete="off"
-              required
-              pattern={".*\\S.*"}
-              title="Enter a tax invoice number"
-              placeholder="e.g. TI-0314"
-              value={invoiceNumber}
-              onChange={(event) => {
-                setInvoiceNumber(event.target.value);
-                setSearchedNumber(null);
-              }}
-            />
-          </div>
-          <Button className="primary-button" type="submit">
-            Search
-          </Button>
-        </form>
-        <p className="invoice-search-hint">
-          Searches the invoice, linked quotation and proforma, lead, delivery challan, order
-          tracking, and E-Invoice.
-        </p>
-      </section>
-
-      {searchedNumber === null ? (
-        <section className="panel" aria-live="polite">
-          <EmptyState
-            title="No search yet"
-            text="Enter a tax invoice number above to see its related records."
-          />
-        </section>
-      ) : invoice ? (
-        <section className="invoice-search-results" aria-live="polite">
-          <div className="panel invoice-match-panel">
-            <div>
-              <p className="eyebrow">TAX INVOICE</p>
-              <h2>{invoice.id}</h2>
-              <p>{invoice.name}</p>
-            </div>
-            <span className="invoice-status">{invoice.status}</span>
-            <strong>{formatMoney(invoice.amount)}</strong>
-          </div>
-          <div className="invoice-related-heading">
-            <h2>Related records</h2>
-            <span>{relatedRecords.length}</span>
-          </div>
-          <div className="invoice-related-grid">
-            {relatedGroups.map((group) => (
-              <section className="panel invoice-related-panel" key={group.label}>
-                <div className="panel-heading">
-                  <h3>{group.label}</h3>
-                  <span>{group.records.length}</span>
-                </div>
-                <div className="invoice-related-list">
-                  {group.records.map((record) => (
-                    <button
-                      className="invoice-related-record"
-                      key={record.id}
-                      onClick={() => onOpen(record)}
-                    >
-                      <span>
-                        <strong>{record.name}</strong>
-                        <small>
-                          {record.id} · {record.kind} · {record.status}
-                        </small>
-                      </span>
-                      <span aria-hidden="true">›</span>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            ))}
-          </div>
-        </section>
-      ) : (
-        <section className="panel" aria-live="polite">
-          <EmptyState
-            title="No matching tax invoice"
-            text={`No tax invoice was found for ${searchedNumber}. Check the number and try again.`}
-          />
-        </section>
-      )}
-    </>
-  );
-}
-
 function Dashboard({
-  records,
+  refreshKey,
   userName,
-  userId,
   isAdmin,
   canLeads,
   canReports,
@@ -2072,9 +2283,8 @@ function Dashboard({
   onCreate,
   navigate,
 }: {
-  records: DemoRecord[];
+  refreshKey: number;
   userName: string;
-  userId: string;
   isAdmin: boolean;
   canLeads: boolean;
   canReports: boolean;
@@ -2085,84 +2295,36 @@ function Dashboard({
 }) {
   const money = useMoneyFormatters();
   const [teamFollowUpsOpen, setTeamFollowUpsOpen] = useState(false);
-  const [datePreset, setDatePreset] = useState<"all" | "7" | "30" | "90" | "custom">("all");
-  const [customFromDate, setCustomFromDate] = useState("");
-  const [customToDate, setCustomToDate] = useState("");
-  const [ownerFilter, setOwnerFilter] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
-  const [sourceFilter, setSourceFilter] = useState("");
-  const [minimumAmount, setMinimumAmount] = useState("");
-  const [maximumAmount, setMaximumAmount] = useState("");
-  const [advancedFiltersOpen, setAdvancedFiltersOpen] = useState(false);
+  const [filters, setFilters] = useState<DashboardFilterState>(emptyDashboardFilters);
+  const [retry, setRetry] = useState(0);
   const teamButtonRef = useRef<HTMLButtonElement>(null);
   const formatMoney = money.format;
-  const leads = records.filter((record) => record.kind === "Lead" && !record.deleted);
-  const fromDate =
-    datePreset === "custom"
-      ? customFromDate
-      : datePreset === "all"
-        ? ""
-        : localDateDaysAgo(Number(datePreset) - 1);
-  const toDate = datePreset === "custom" ? customToDate : "";
-  const filteredLeads = filterDashboardLeads(leads, {
-    fromDate,
-    toDate,
-    owner: ownerFilter,
-    status: statusFilter,
-    source: sourceFilter,
-    minAmount: minimumAmount === "" ? null : Number(minimumAmount),
-    maxAmount: maximumAmount === "" ? null : Number(maximumAmount),
+  const timezone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, []);
+  const filterError = dashboardFilterError(filters);
+  const query =
+    (canLeads || canFinance) && !filterError ? buildDashboardQuery(filters, timezone) : null;
+  const { summary, loading, error } = useDashboardSummary(query, refreshKey + retry);
+  const showLoading = summary === null && !error;
+  const count = (value: number | undefined) => (value === undefined ? "—" : String(value));
+  const followUpsToday = summary?.today ?? "";
+  const followUps = summary?.followUps.mine.map((lead) => leadToRecord(lead)) ?? [];
+  const teamFollowUps = summary?.followUps.team.map((lead) => leadToRecord(lead)) ?? [];
+  const recentLeads = summary?.recent.map((lead) => leadToRecord(lead)) ?? [];
+  const stages = primaryStages.slice(0, 6).map((label) => {
+    const stage = summary?.stages.find((item) => item.status === label);
+    return { label, count: stage?.count ?? 0, value: Number(stage?.value ?? 0) };
   });
-  const activeLeads = filteredLeads.filter(
-    (record) => !["Converted", "Rejected", "Disqualified", "Deleted"].includes(record.status),
-  );
-  const pipelineTotal = activeLeads.reduce((sum, lead) => sum + lead.amount, 0);
-  const convertedLeads = filteredLeads.filter((lead) => lead.status === "Converted");
-  const conversionRate = filteredLeads.length
-    ? Math.round((convertedLeads.length / filteredLeads.length) * 100)
-    : 0;
-  const today = localToday();
-  const followUpLeads = filteredLeads
-    .filter((lead) => lead.followUp && leadOwnerId(lead) === userId)
-    .sort((a, b) => a.followUp!.date.localeCompare(b.followUp!.date));
-  const teamFollowUps = isAdmin
-    ? filteredLeads
-        .filter((lead) => lead.followUp && leadOwnerId(lead) !== userId)
-        .sort((a, b) => a.followUp!.date.localeCompare(b.followUp!.date))
-    : [];
-  const followUps = followUpLeads.slice(0, 4);
-  const owners = Array.from(new Set(leads.map((lead) => lead.owner))).sort();
-  const statuses = Array.from(new Set(leads.map((lead) => lead.status))).sort();
-  const sources = Array.from(
-    new Set(
-      leads
-        .map((lead) => lead.leadDetails?.origin)
-        .filter((source): source is string => Boolean(source)),
-    ),
-  ).sort();
-  const hasActiveFilters = Boolean(
-    datePreset !== "all" ||
-      ownerFilter ||
-      statusFilter ||
-      sourceFilter ||
-      minimumAmount ||
-      maximumAmount,
-  );
-  const advancedFilterCount = [
-    ownerFilter,
-    statusFilter,
-    sourceFilter,
-    minimumAmount,
-    maximumAmount,
-  ].filter(Boolean).length;
-  const payments = records.filter((record) => record.kind === "Payment");
-  const received = payments
-    .filter((payment) => payment.status === "Received")
-    .reduce((sum, payment) => sum + payment.amount, 0);
+  const pipelineTotal = Number(summary?.pipelineValue ?? 0);
+  const openCount = summary?.openOpportunities ?? 0;
+  const received = Number(summary?.paymentsReceived ?? 0);
+  const followUpTimeLabel = (date: string, separator: string) =>
+    `${date < followUpsToday ? "Overdue" : date === followUpsToday ? "Today" : ""}${
+      date <= followUpsToday ? separator : ""
+    }${date}`;
   return (
     <>
       <PageHeading
-        eyebrow={`${new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} · Good morning`}
+        eyebrow={`${new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} · ${greetingForHour(new Date().getHours())}`}
         title={`Good to see you, ${userName.split(/\s+/)[0]}`}
         description="Here’s what needs your attention across the workspace today."
       >
@@ -2177,205 +2339,73 @@ function Dashboard({
           </Button>
         )}
       </PageHeading>
-      {canLeads && (
-        <section className="panel dashboard-filters" aria-label="Dashboard filters">
-          <div className="dashboard-filter-toolbar">
-            <div className="dashboard-filter-heading">
-              <span className="dashboard-filter-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M4 7h16M7 12h10M10 17h4" />
-                </svg>
-              </span>
-              <div>
-                <p className="dashboard-filter-title">Filters</p>
-                <p className="dashboard-filter-summary" aria-live="polite">
-                  {filteredLeads.length} of {leads.length} leads
-                </p>
-              </div>
-            </div>
-            <div className="dashboard-filter-controls">
-              <label className="field dashboard-filter-field">
-                <span>Created date</span>
-                <select
-                  value={datePreset}
-                  onChange={(event) => setDatePreset(event.target.value as typeof datePreset)}
-                >
-                  <option value="all">All time</option>
-                  <option value="7">Last 7 days</option>
-                  <option value="30">Last 30 days</option>
-                  <option value="90">Last 90 days</option>
-                  <option value="custom">Custom range</option>
-                </select>
-              </label>
-              {datePreset === "custom" && (
-                <>
-                  <label className="field dashboard-filter-field">
-                    <span>From</span>
-                    <input
-                      type="date"
-                      value={customFromDate}
-                      max={customToDate || undefined}
-                      onChange={(event) => setCustomFromDate(event.target.value)}
-                    />
-                  </label>
-                  <label className="field dashboard-filter-field">
-                    <span>To</span>
-                    <input
-                      type="date"
-                      value={customToDate}
-                      min={customFromDate || undefined}
-                      onChange={(event) => setCustomToDate(event.target.value)}
-                    />
-                  </label>
-                </>
-              )}
-              <button
-                type="button"
-                className="dashboard-filter-toggle"
-                aria-expanded={advancedFiltersOpen}
-                aria-controls="dashboard-advanced-options"
-                onClick={() => setAdvancedFiltersOpen((open) => !open)}
-              >
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-                  <path d="M4 7h10m4 0h2M4 17h2m4 0h10" />
-                  <circle cx="16" cy="7" r="2" />
-                  <circle cx="8" cy="17" r="2" />
-                </svg>
-                {advancedFiltersOpen ? "Hide advanced" : "Advanced"}
-                {advancedFilterCount > 0 && (
-                  <span className="dashboard-filter-count" aria-label={`${advancedFilterCount} active advanced filters`}>
-                    {advancedFilterCount}
-                  </span>
-                )}
-              </button>
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  className="dashboard-filter-clear"
-                  onClick={() => {
-                    setDatePreset("all");
-                    setCustomFromDate("");
-                    setCustomToDate("");
-                    setOwnerFilter("");
-                    setStatusFilter("");
-                    setSourceFilter("");
-                    setMinimumAmount("");
-                    setMaximumAmount("");
-                  }}
-                >
-                  Clear filters
-                </button>
-              )}
-            </div>
+      {error && (
+        <section className="panel dashboard-load-error" role="alert">
+          <div>
+            <strong>Dashboard data could not be loaded</strong>
+            <p>{error}</p>
           </div>
-          <div
-            className="dashboard-advanced-grid"
-            id="dashboard-advanced-options"
-            hidden={!advancedFiltersOpen}
-          >
-            <label className="field dashboard-filter-field">
-              <span>Owner</span>
-              <select value={ownerFilter} onChange={(event) => setOwnerFilter(event.target.value)}>
-                <option value="">All owners</option>
-                {owners.map((owner) => (
-                  <option key={owner} value={owner}>
-                    {owner}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field dashboard-filter-field">
-              <span>Lead stage / status</span>
-              <select
-                value={statusFilter}
-                onChange={(event) => setStatusFilter(event.target.value)}
-              >
-                <option value="">All stages and statuses</option>
-                {statuses.map((status) => (
-                  <option key={status} value={status}>
-                    {status}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field dashboard-filter-field">
-              <span>Lead source</span>
-              <select value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value)}>
-                <option value="">All sources</option>
-                {sources.map((source) => (
-                  <option key={source} value={source}>
-                    {source}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field dashboard-filter-field">
-              <span>Minimum lead value</span>
-              <input
-                type="number"
-                min="0"
-                step="any"
-                inputMode="decimal"
-                value={minimumAmount}
-                onChange={(event) => setMinimumAmount(event.target.value)}
-              />
-            </label>
-            <label className="field dashboard-filter-field">
-              <span>Maximum lead value</span>
-              <input
-                type="number"
-                min="0"
-                step="any"
-                inputMode="decimal"
-                value={maximumAmount}
-                onChange={(event) => setMaximumAmount(event.target.value)}
-              />
-            </label>
-          </div>
+          <Button onClick={() => setRetry((value) => value + 1)}>Try again</Button>
         </section>
       )}
+      {canLeads && (
+        <DashboardFilters
+          state={filters}
+          onChange={(changes) => setFilters((current) => ({ ...current, ...changes }))}
+          options={summary?.filterOptions ?? { owners: [], statuses: [], sources: [] }}
+          matching={summary?.matchingLeads ?? null}
+          total={summary?.totalLeads ?? null}
+          currencyCode={money.code}
+          loading={loading}
+          validationMessage={filterError}
+        />
+      )}
       {(canLeads || canFinance) && (
-        <section className="metric-grid dashboard-metrics" aria-label="Workspace summary">
+        <section
+          className="metric-grid dashboard-metrics"
+          aria-label="Workspace summary"
+          aria-busy={loading}
+        >
           {canLeads && (
             <Metric
               label="Total leads"
-              value={String(filteredLeads.length)}
+              value={count(summary?.matchingLeads)}
               note="Leads matching the selected filters"
             />
           )}
           {canLeads && (
             <Metric
               label="Open opportunities"
-              value={String(activeLeads.length)}
+              value={count(summary?.openOpportunities)}
               note="Matching leads in the active pipeline"
             />
           )}
           {canLeads && (
             <Metric
               label="Conversion rate"
-              value={`${conversionRate}%`}
-              note={`${convertedLeads.length} converted leads in this view`}
+              value={summary ? `${summary.conversionRate}%` : "—"}
+              note={`${summary?.convertedLeads ?? 0} converted leads in this view`}
             />
           )}
           {canLeads && (
             <Metric
               label="Pipeline value"
-              value={formatMoney(pipelineTotal)}
+              value={summary ? formatMoney(pipelineTotal) : "—"}
               note="Estimated value of matching open leads"
             />
           )}
           {canLeads && (
             <Metric
               label="Scheduled follow-ups"
-              value={String(followUpLeads.length)}
+              value={count(summary?.followUps.total)}
               note="Matching open follow-ups assigned to you"
             />
           )}
           {canFinance && (
             <Metric
               label="Payments received"
-              value={formatMoney(received)}
-              note="Workspace-wide demo total; lead filters do not apply"
+              value={summary ? formatMoney(received) : "—"}
+              note="Workspace-wide total; lead filters do not apply"
             />
           )}
         </section>
@@ -2383,7 +2413,7 @@ function Dashboard({
       {canLeads ? (
         <>
           <section className="panel dashboard-trend-panel">
-            <PipelineValueChart leads={activeLeads} />
+            <PipelineValueChart stages={stages} totalValue={pipelineTotal} totalCount={openCount} />
           </section>
           <section className="dashboard-main-grid">
             <div className="panel action-panel">
@@ -2408,21 +2438,15 @@ function Dashboard({
               <div className="followup-summary">
                 <div>
                   <span>Overdue</span>
-                  <strong>
-                    {followUpLeads.filter((lead) => lead.followUp!.date < today).length}
-                  </strong>
+                  <strong>{count(summary?.followUps.overdue)}</strong>
                 </div>
                 <div>
                   <span>Today</span>
-                  <strong>
-                    {followUpLeads.filter((lead) => lead.followUp!.date === today).length}
-                  </strong>
+                  <strong>{count(summary?.followUps.today)}</strong>
                 </div>
                 <div>
                   <span>Upcoming</span>
-                  <strong>
-                    {followUpLeads.filter((lead) => lead.followUp!.date > today).length}
-                  </strong>
+                  <strong>{count(summary?.followUps.upcoming)}</strong>
                 </div>
               </div>
               <div className="action-list">
@@ -2432,20 +2456,13 @@ function Dashboard({
                       <strong>{lead.name}</strong>
                       <small>{lead.followUp!.action}</small>
                     </span>
-                    <span className="action-time">
-                      {lead.followUp!.date < today
-                        ? "Overdue - "
-                        : lead.followUp!.date === today
-                          ? "Today - "
-                          : ""}
-                      {lead.followUp!.date}
-                    </span>
+                    <span className="action-time">{followUpTimeLabel(lead.followUp!.date, " - ")}</span>
                     <span className="row-arrow" aria-hidden="true">
                       ›
                     </span>
                   </button>
                 ))}
-                {!followUps.length && (
+                {!followUps.length && !showLoading && (
                   <EmptyState
                     title="No scheduled follow-ups"
                     text="Open a lead to schedule an action."
@@ -2464,15 +2481,14 @@ function Dashboard({
                 </button>
               </div>
               <div className="pipeline-list">
-                {primaryStages.slice(0, 6).map((stage) => {
-                  const count = activeLeads.filter((lead) => lead.status === stage).length;
-                  const width = (count / Math.max(1, activeLeads.length)) * 100;
+                {stages.map((stage) => {
+                  const width = (stage.count / Math.max(1, openCount)) * 100;
                   return (
-                    <div className="pipeline-stage" key={stage}>
+                    <div className="pipeline-stage" key={stage.label}>
                       <div>
-                        <span>{stage}</span>
+                        <span>{stage.label}</span>
                         <strong>
-                          {count} {count === 1 ? "lead" : "leads"}
+                          {stage.count} {stage.count === 1 ? "lead" : "leads"}
                         </strong>
                       </div>
                       <div className="stage-track">
@@ -2544,14 +2560,7 @@ function Dashboard({
                         </span>
                         <span>
                           <strong>{lead.owner}</strong>
-                          <small>
-                            {lead.followUp!.date < today
-                              ? "Overdue · "
-                              : lead.followUp!.date === today
-                                ? "Today · "
-                                : ""}
-                            {lead.followUp!.date}
-                          </small>
+                          <small>{followUpTimeLabel(lead.followUp!.date, " · ")}</small>
                         </span>
                       </button>
                     ))}
@@ -2575,7 +2584,7 @@ function Dashboard({
                 View all leads <span aria-hidden="true">→</span>
               </Link>
             </div>
-            <RecordsTable records={filteredLeads.slice(0, 4)} onOpen={onOpen} compact />
+            <RecordsTable records={recentLeads} onOpen={onOpen} compact />
           </section>
         </>
       ) : (
@@ -2588,20 +2597,24 @@ function Dashboard({
   );
 }
 
-function PipelineValueChart({ leads }: { leads: DemoRecord[] }) {
+function greetingForHour(hour: number) {
+  if (hour < 12) return "Good morning";
+  return hour < 17 ? "Good afternoon" : "Good evening";
+}
+
+function PipelineValueChart({
+  stages,
+  totalValue,
+  totalCount,
+}: {
+  stages: Array<{ label: string; count: number; value: number }>;
+  totalValue: number;
+  totalCount: number;
+}) {
   const money = useMoneyFormatters();
   const [metric, setMetric] = useState<"value" | "count">("value");
   const [selected, setSelected] = useState<string | null>(null);
-  const stages = primaryStages.slice(0, 6).map((label) => {
-    const matching = leads.filter((lead) => lead.status === label);
-    return {
-      label,
-      count: matching.length,
-      value: matching.reduce((total, lead) => total + lead.amount, 0),
-    };
-  });
-  const total =
-    metric === "value" ? stages.reduce((sum, stage) => sum + stage.value, 0) : leads.length;
+  const total = metric === "value" ? totalValue : totalCount;
   const format = (value: number) => (metric === "value" ? money.formatExact(value) : String(value));
   const maxValue = Math.max(...stages.map((stage) => stage[metric]));
   const rawStep = maxValue / 4;
@@ -2793,10 +2806,16 @@ function RecordsPage({
   onEdit,
   onRecycle,
   onExport,
+  dataState,
+  syncedAt,
+  onReload,
   onRemind,
 }: {
   path: string;
   currentUserId: string | undefined;
+  dataState: "loading" | "ready" | "error";
+  syncedAt: string | null;
+  onReload: () => void;
   definition: { title: string; description: string; kind: string; section: string };
   records: DemoRecord[];
   filter: string;
@@ -2816,7 +2835,7 @@ function RecordsPage({
   const view = path === "/leads/pipeline" ? "pipeline" : "table";
   const isLeadPage = path.startsWith("/leads") && view === "table";
   const [originFilter, setOriginFilter] = useState("All origins");
-  const [dateRange, setDateRange] = useState("All time");
+  const [dateRange, setDateRange] = useState<LeadDatePreset>("All time");
   const [ownerFilter, setOwnerFilter] = useState("All users");
   const [leadPageSize, setLeadPageSize] = useState("10");
   const leadCount = records.filter((record) => record.kind === "Lead").length;
@@ -2856,6 +2875,7 @@ function RecordsPage({
       lead?.organization,
       lead?.address,
       lead?.origin,
+      lead?.leadDirection,
       lead?.countryIso,
       row.invoiceDetails?.flatMap((section) =>
         section.fields.map((field) => `${field.label} ${field.value}`),
@@ -2871,19 +2891,7 @@ function RecordsPage({
   if (isLeadPage && ownerFilter !== "All users")
     rows = rows.filter((row) => row.owner === ownerFilter);
   if (isLeadPage && dateRange !== "All time") {
-    const now = new Date();
-    const start = new Date(now);
-    start.setHours(0, 0, 0, 0);
-    if (dateRange === "Last 7 days") start.setDate(start.getDate() - 6);
-    if (dateRange === "Last 30 days") start.setDate(start.getDate() - 29);
-    rows = rows.filter((row) => {
-      const createdAt = row.leadDetails?.createdAt;
-      if (!createdAt) return false;
-      const created = new Date(createdAt);
-      return dateRange === "Today"
-        ? created >= start && created < new Date(start.getTime() + 24 * 60 * 60 * 1000)
-        : created >= start;
-    });
+    rows = rows.filter((row) => createdWithinPreset(row.leadDetails?.createdAt, dateRange));
   }
   const receivedTotal = rows
     .filter((row) => row.kind === "Payment" && row.status === "Received")
@@ -2891,11 +2899,33 @@ function RecordsPage({
   const outstandingTotal = rows
     .filter((row) => row.kind === "Payment" && row.status !== "Received")
     .reduce((total, row) => total + row.amount, 0);
-  const statuses = Array.from(
-    new Set(
-      records.filter((record) => record.kind === definition.kind).map((record) => record.status),
-    ),
-  );
+  const kindRecords = records.filter((record) => record.kind === definition.kind);
+  const statuses =
+    definition.kind === "Lead"
+      ? leadStatusOptions(kindRecords)
+      : Array.from(new Set(kindRecords.map((record) => record.status)));
+  const persistedPage = isPersistedKind(definition.kind);
+  const showLoading = persistedPage && dataState === "loading" && kindRecords.length === 0;
+  const loadFailed = persistedPage && dataState === "error";
+  const leadFiltersActive =
+    isLeadPage &&
+    (!!search.trim() ||
+      filter !== "All statuses" ||
+      originFilter !== "All origins" ||
+      ownerFilter !== "All users" ||
+      dateRange !== "All time");
+  const resetLeadFilters = () => {
+    setSearch("");
+    setFilter("All statuses");
+    setOriginFilter("All origins");
+    setDateRange("All time");
+    setOwnerFilter("All users");
+    setPage(0);
+  };
+  const syncedLabel = syncedAt
+    ? `Synced ${new Intl.DateTimeFormat("en-IN", { timeStyle: "short" }).format(new Date(syncedAt))}`
+    : "Syncing…";
+  const todayDate = localCalendarDate(new Date());
   const pageSize = isLeadPage
     ? leadPageSize === "All"
       ? Math.max(1, rows.length)
@@ -2953,67 +2983,88 @@ function RecordsPage({
           ))}
         </div>
       )}
+      {loadFailed && (
+        <div className="leads-data-banner" role="alert">
+          <span>
+            {kindRecords.length
+              ? "Latest data could not be loaded. Showing the last synced records."
+              : "Your data could not be loaded from the server."}
+          </span>
+          <button type="button" onClick={onReload}>
+            Try again
+          </button>
+        </div>
+      )}
       {path === "/leads/follow-ups" ? (
-        <section className="panel action-panel" aria-label="Scheduled follow-ups">
-          {rows.length ? (
-            rows
-              .slice()
-              .sort((a, b) => a.followUp!.date.localeCompare(b.followUp!.date))
-              .map((lead) => (
-                <button className="action-row" key={lead.id} onClick={() => onOpen(lead)}>
-                  <span className="action-main">
-                    <strong>{lead.name}</strong>
-                    <small>
-                      {lead.followUp!.action} · {lead.owner}
-                    </small>
-                  </span>
-                  <span className="action-time">{lead.followUp!.date}</span>
-                  <span className="row-arrow" aria-hidden="true">
-                    ›
-                  </span>
-                </button>
-              ))
-          ) : (
-            <EmptyState title="No scheduled follow-ups" text="Open a lead to schedule an action." />
-          )}
-        </section>
+        showLoading ? (
+          <section className="panel" aria-busy="true" aria-label="Loading follow-ups">
+            <div className="leads-skeleton">
+              <span />
+              <span />
+              <span />
+            </div>
+          </section>
+        ) : rows.length ? (
+          <FollowUpSections groups={groupFollowUps(rows, todayDate)} onOpen={onOpen} />
+        ) : (
+          <section className="panel action-panel" aria-label="Scheduled follow-ups">
+            <EmptyState
+              title="No scheduled follow-ups"
+              text="Open a lead and schedule its next action. Scheduled follow-ups appear here."
+            />
+          </section>
+        )
       ) : view === "pipeline" ? (
-        <PipelineBoard rows={rows} onOpen={onOpen} />
+        <PipelineBoard rows={rows} onOpen={onOpen} loading={showLoading} />
       ) : (
         <section className="panel records-panel">
           <div className={`records-toolbar ${isLeadPage ? "lead-records-toolbar" : ""}`}>
             <div className="records-count">
-              <strong>{rows.length}</strong> {isLeadPage ? "leads" : "records"} <span>·</span>{" "}
-              Updated just now
+              <strong>{rows.length}</strong> {isLeadPage ? (rows.length === 1 ? "lead" : "leads") : "records"}{" "}
+              <span>·</span> {persistedPage ? syncedLabel : "Updated just now"}
             </div>
             {isLeadPage ? (
-              <LeadFilters
-                records={records}
-                rows={rows}
-                statuses={statuses}
+              <LeadsToolbar
                 search={search}
-                setSearch={setSearch}
-                filter={filter}
-                setFilter={setFilter}
-                originFilter={originFilter}
-                setOriginFilter={setOriginFilter}
-                dateRange={dateRange}
-                setDateRange={setDateRange}
-                ownerFilter={ownerFilter}
-                setOwnerFilter={setOwnerFilter}
-                pageSize={leadPageSize}
-                setPageSize={setLeadPageSize}
-                onExport={onExport}
-                onCreate={onCreate}
-                onReset={() => {
-                  setSearch("");
-                  setFilter("All statuses");
-                  setOriginFilter("All origins");
-                  setDateRange("All time");
-                  setOwnerFilter("All users");
+                onSearch={(value) => {
+                  setSearch(value);
                   setPage(0);
                 }}
-                setPage={setPage}
+                status={filter}
+                statusOptions={statuses}
+                onStatus={(value) => {
+                  setFilter(value);
+                  setPage(0);
+                }}
+                origin={originFilter}
+                originOptions={leadOriginChoices(kindRecords)}
+                onOrigin={(value) => {
+                  setOriginFilter(value);
+                  setPage(0);
+                }}
+                datePreset={dateRange}
+                onDatePreset={(value) => {
+                  setDateRange(value);
+                  setPage(0);
+                }}
+                owner={ownerFilter}
+                ownerOptions={uniqueValues(kindRecords.map((record) => record.owner)).sort((a, b) =>
+                  a.localeCompare(b),
+                )}
+                onOwner={(value) => {
+                  setOwnerFilter(value);
+                  setPage(0);
+                }}
+                pageSize={leadPageSize}
+                onPageSize={(value) => {
+                  setLeadPageSize(value);
+                  setPage(0);
+                }}
+                resultCount={rows.length}
+                exportDisabled={rows.length === 0}
+                onExport={() => onExport(rows)}
+                onAdd={() => onCreate("Lead")}
+                onReset={resetLeadFilters}
               />
             ) : (
               <div className="toolbar-controls">
@@ -3050,7 +3101,14 @@ function RecordsPage({
               </div>
             )}
           </div>
-          {visibleRows.length ? (
+          {showLoading ? (
+            <div className="leads-skeleton" aria-busy="true" aria-label="Loading records">
+              <span />
+              <span />
+              <span />
+              <span />
+            </div>
+          ) : visibleRows.length ? (
             <>
               {isLeadPage ? (
                 <LeadRecordsTable
@@ -3064,7 +3122,6 @@ function RecordsPage({
                 <RecordsTable
                   records={visibleRows}
                   onOpen={onOpen}
-                  isEWaybillPage={path === "/operations/e-waybill"}
                   {...(onRemind ? { onRemind } : {})}
                 />
               )}
@@ -3091,10 +3148,32 @@ function RecordsPage({
             </>
           ) : (
             <EmptyState
-              title="No records found"
-              text="Try a different search or status filter, or add a demo record."
+              title={
+                isLeadPage
+                  ? leadFiltersActive
+                    ? "No leads match these filters"
+                    : path === "/leads/mine"
+                      ? "No leads are assigned to you"
+                      : path === "/leads/recycle-bin"
+                        ? "The recycle bin is empty"
+                        : "No leads yet"
+                  : "No records found"
+              }
+              text={
+                isLeadPage
+                  ? leadFiltersActive
+                    ? "Try removing a filter or searching for something else."
+                    : path === "/leads/recycle-bin"
+                      ? "Leads you delete are kept here until you restore them."
+                      : "Add your first lead to start tracking your pipeline."
+                  : persistedPage
+                    ? "Try a different search or status filter, or add a new record."
+                    : "Try a different search or status filter, or add a demo record."
+              }
               action={
-                definition.kind !== "Warranty" ? (
+                leadFiltersActive ? (
+                  <Button onClick={resetLeadFilters}>Clear filters</Button>
+                ) : definition.kind !== "Warranty" && path !== "/leads/recycle-bin" ? (
                   <Button onClick={() => onCreate(definition.kind)}>
                     ＋ Add {displayRecordKindLower(definition.kind)}
                   </Button>
@@ -3104,172 +3183,59 @@ function RecordsPage({
           )}
         </section>
       )}
-      <p className="scope-note">
-        Showing illustrative records only. Business rules, approvals and document issuance require
-        connected services.
-      </p>
+      {!persistedPage && (
+        <p className="scope-note">
+          Showing illustrative records only. Business rules, approvals and document issuance require
+          connected services.
+        </p>
+      )}
     </>
   );
 }
 
-function LeadFilters({
-  records,
-  rows,
-  statuses,
-  search,
-  setSearch,
-  filter,
-  setFilter,
-  originFilter,
-  setOriginFilter,
-  dateRange,
-  setDateRange,
-  ownerFilter,
-  setOwnerFilter,
-  pageSize,
-  setPageSize,
-  onExport,
-  onCreate,
-  onReset,
-  setPage,
+function FollowUpSections({
+  groups,
+  onOpen,
 }: {
-  records: DemoRecord[];
-  rows: DemoRecord[];
-  statuses: string[];
-  search: string;
-  setSearch: (value: string) => void;
-  filter: string;
-  setFilter: (value: string) => void;
-  originFilter: string;
-  setOriginFilter: (value: string) => void;
-  dateRange: string;
-  setDateRange: (value: string) => void;
-  ownerFilter: string;
-  setOwnerFilter: (value: string) => void;
-  pageSize: string;
-  setPageSize: (value: string) => void;
-  onExport: (rows: DemoRecord[]) => void;
-  onCreate: (kind?: string) => void;
-  onReset: () => void;
-  setPage: (value: number) => void;
+  groups: FollowUpGroups;
+  onOpen: (record: DemoRecord) => void;
 }) {
-  const leadRecords = records.filter((record) => record.kind === "Lead");
-  const origins = Array.from(
-    new Set(
-      leadRecords
-        .map((record) => record.leadDetails?.origin)
-        .filter((value): value is string => Boolean(value)),
-    ),
-  );
-  const owners = Array.from(new Set(leadRecords.map((record) => record.owner)));
+  const sections: Array<{ key: keyof FollowUpGroups; title: string; rows: DemoRecord[] }> = [
+    { key: "overdue", title: "Overdue", rows: groups.overdue },
+    { key: "today", title: "Due today", rows: groups.today },
+    { key: "upcoming", title: "Upcoming", rows: groups.upcoming },
+  ];
   return (
-    <div className="lead-filter-controls">
-      <label className="filter-search" data-tour="leads-search">
-        <span aria-hidden="true">⌕</span>
-        <input
-          placeholder="Search name, email, phone..."
-          aria-label="Search leads"
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value);
-            setPage(0);
-          }}
-        />
-      </label>
-      <label className="lead-filter-select" data-tour="leads-status">
-        <span className="sr-only">Filter by status</span>
-        <select
-          value={filter}
-          onChange={(event) => {
-            setFilter(event.target.value);
-            setPage(0);
-          }}
-        >
-          <option>All statuses</option>
-          {statuses.map((status) => (
-            <option key={status}>{status}</option>
-          ))}
-        </select>
-      </label>
-      <label className="lead-filter-select" data-tour="leads-origin">
-        <span className="sr-only">Filter by origin</span>
-        <select
-          value={originFilter}
-          onChange={(event) => {
-            setOriginFilter(event.target.value);
-            setPage(0);
-          }}
-        >
-          <option>All origins</option>
-          {origins.map((origin) => (
-            <option key={origin}>{origin}</option>
-          ))}
-        </select>
-      </label>
-      <label className="lead-filter-select" data-tour="leads-date">
-        <span className="sr-only">Filter by created date</span>
-        <select
-          value={dateRange}
-          onChange={(event) => {
-            setDateRange(event.target.value);
-            setPage(0);
-          }}
-        >
-          <option>All time</option>
-          <option>Today</option>
-          <option>Last 7 days</option>
-          <option>Last 30 days</option>
-        </select>
-      </label>
-      <label className="lead-filter-select" data-tour="leads-owner">
-        <span className="sr-only">Filter by assigned user</span>
-        <select
-          value={ownerFilter}
-          onChange={(event) => {
-            setOwnerFilter(event.target.value);
-            setPage(0);
-          }}
-        >
-          <option>All users</option>
-          {owners.map((owner) => (
-            <option key={owner}>{owner}</option>
-          ))}
-        </select>
-      </label>
-      <label className="lead-filter-select lead-page-size" data-tour="leads-page-size">
-        <span className="sr-only">Rows per page</span>
-        <select
-          value={pageSize}
-          onChange={(event) => {
-            setPageSize(event.target.value);
-            setPage(0);
-          }}
-        >
-          {["10", "20", "30", "50", "All"].map((size) => (
-            <option key={size} value={size}>
-              {size === "All" ? "Show all" : `${size} per page`}
-            </option>
-          ))}
-        </select>
-      </label>
-      <button className="export-button" data-tour="leads-clear" onClick={onReset}>
-        Clear
-      </button>
-      <button
-        className="export-button"
-        data-tour="leads-export"
-        onClick={() => {
-          if (
-            window.confirm(`Export ${rows.length} ${rows.length === 1 ? "lead" : "leads"} to CSV?`)
-          )
-            onExport(rows);
-        }}
-      >
-        ↓ Export
-      </button>
-      <Button className="primary-button lead-add-button" data-tour="leads-add" onClick={() => onCreate("Lead")}>
-        ＋ Add lead
-      </Button>
+    <div className="followup-groups">
+      {sections
+        .filter((section) => section.rows.length > 0)
+        .map((section) => (
+          <section
+            className="panel action-panel followup-group"
+            data-tone={section.key}
+            key={section.key}
+            aria-label={`${section.title} follow-ups`}
+          >
+            <header>
+              <h2>{section.title}</h2>
+              <span>{section.rows.length}</span>
+            </header>
+            {section.rows.map((lead) => (
+              <button className="action-row" key={lead.id} onClick={() => onOpen(lead)}>
+                <span className="action-main">
+                  <strong>{lead.name}</strong>
+                  <small>
+                    {lead.followUp?.action} · {lead.owner} · {lead.id}
+                  </small>
+                </span>
+                <span className="action-time">{lead.followUp?.date}</span>
+                <span className="row-arrow" aria-hidden="true">
+                  ›
+                </span>
+              </button>
+            ))}
+          </section>
+        ))}
     </div>
   );
 }
@@ -3305,6 +3271,7 @@ function LeadRecordsTable({
             <th scope="col">WhatsApp</th>
             <th scope="col">Country ISO</th>
             <th scope="col">Origin</th>
+            <th scope="col">Lead type</th>
             <th scope="col">Assigned to</th>
             <th scope="col">Status</th>
             <th scope="col">Actions</th>
@@ -3340,6 +3307,7 @@ function LeadRecordsTable({
                 </td>
                 <td>{lead?.countryIso || "—"}</td>
                 <td>{lead?.origin || "—"}</td>
+                <td>{leadDirectionValue(lead?.leadDirection)}</td>
                 <td>{record.owner}</td>
                 <td>
                   <span className={`status-chip ${statusTone(record.status)}`}>
@@ -3382,84 +3350,13 @@ function RecordsTable({
   onOpen,
   onRemind,
   compact = false,
-  isEWaybillPage = false,
 }: {
   records: DemoRecord[];
   onOpen: (record: DemoRecord) => void;
   onRemind?: (record: DemoRecord) => void;
   compact?: boolean;
-  isEWaybillPage?: boolean;
 }) {
   const { format: formatMoney } = useMoneyFormatters();
-  const field = (record: DemoRecord, label: string) =>
-    record.invoiceDetails?.flatMap((section) => section.fields).find((item) => item.label === label)
-      ?.value || "-";
-
-  if (isEWaybillPage)
-    return (
-      <div className="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">E-Waybill number</th>
-              <th scope="col">Tax invoice</th>
-              <th scope="col">Customer</th>
-              <th scope="col">Copies</th>
-              <th scope="col">Notes</th>
-              <th scope="col">Saved by</th>
-              <th scope="col">Saved</th>
-              <th scope="col">
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {records.map((record) => (
-              <tr key={record.id} onClick={() => onOpen(record)}>
-                <td>
-                  <button
-                    className="record-name"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onOpen(record);
-                    }}
-                  >
-                    <span className="record-symbol">E</span>
-                    <span>
-                      <strong>{record.id}</strong>
-                      <small>{record.detail}</small>
-                    </span>
-                  </button>
-                </td>
-                <td>{field(record, "Linked tax invoice")}</td>
-                <td>{record.name}</td>
-                <td>{field(record, "Attached copies")}</td>
-                <td>{field(record, "Notes")}</td>
-                <td>{record.owner}</td>
-                <td className="date-cell">
-                  {record.createdAt
-                    ? new Date(record.createdAt).toLocaleDateString()
-                    : record.updated}
-                </td>
-                <td>
-                  <button
-                    className="row-menu"
-                    aria-label={`View E-Waybill ${record.id}`}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onOpen(record);
-                    }}
-                  >
-                    ...
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    );
-
   return (
     <div className={`table-scroll ${compact ? "compact-table" : ""}`}>
       <table>
@@ -3540,7 +3437,7 @@ function RecordsTable({
 }
 
 function statusTone(status: string) {
-  if (["Active", "Received", "Generated", "Issued", "In warranty", "Converted"].includes(status))
+  if (["Active", "Received", "Generated", "Issued", "In warranty", "Converted", "Accepted"].includes(status))
     return "positive";
   if (
     [
@@ -3550,195 +3447,50 @@ function statusTone(status: string) {
       "In transit",
       "Negotiation",
       "Quotation",
+      "Sent",
+      "Email draft opened",
     ].includes(status)
   )
     return "attention";
-  if (["Draft", "Archived", "Deleted", "Rejected"].includes(status)) return "muted";
+  if (["Draft", "Archived", "Deleted", "Rejected", "Denied", "Expired", "Cancelled"].includes(status)) return "muted";
   return "neutral";
 }
 
 function PipelineBoard({
   rows,
   onOpen,
+  loading,
 }: {
   rows: DemoRecord[];
   onOpen: (record: DemoRecord) => void;
+  loading: boolean;
 }) {
   const { format: formatMoney } = useMoneyFormatters();
+  const columns = pipelineColumns(rows, primaryStages);
   return (
-    <div className="pipeline-board">
-      {primaryStages.slice(0, 6).map((stage) => {
-        const stageRows = rows.filter((row) => row.status === stage);
-        return (
-          <section className="pipeline-column" key={stage}>
-            <header>
-              <span>{stage}</span>
-              <small>{stageRows.length}</small>
-            </header>
-            {stageRows.length ? (
-              stageRows.map((row) => (
-                <button className="pipeline-card" key={row.id} onClick={() => onOpen(row)}>
-                  <small>{row.id}</small>
-                  <strong>{row.name}</strong>
-                  <span>{row.owner}</span>
-                  <b>{formatMoney(row.amount)}</b>
-                </button>
-              ))
-            ) : (
-              <div className="pipeline-empty">No opportunities</div>
-            )}
-          </section>
-        );
-      })}
+    <div className="pipeline-board" aria-busy={loading}>
+      {columns.map((column) => (
+        <section className="pipeline-column" key={column.stage}>
+          <header>
+            <span>{column.stage}</span>
+            <small>{column.rows.length}</small>
+          </header>
+          <span className="pipeline-column-value">{formatMoney(column.value)}</span>
+          {column.rows.length ? (
+            column.rows.map((row) => (
+              <button className="pipeline-card" key={row.id} onClick={() => onOpen(row)}>
+                <small>{row.id}</small>
+                <strong>{row.name}</strong>
+                <span>{row.owner}</span>
+                <b>{formatMoney(row.amount)}</b>
+              </button>
+            ))
+          ) : (
+            <div className="pipeline-empty">{loading ? "Loading…" : "No opportunities"}</div>
+          )}
+        </section>
+      ))}
     </div>
-  );
-}
-
-function LinkedRecordChain({
-  records,
-  onOpen,
-  onArchive,
-}: {
-  records: DemoRecord[];
-  onOpen: (record: DemoRecord) => void;
-  onArchive: (lead: DemoRecord) => void;
-}) {
-  const [selectedId, setSelectedId] = useState("");
-  const [showArchive, setShowArchive] = useState(false);
-  const leads = records.filter(
-    (record) =>
-      record.kind === "Lead" &&
-      (showArchive ? !!record.journeyArchivedAt : !record.journeyArchivedAt),
-  );
-  const lead = leads.find((record) => record.id === selectedId);
-  const documents = lead
-    ? records
-        .filter(
-          (record) =>
-            record.leadId === lead.id &&
-            ["Introduction", "Quotation", "Proforma invoice", "Tax invoice"].includes(record.kind),
-        )
-        .sort((a, b) => (a.createdAt ?? "").localeCompare(b.createdAt ?? ""))
-    : [];
-  const complete = documents.some(
-    (item) => item.kind === "Tax invoice" && ["Generated", "Issued"].includes(item.status),
-  );
-  const stamp = (value?: string) =>
-    value ? new Date(value).toLocaleString() : "Date not available";
-  return (
-    <section className="panel chain-panel">
-      <div className="panel-heading">
-        <div>
-          <h2>Lead journey</h2>
-          <p className="dashboard-chart-subtitle">Records linked to one lead by ID</p>
-        </div>
-        <button
-          type="button"
-          className="text-action"
-          data-tour="journey-archive"
-          onClick={() => {
-            setShowArchive(!showArchive);
-            setSelectedId("");
-          }}
-        >
-          {showArchive ? "Active journeys" : "Archive"}
-        </button>
-      </div>
-      <label className="field" data-tour="journey-select">
-        <span>{showArchive ? "Archived lead" : "Select lead"}</span>
-        <select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}>
-          <option value="">Choose a lead</option>
-          {leads.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.id} - {item.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      {lead ? (
-        <>
-          <div className="journey-summary">
-            <div>
-              <span>Lead</span>
-              <strong>{lead.name}</strong>
-              <small>{lead.id}</small>
-            </div>
-            <div>
-              <span>Owner</span>
-              <strong>{lead.owner}</strong>
-            </div>
-            <div>
-              <span>Lead status</span>
-              <strong>{lead.status}</strong>
-            </div>
-            <div>
-              <span>Linked documents</span>
-              <strong>{documents.length}</strong>
-            </div>
-          </div>
-          <h3 className="journey-timeline-title">Journey timeline</h3>
-          <p className="dashboard-chart-subtitle">Select an entry to see its details.</p>
-          <div className="journey-steps">
-            {[lead, ...documents].map((item, index) => (
-              <div className="journey-item" key={item.id}>
-                {index > 0 && (
-                  <span className="journey-connector" aria-hidden="true">
-                    <span className="journey-dot" />
-                  </span>
-                )}
-                <button type="button" onClick={() => onOpen(item)}>
-                  <strong>
-                    {item.kind}
-                    {item.status === "Draft" ? " (draft)" : ""}
-                  </strong>
-                  <span>
-                    {item.id} ? {item.status}
-                  </span>
-                  <small>
-                    {stamp(
-                      item.kind === "Lead"
-                        ? (item.leadDetails?.createdAt ?? item.createdAt)
-                        : item.createdAt,
-                    )}
-                  </small>
-                  {item.issuedAt && <small>Issued (demo): {stamp(item.issuedAt)}</small>}
-                </button>
-              </div>
-            ))}
-          </div>
-          <div className="journey-footer">
-            <span>
-              {showArchive
-                ? `Archived ${stamp(lead.journeyArchivedAt)}`
-                : complete
-                  ? "Demo tax invoice issued"
-                  : "In progress"}
-            </span>
-            {!showArchive && complete && (
-              <Button
-                onClick={() => {
-                  onArchive(lead);
-                  setSelectedId("");
-                }}
-              >
-                Archive journey
-              </Button>
-            )}
-          </div>
-        </>
-      ) : (
-        <p className="settings-note">
-          {leads.length
-            ? "Select a lead to view its journey."
-            : showArchive
-              ? "No archived journeys."
-              : "No leads available."}
-        </p>
-      )}
-      <p className="settings-note">
-        Demo records only. Tax invoice drafts do not complete a journey; records reset on refresh.
-      </p>
-    </section>
   );
 }
 
@@ -3987,538 +3739,6 @@ function AdminPage({
   );
 }
 
-const invoiceSections = [
-  {
-    title: "Invoice header",
-    fields: ["Invoice number", "Invoice date", "Mode / terms of payment", "Terms of delivery"],
-  },
-  {
-    title: "Reference details",
-    fields: [
-      "Reference number",
-      "Reference date",
-      "Proforma invoice reference number",
-      "Proforma invoice reference date",
-      "Device serial number",
-    ],
-  },
-  {
-    title: "Buyer’s order & delivery",
-    fields: [
-      "Buyer’s order number",
-      "Buyer’s order date",
-      "Tracking",
-      "Tracking number",
-      "Dispatched through",
-      "Destination",
-      "Warranty till",
-    ],
-  },
-  { title: "Document type & currency", fields: ["Document type", "Currency", "Customer country"] },
-  {
-    title: "Customer details",
-    fields: [
-      "Customer / organization name",
-      "Customer email",
-      "Billing address",
-      "Shipping address",
-      "Billing pincode",
-      "Shipping pincode",
-      "Customer GSTIN",
-      "Contact person",
-      "Contact mobile",
-      "Place of supply",
-      "Subject",
-    ],
-  },
-  {
-    title: "Items",
-    fields: [
-      "Item name",
-      "Description",
-      "HSN code",
-      "Quantity",
-      "Unit",
-      "Rate",
-      "GST %",
-      "Discount",
-      "Amount",
-    ],
-  },
-  { title: "Notes", fields: ["Notes"] },
-  {
-    title: "Amount summary",
-    fields: [
-      "Subtotal",
-      "CGST",
-      "SGST",
-      "IGST",
-      "Discount",
-      "Adjustment",
-      "Grand total",
-      "Amount in words",
-    ],
-  },
-  {
-    title: "Company information",
-    fields: ["Company name", "Company address", "Phone", "Email", "Website", "Company GSTIN"],
-  },
-  {
-    title: "Bank details",
-    fields: ["Bank account name", "Banker", "Bank account number", "IFSC", "PAN"],
-  },
-  { title: "Terms & conditions", fields: ["Term"] },
-  { title: "Authorized signatory", fields: ["Signatory name", "Signatory title"] },
-];
-
-function TaxInvoiceForm({
-  stamps,
-  leads,
-  sources,
-  onCancel,
-  onSave,
-}: {
-  stamps: SignatureStamp[];
-  leads: DemoRecord[];
-  sources: DemoRecord[];
-  onCancel: () => void;
-  onSave: (record: DemoRecord) => void;
-}) {
-  const { code: currencyCode } = useMoneyFormatters();
-  const formRef = useRef<HTMLFormElement>(null);
-  const [sourceSearch, setSourceSearch] = useState<Record<string, string>>({});
-  const [sourceSelection, setSourceSelection] = useState<Record<string, string>>({});
-  const [linkedLead, setLinkedLead] = useState("");
-  const [loadedSource, setLoadedSource] = useState<DemoRecord | null>(null);
-  const [sourceMessage, setSourceMessage] = useState("");
-  const [trackingAttachment, setTrackingAttachment] = useState<File | null>(null);
-  const [sameBilling, setSameBilling] = useState(false);
-  const setField = (name: string, value: string) => {
-    const field = formRef.current?.elements.namedItem(name);
-    if (
-      field instanceof HTMLInputElement ||
-      field instanceof HTMLTextAreaElement ||
-      field instanceof HTMLSelectElement
-    )
-      field.value = value;
-  };
-  const loadSource = (kind: string) => {
-    const pool = kind === "Lead" ? leads : sources.filter((item) => item.kind === kind);
-    const record = pool.find((item) => item.id === sourceSelection[kind]);
-    if (!record) {
-      setSourceMessage(`Select a ${kind.toLowerCase()} first.`);
-      return;
-    }
-    setSameBilling(false);
-    if (kind === "Lead") {
-      setField("Customer details:0:Customer / organization name", record.name);
-      setField("Customer details:0:Customer email", record.leadDetails?.email ?? "");
-      setField("Customer details:0:Contact mobile", record.leadDetails?.phone ?? "");
-      setField("Customer details:0:Billing address", record.leadDetails?.address ?? "");
-      setLinkedLead(record.id);
-      setLoadedSource(null);
-      setField("Reference details:0:Proforma invoice reference number", "");
-      setField("Reference details:0:Proforma invoice reference date", "");
-    } else {
-      const fields: Array<{ name: string; value: string }> = [];
-      let itemCount = 0;
-      const extraTerms: number[] = [];
-      for (const section of record.invoiceDetails ?? [])
-        for (const field of section.fields) {
-          const sectionName =
-            section.section === "Document type and currency"
-              ? "Document type & currency"
-              : section.section === "Buyer's order and delivery details"
-                ? (invoiceSections.find((part) => part.title.startsWith("Buyer"))?.title ??
-                  section.section)
-                : section.section === "Terms and conditions"
-                  ? "Terms & conditions"
-                  : section.section;
-          const itemMatch = /^Item (\d+): (.+)$/.exec(field.label);
-          const termMatch = /^Term (\d+)$/.exec(field.label);
-          if (sectionName === "Items" && itemMatch) {
-            const index = Number(itemMatch[1]) - 1;
-            itemCount = Math.max(itemCount, index + 1);
-            fields.push({ name: `Items:${index}:${itemMatch[2]}`, value: field.value });
-          } else if (sectionName === "Terms & conditions" && termMatch) {
-            const index = Number(termMatch[1]);
-            if (index === 1) fields.push({ name: "Terms & conditions:0:Term", value: field.value });
-            else {
-              extraTerms.push(index);
-              fields.push(
-                { name: `Terms & conditions:extra:${index}:label`, value: `Term ${index}` },
-                { name: `Terms & conditions:extra:${index}:value`, value: field.value },
-              );
-            }
-          } else if (
-            invoiceSections.some(
-              (part) => part.title === sectionName && part.fields.includes(field.label),
-            ) &&
-            sectionName !== "Invoice header"
-          )
-            fields.push({ name: `${sectionName}:0:${field.label}`, value: field.value });
-        }
-      setItems(Array.from({ length: Math.max(1, itemCount) }, (_, index) => index));
-      setExtraFields((current) => ({ ...current, "Terms & conditions": extraTerms }));
-      setField("Customer details:0:Customer / organization name", record.name);
-      setField(
-        "Reference details:0:Proforma invoice reference number",
-        kind === "Proforma invoice" ? record.id : "",
-      );
-      setField(
-        "Reference details:0:Proforma invoice reference date",
-        kind === "Proforma invoice" ? (record.quotation?.date ?? "") : "",
-      );
-      setLinkedLead(record.leadId ?? "");
-      setLoadedSource(record);
-      requestAnimationFrame(() => fields.forEach((field) => setField(field.name, field.value)));
-    }
-    setSourceMessage(
-      `Loaded ${kind.toLowerCase()} ${record.id}. Review the invoice fields before saving.`,
-    );
-  };
-  const [extraFields, setExtraFields] = useState<Record<string, number[]>>({});
-  const [items, setItems] = useState([0]);
-  const [signature, setSignature] = useState(stamps.find((stamp) => stamp.isDefault)?.id ?? "");
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const details = invoiceSections.map((section) => {
-      const fields = section.fields.flatMap((label) =>
-        (section.title === "Items" ? items : [0]).map((index) => ({
-          label: section.title === "Items" ? `Item ${index + 1}: ${label}` : label,
-          value: String(data.get(`${section.title}:${index}:${label}`) ?? "").trim(),
-        })),
-      );
-      for (const index of extraFields[section.title] ?? []) {
-        const name = String(data.get(`${section.title}:extra:${index}:label`) ?? "").trim();
-        const value = String(data.get(`${section.title}:extra:${index}:value`) ?? "").trim();
-        if (name || value) fields.push({ label: name || "Additional field", value });
-      }
-      if (section.title === "Authorized signatory")
-        fields.push({
-          label: "Signature stamp",
-          value: stamps.find((stamp) => stamp.id === signature)?.label ?? "None",
-        });
-      return { section: section.title, fields: fields.filter((field) => field.value) };
-    });
-    const get = (section: string, label: string) =>
-      String(data.get(`${section}:0:${label}`) ?? "").trim();
-    onSave({
-      id: get("Invoice header", "Invoice number"),
-      name: get("Customer details", "Customer / organization name"),
-      detail: "Tax invoice draft",
-      kind: "Tax invoice",
-      status: "Draft",
-      owner: "Workspace user",
-      amount: 0,
-      updated: "Today",
-      invoiceDetails: details,
-      ...(data.get("moreDevices") ? { moreDevices: true } : {}),
-      createdAt: new Date().toISOString(),
-      ...(linkedLead ? { leadId: linkedLead } : {}),
-      ...(loadedSource?.kind === "Quotation" ? { quotationId: loadedSource.id } : {}),
-      ...(loadedSource?.kind === "Proforma invoice" ? { proformaId: loadedSource.id } : {}),
-      ...(trackingAttachment ? { trackingAttachment } : {}),
-    });
-  };
-  return (
-    <>
-      <PageHeading
-        eyebrow="SALES DOCUMENTS"
-        title="Create tax invoice"
-        description="Enter invoice details and add any extra fields your company needs."
-      />
-      <form ref={formRef} className="tax-invoice-form" onSubmit={submit}>
-        <p className="settings-note">
-          Demo draft only. Tax calculations and PDF generation are not connected.
-        </p>
-        {(["Lead", "Quotation", "Proforma invoice"] as const).map((kind) => {
-          const pool = kind === "Lead" ? leads : sources.filter((item) => item.kind === kind);
-          const query = (sourceSearch[kind] ?? "").toLowerCase();
-          return (
-            <section className="panel tax-invoice-section" key={kind}>
-              <div className="tax-invoice-section-heading">
-                <h2>Fetch from {kind.toLowerCase()}</h2>
-              </div>
-              <div className="proforma-fetch">
-                <label className="field">
-                  <span>Search {kind.toLowerCase()}</span>
-                  <input
-                    value={sourceSearch[kind] ?? ""}
-                    onChange={(event) =>
-                      setSourceSearch((current) => ({ ...current, [kind]: event.target.value }))
-                    }
-                    placeholder="Search by number, name, email or phone"
-                  />
-                </label>
-                <label className="field">
-                  <span>Select {kind.toLowerCase()}</span>
-                  <select
-                    value={sourceSelection[kind] ?? ""}
-                    onChange={(event) =>
-                      setSourceSelection((current) => ({ ...current, [kind]: event.target.value }))
-                    }
-                  >
-                    <option value="">Choose a record</option>
-                    {pool
-                      .filter((item) =>
-                        [item.id, item.name, item.leadDetails?.email, item.leadDetails?.phone]
-                          .join(" ")
-                          .toLowerCase()
-                          .includes(query),
-                      )
-                      .map((item) => (
-                        <option value={item.id} key={item.id}>
-                          {item.id} - {item.name}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-                <Button type="button" onClick={() => loadSource(kind)}>
-                  Load {kind.toLowerCase()} data
-                </Button>
-              </div>
-            </section>
-          );
-        })}
-        {sourceMessage && (
-          <p role="status" className="settings-note">
-            {sourceMessage}
-          </p>
-        )}
-        {invoiceSections.map((section) => (
-          <section className="panel tax-invoice-section" key={section.title}>
-            <div className="tax-invoice-section-heading">
-              <h2>{section.title}</h2>
-              <button
-                type="button"
-                onClick={() =>
-                  setExtraFields((current) => ({
-                    ...current,
-                    [section.title]: [...(current[section.title] ?? []), Date.now()],
-                  }))
-                }
-              >
-                + Add field
-              </button>
-            </div>
-            {(section.title === "Items" ? items : [0]).map((index) => (
-              <div className="tax-invoice-fields" key={index}>
-                {section.title === "Items" && (
-                  <strong className="tax-invoice-item-label">
-                    Item {index + 1}
-                    {items.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setItems((current) => current.filter((item) => item !== index))
-                        }
-                      >
-                        Remove
-                      </button>
-                    )}
-                  </strong>
-                )}
-                {section.fields.map((label) => (
-                  <label className="field" key={label}>
-                    <span>
-                      {label}
-                      {["Invoice number", "Invoice date", "Customer / organization name"].includes(
-                        label,
-                      ) && " *"}
-                    </span>
-                    {label === "Currency" ? (
-                      <select
-                        name={`${section.title}:${index}:${label}`}
-                        defaultValue={currencyCode}
-                      >
-                        {demoCurrencyOptions.map((option) => (
-                          <option key={option.code} value={option.code}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
-                    ) : label === "Document type" ? (
-                      <select name={`${section.title}:${index}:${label}`} defaultValue="Domestic">
-                        <option>Domestic</option>
-                        <option>Export</option>
-                      </select>
-                    ) : (
-                      <input
-                        name={`${section.title}:${index}:${label}`}
-                        type={
-                          label.toLowerCase().includes("date") || label === "Warranty till"
-                            ? "date"
-                            : "text"
-                        }
-                        required={[
-                          "Invoice number",
-                          "Invoice date",
-                          "Customer / organization name",
-                        ].includes(label)}
-                        onChange={(event) => {
-                          if (
-                            sameBilling &&
-                            section.title === "Customer details" &&
-                            label.startsWith("Billing ")
-                          )
-                            setField(
-                              `Customer details:0:${label.replace("Billing", "Shipping")}`,
-                              event.target.value,
-                            );
-                        }}
-                      />
-                    )}
-                    {label === "Warranty till" && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const base = formRef.current?.elements.namedItem(
-                            "Invoice header:0:Invoice date",
-                          );
-                          if (!(base instanceof HTMLInputElement) || !base.value) {
-                            setSourceMessage(
-                              "Enter the invoice date first to calculate the warranty date.",
-                            );
-                            return;
-                          }
-                          const [year, month, day] = base.value.split("-").map(Number);
-                          const date = new Date(year!, month! - 1, day!);
-                          date.setFullYear(date.getFullYear() + 1);
-                          setField(
-                            `${section.title}:${index}:${label}`,
-                            `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`,
-                          );
-                        }}
-                      >
-                        +1 year from invoice date
-                      </button>
-                    )}
-                  </label>
-                ))}
-              </div>
-            ))}
-            {section.title === "Reference details" && (
-              <label className="quote-checkbox">
-                <input type="checkbox" name="moreDevices" /> More than 5 devices
-              </label>
-            )}
-            {section.title.startsWith("Buyer") && (
-              <label className="field">
-                <span>Tracking attachment (PDF or image, maximum 10 MB)</span>
-                <input
-                  type="file"
-                  accept="application/pdf,image/png,image/jpeg"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    if (
-                      file &&
-                      (file.size > 10 * 1024 * 1024 ||
-                        !["application/pdf", "image/png", "image/jpeg"].includes(file.type))
-                    ) {
-                      event.target.value = "";
-                      setTrackingAttachment(null);
-                      setSourceMessage("Choose a PDF, PNG or JPEG file no larger than 10 MB.");
-                      return;
-                    }
-                    setTrackingAttachment(file ?? null);
-                  }}
-                />
-              </label>
-            )}
-            {section.title === "Customer details" && (
-              <label className="quote-checkbox">
-                <input
-                  type="checkbox"
-                  checked={sameBilling}
-                  onChange={(event) => {
-                    setSameBilling(event.target.checked);
-                    if (event.target.checked) {
-                      for (const label of ["address", "pincode"]) {
-                        const billing = formRef.current?.elements.namedItem(
-                          `Customer details:0:Billing ${label}`,
-                        );
-                        if (billing instanceof HTMLInputElement)
-                          setField(`Customer details:0:Shipping ${label}`, billing.value);
-                      }
-                    }
-                  }}
-                />{" "}
-                Same as billing address
-              </label>
-            )}
-            {section.title === "Items" && (
-              <button
-                className="tax-invoice-add"
-                type="button"
-                onClick={() => setItems((current) => [...current, Math.max(...current) + 1])}
-              >
-                + Add item
-              </button>
-            )}
-            {(extraFields[section.title] ?? []).map((index) => (
-              <div className="tax-invoice-extra" key={index}>
-                <label className="field">
-                  <span>Field name</span>
-                  <input name={`${section.title}:extra:${index}:label`} required />
-                </label>
-                <label className="field">
-                  <span>Value</span>
-                  <input name={`${section.title}:extra:${index}:value`} />
-                </label>
-                <button
-                  type="button"
-                  aria-label={`Remove additional field in ${section.title}`}
-                  onClick={() =>
-                    setExtraFields((current) => ({
-                      ...current,
-                      [section.title]:
-                        current[section.title]?.filter((item) => item !== index) ?? [],
-                    }))
-                  }
-                >
-                  Remove
-                </button>
-              </div>
-            ))}
-            {section.title === "Authorized signatory" && (
-              <div className="tax-invoice-signature">
-                <label className="field">
-                  <span>Signature stamp</span>
-                  <select value={signature} onChange={(event) => setSignature(event.target.value)}>
-                    <option value="">No signature</option>
-                    {stamps.map((stamp) => (
-                      <option key={stamp.id} value={stamp.id}>
-                        {stamp.label}
-                        {stamp.isDefault ? " (default)" : ""}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {signature && stamps.find((stamp) => stamp.id === signature) && (
-                  <img
-                    src={stamps.find((stamp) => stamp.id === signature)!.preview}
-                    alt="Selected signature preview"
-                  />
-                )}
-                <small>Manage stamps in Admin → Signatures.</small>
-              </div>
-            )}
-          </section>
-        ))}
-        <div className="tax-invoice-actions">
-          <Button type="button" onClick={onCancel}>
-            Cancel
-          </Button>
-          <Button type="submit" className="primary-button">
-            Save demo draft
-          </Button>
-        </div>
-      </form>
-    </>
-  );
-}
 
 function SignatureManagement({
   stamps,
@@ -4745,11 +3965,8 @@ function SettingsPage({
   onResetAppearance,
   currency,
   setCurrency,
-  orderTrackingWorkflow,
-  orderTrackingTemplate,
   moduleAccessManagedByPlatform,
   canConfigureOrderTrackingWorkflow,
-  onSaveOrderTrackingWorkflow,
   saved,
   setSaved,
   notify,
@@ -4771,51 +3988,16 @@ function SettingsPage({
   onResetAppearance: () => void | Promise<void>;
   currency: DemoCurrencyCode;
   setCurrency: (currency: DemoCurrencyCode) => void;
-  orderTrackingWorkflow: DemoOrderTrackingStageDefinition[];
-  orderTrackingTemplate: OrderTrackingWorkflowTemplate;
   moduleAccessManagedByPlatform: boolean;
   canConfigureOrderTrackingWorkflow: boolean;
-  onSaveOrderTrackingWorkflow: (
-    workflow: DemoOrderTrackingStageDefinition[],
-    template: OrderTrackingWorkflowTemplate,
-  ) => void;
   saved: Record<string, string>;
   setSaved: (saved: Record<string, string>) => void;
   notify: (message: string) => void;
 }) {
-  const [workflowDraft, setWorkflowDraft] = useState(orderTrackingWorkflow);
-  const [workflowTemplateDraft, setWorkflowTemplateDraft] = useState(orderTrackingTemplate);
-  useEffect(() => {
-    setWorkflowDraft(orderTrackingWorkflow);
-    setWorkflowTemplateDraft(orderTrackingTemplate);
-  }, [orderTrackingTemplate, orderTrackingWorkflow]);
   const save = () => {
     if (setting.key === "organization" && !onSaveOrganization()) {
       notify("Enter a company name.");
       return;
-    }
-    if (setting.key === "workflows") {
-      const names = workflowDraft.map((stage) => stage.name.trim().toLowerCase());
-      if (
-        !workflowDraft.some((stage) => stage.enabled && stage.required) ||
-        workflowDraft.some((stage) => !stage.name.trim()) ||
-        new Set(names).size !== names.length ||
-        workflowDraft.some(
-          (stage) =>
-            stage.defaultExpectedHours !== null &&
-            (!Number.isFinite(stage.defaultExpectedHours) || stage.defaultExpectedHours <= 0),
-        )
-      ) {
-        notify(
-          "Use unique stage names, at least one enabled required stage, and positive hours or no SLA.",
-        );
-        return;
-      }
-      if (!canConfigureOrderTrackingWorkflow) {
-        notify("Order Tracking workflow settings are not available for this workspace.");
-        return;
-      }
-      onSaveOrderTrackingWorkflow(workflowDraft, workflowTemplateDraft);
     }
     setSaved({
       ...saved,
@@ -4828,73 +4010,6 @@ function SettingsPage({
     !moduleAccessManagedByPlatform &&
     tenant.modules.includes(id) &&
     setModules(enabled(id) ? modules.filter((item) => item !== id) : [...modules, id]);
-  const updateWorkflowStage = (id: string, updates: Partial<DemoOrderTrackingStageDefinition>) =>
-    setWorkflowDraft((current) =>
-      current.map((stage) => (stage.id === id ? { ...stage, ...updates } : stage)),
-    );
-  const moveWorkflowStage = (index: number, direction: -1 | 1) => {
-    const target = index + direction;
-    if (target < 0 || target >= workflowDraft.length) return;
-    const reordered = [...workflowDraft];
-    [reordered[index], reordered[target]] = [reordered[target]!, reordered[index]!];
-    setWorkflowDraft(reordered.map((stage, order) => ({ ...stage, sequence: order + 1 })));
-  };
-  const addWorkflowStage = () => {
-    if (workflowDraft.length >= 20) return;
-    setWorkflowTemplateDraft("custom");
-    setWorkflowDraft((current) => [
-      ...current,
-      {
-        id: "optional-" + window.crypto.randomUUID(),
-        name: "New stage",
-        sequence: current.length + 1,
-        defaultExpectedHours: null,
-        enabled: true,
-        required: false,
-      },
-    ]);
-  };
-  const chooseWorkflowTemplate = (template: OrderTrackingWorkflowTemplate) => {
-    if (
-      JSON.stringify(workflowDraft) !== JSON.stringify(orderTrackingWorkflow) &&
-      !window.confirm("Replace the unsaved workflow changes with this template?")
-    )
-      return;
-    const names = orderTrackingWorkflowTemplates[template].stages.length
-      ? orderTrackingWorkflowTemplates[template].stages
-      : ["New stage"];
-    setWorkflowTemplateDraft(template);
-    setWorkflowDraft(
-      names.map((name, index) => ({
-        id:
-          workflowDraft[index]?.id ??
-          `${template}-${index + 1}-${name
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, "-")
-            .replace(/^-|-$/g, "")}`,
-        name,
-        sequence: index + 1,
-        defaultExpectedHours: null,
-        enabled: true,
-        required: true,
-      })),
-    );
-  };
-  const removeWorkflowStage = (id: string) => {
-    if (
-      workflowDraft.length <= 1 ||
-      !window.confirm(
-        "Remove this stage from the new workflow version? Existing orders keep their saved stages.",
-      )
-    )
-      return;
-    setWorkflowDraft((current) =>
-      current
-        .filter((stage) => stage.id !== id)
-        .map((stage, index) => ({ ...stage, sequence: index + 1 })),
-    );
-    setWorkflowTemplateDraft("custom");
-  };
   return (
     <>
       <PageHeading
@@ -4904,7 +4019,7 @@ function SettingsPage({
       >
         {setting.key === "appearance" ? (
           <span className="saved-label">Applied in this browser</span>
-        ) : setting.key !== "users" && setting.key !== "modules" ? (
+        ) : setting.key !== "users" && setting.key !== "modules" && setting.key !== "workflows" ? (
           <Button className="primary-button" onClick={save}>
             Save changes
           </Button>
@@ -4990,7 +4105,7 @@ function SettingsPage({
           {setting.key === "modules" && (
             <div className="module-settings">
               {groups
-                .filter((group) => !["admin", "global-search", "settings"].includes(group.id))
+                .filter((group) => !["admin", "settings"].includes(group.id))
                 .map((group) => {
                   const moduleId = group.moduleId ?? group.id;
                   const selected = moduleAccessManagedByPlatform
@@ -5041,157 +4156,10 @@ function SettingsPage({
                 </div>
                 <Button onClick={() => notify("Workflow editor preview only")}>＋ Add stage</Button>
               </div>
-              <div className="workflow-preview order-workflow-editor">
-                <div className="order-workflow-heading">
-                  <div>
-                    <h3>Order Tracking Configuration</h3>
-                    <p>
-                      Customize your company's fulfillment stages. Changes apply to new orders;
-                      existing orders keep their saved stages.
-                    </p>
-                  </div>
-                </div>
-                <label className="field order-workflow-template">
-                  <span>Workflow template</span>
-                  <select
-                    value={workflowTemplateDraft}
-                    disabled={!canConfigureOrderTrackingWorkflow}
-                    onChange={(event) =>
-                      chooseWorkflowTemplate(event.target.value as OrderTrackingWorkflowTemplate)
-                    }
-                  >
-                    {Object.entries(orderTrackingWorkflowTemplates).map(([key, template]) => (
-                      <option value={key} key={key}>
-                        {template.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <div className="order-workflow-stage-list">
-                  <div className="order-workflow-heading">
-                    <h4>Workflow stages</h4>
-                    <Button
-                      className="order-workflow-action-button is-primary"
-                      onClick={addWorkflowStage}
-                      disabled={!canConfigureOrderTrackingWorkflow || workflowDraft.length >= 20}
-                    >
-                      + Add stage
-                    </Button>
-                  </div>
-                  {workflowDraft.map((stage, index) => (
-                    <div className="order-workflow-stage-row" key={stage.id}>
-                      <span className="order-workflow-sequence">{index + 1}</span>
-                      <label className="field">
-                        <span>Stage name</span>
-                        <input
-                          value={stage.name}
-                          maxLength={80}
-                          disabled={!canConfigureOrderTrackingWorkflow}
-                          onChange={(event) =>
-                            updateWorkflowStage(stage.id, { name: event.target.value })
-                          }
-                        />
-                      </label>
-                      <label className="field">
-                        <span>Default expected hours</span>
-                        <input
-                          type="number"
-                          min="0.1"
-                          max="8760"
-                          step="0.5"
-                          placeholder="No SLA"
-                          value={stage.defaultExpectedHours ?? ""}
-                          disabled={!canConfigureOrderTrackingWorkflow}
-                          onChange={(event) =>
-                            updateWorkflowStage(stage.id, {
-                              defaultExpectedHours: event.target.value.trim()
-                                ? Number(event.target.value)
-                                : null,
-                            })
-                          }
-                        />
-                      </label>
-                      <label className="order-workflow-enabled">
-                        <input
-                          type="checkbox"
-                          checked={stage.required}
-                          disabled={!canConfigureOrderTrackingWorkflow}
-                          onChange={(event) =>
-                            updateWorkflowStage(stage.id, {
-                              required: event.target.checked,
-                              enabled: stage.enabled || event.target.checked,
-                            })
-                          }
-                        />
-                        <span>Required</span>
-                      </label>
-                      <label className="order-workflow-enabled">
-                        <input
-                          type="checkbox"
-                          checked={stage.enabled}
-                          disabled={!canConfigureOrderTrackingWorkflow || stage.required}
-                          onChange={(event) =>
-                            updateWorkflowStage(stage.id, { enabled: event.target.checked })
-                          }
-                        />
-                        <span>Active</span>
-                      </label>
-                      <div className="order-workflow-order-actions">
-                        <Button
-                          className="order-workflow-action-button is-icon"
-                          aria-label={`Move ${stage.name} up`}
-                          disabled={!canConfigureOrderTrackingWorkflow || index === 0}
-                          onClick={() => moveWorkflowStage(index, -1)}
-                        >
-                          ↑
-                        </Button>
-                        <Button
-                          className="order-workflow-action-button is-icon"
-                          aria-label={`Move ${stage.name} down`}
-                          disabled={
-                            !canConfigureOrderTrackingWorkflow || index === workflowDraft.length - 1
-                          }
-                          onClick={() => moveWorkflowStage(index, 1)}
-                        >
-                          ↓
-                        </Button>
-                        <Button
-                          className="order-workflow-action-button is-danger"
-                          aria-label={`Delete ${stage.name}`}
-                          disabled={!canConfigureOrderTrackingWorkflow || workflowDraft.length <= 1}
-                          onClick={() => removeWorkflowStage(stage.id)}
-                        >
-                          Delete
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <div className="order-workflow-footer">
-                  <Button
-                    className="order-workflow-action-button"
-                    onClick={() => {
-                      setWorkflowDraft(orderTrackingWorkflow);
-                      setWorkflowTemplateDraft(orderTrackingTemplate);
-                    }}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    className="order-workflow-action-button"
-                    onClick={() => chooseWorkflowTemplate("general-business")}
-                    disabled={!canConfigureOrderTrackingWorkflow}
-                  >
-                    Restore Template Defaults
-                  </Button>
-                </div>
-                <p className="settings-note">
-                  Workflow editing is demo-only. Changes are stored in this browser and affect new
-                  orders; plan entitlement checks and API authorization are not connected.
-                  {!canConfigureOrderTrackingWorkflow &&
-                    " This workspace does not have the Operations module enabled."}
-                </p>
-              </div>
+              <OrderWorkflowSettings
+                canConfigure={canConfigureOrderTrackingWorkflow}
+                onNotify={notify}
+              />
             </>
           )}
           {setting.key === "templates" && (
@@ -5270,16 +4238,21 @@ function Field({
 function CreateDialog({
   kind,
   leads,
+  invoices,
   record,
+  saving,
   onClose,
   onSubmit,
 }: {
   kind: string;
   leads: DemoRecord[];
+  invoices: DemoRecord[];
   record?: DemoRecord | undefined;
+  saving: boolean;
   onClose: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
+  const persisted = kind === "Lead" || kind === "Payment";
   return (
     <div
       className="modal-backdrop"
@@ -5299,11 +4272,13 @@ function CreateDialog({
         <button className="modal-close" aria-label="Close dialog" onClick={onClose}>
           ×
         </button>
-        <p className="eyebrow">DEMO RECORD</p>
+        <p className="eyebrow">{persisted ? kind.toUpperCase() : "DEMO RECORD"}</p>
         <h2 id="create-title">{record ? "Edit lead" : `Add ${displayRecordKindLower(kind)}`}</h2>
         <p className="modal-description">
-          {record
-            ? "Update this lead in the demo workspace. Refreshing resets the preview."
+          {persisted
+            ? record
+              ? "Changes are saved to your company workspace."
+              : `This ${displayRecordKindLower(kind)} is saved to your company workspace.`
             : "This creates a fictional record. Refreshing the page resets the preview."}
         </p>
         <form onSubmit={onSubmit}>
@@ -5394,12 +4369,42 @@ function CreateDialog({
               <label className="field">
                 <span>Origin</span>
                 <select name="origin" defaultValue={record?.leadDetails?.origin ?? "Manual entry"}>
-                  <option>Manual entry</option>
-                  <option>Website</option>
-                  <option>Referral</option>
-                  <option>Event</option>
-                  <option>Partner</option>
+                  {(leadOriginOptions.some((option) => option === record?.leadDetails?.origin) || !record?.leadDetails?.origin
+                    ? [...leadOriginOptions]
+                    : [...leadOriginOptions, record.leadDetails.origin]
+                  ).map((option) => (
+                    <option key={option}>{option}</option>
+                  ))}
                 </select>
+              </label>
+              <label className="field">
+                <span>
+                  Lead type <i>*</i>
+                </span>
+                <select
+                  name="leadDirection"
+                  required
+                  defaultValue={record ? leadDirectionValue(record.leadDetails?.leadDirection) : ""}
+                >
+                  <option value="">Choose inbound or outbound</option>
+                  {leadDirectionOptions.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>Estimated value</span>
+                <input
+                  name="amount"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  inputMode="decimal"
+                  placeholder="0"
+                  defaultValue={record?.amount ? String(record.amount) : ""}
+                />
               </label>
             </div>
           ) : (
@@ -5416,7 +4421,7 @@ function CreateDialog({
               </label>
             </>
           )}
-          {["Introduction", "Quotation", "Proforma invoice"].includes(kind) && (
+          {["Introduction", "Quotation", "Proforma invoice", "Payment"].includes(kind) && (
             <label className="field">
               <span>Related lead</span>
               <select name="leadId" defaultValue="">
@@ -5429,19 +4434,48 @@ function CreateDialog({
               </select>
             </label>
           )}
+          {kind === "Payment" && (
+            <label className="field">
+              <span>Tax invoice</span>
+              <select name="taxInvoiceId" defaultValue="">
+                <option value="">Not linked to an invoice</option>
+                {invoices.map((invoice) => (
+                  <option key={invoice.id} value={invoice.id}>
+                    {invoice.id} - {invoice.name} ({invoice.leadId ?? "no lead"})
+                  </option>
+                ))}
+              </select>
+              <small>
+                Linked payments update the invoice and its e-invoice automatically once marked Received. The lead
+                comes from the invoice.
+              </small>
+            </label>
+          )}
           {kind !== "Lead" &&
             ["Quotation", "Tax invoice", "Payment", "Credit note"].includes(kind) && (
               <label className="field">
-                <span>Illustrative amount</span>
-                <input name="amount" type="number" min="0" step="1" placeholder="0" />
+                <span>{kind === "Payment" ? "Amount" : "Illustrative amount"}</span>
+                <input
+                  name="amount"
+                  type="number"
+                  min="0"
+                  step={kind === "Payment" ? "0.01" : "1"}
+                  placeholder="0"
+                />
               </label>
             )}
           <div className="modal-footer">
             <Button type="button" onClick={onClose}>
               Cancel
             </Button>
-            <Button className="primary-button" type="submit">
-              {record ? "Save changes" : `Add demo ${displayRecordKindLower(kind)}`}
+            <Button className="primary-button" type="submit" disabled={saving}>
+              {saving
+                ? "Saving…"
+                : record
+                  ? "Save changes"
+                  : persisted
+                    ? `Save ${displayRecordKindLower(kind)}`
+                    : `Add demo ${displayRecordKindLower(kind)}`}
             </Button>
           </div>
         </form>
@@ -5667,14 +4701,23 @@ function RecordDialog({
   onStatusChange,
   onIssueInvoice,
   onFollowUpChange,
+  onCreateOrderFromQuotation,
 }: {
   record: DemoRecord;
   onClose: () => void;
   onStatusChange: (record: DemoRecord, status: string) => void;
   onIssueInvoice: (record: DemoRecord) => void;
   onFollowUpChange: (record: DemoRecord, followUp: DemoRecord["followUp"]) => void;
+  onCreateOrderFromQuotation: (record: DemoRecord) => void;
 }) {
   const { format: formatMoney } = useMoneyFormatters();
+  const invoiceCurrency =
+    record.invoiceDetails
+      ?.find((item) => item.section === "Document type & currency" || item.section === "Credit note details")
+      ?.fields.find((item) => item.label === "Currency")?.value || "INR";
+  const invoiceValue = record.invoiceDetails
+    ?.find((item) => item.section === "Amount summary")
+    ?.fields.find((item) => item.label === "Grand total")?.value;
   return (
     <div
       className="modal-backdrop detail-backdrop"
@@ -5717,7 +4760,51 @@ function RecordDialog({
                 Issue demo invoice
               </button>
             )
-          ) : record.kind === "E-Waybill" ? null : (
+          ) : record.kind === "E-Waybill" ? null : record.kind === "Lead" ? (
+            nextLeadStage(record.status) && (
+              <button onClick={() => onStatusChange(record, nextLeadStage(record.status)!)}>
+                Advance to {nextLeadStage(record.status)} →
+              </button>
+            )
+          ) : record.kind === "Quotation" ? (
+            <div className="quotation-row-actions">
+              {quotationNextStatuses(record.status).map((next) => (
+                <button
+                  key={next}
+                  type="button"
+                  className={next === "Rejected" ? "quotation-action quotation-action-danger" : "quotation-action quotation-action-primary"}
+                  onClick={() => onStatusChange(record, next)}
+                >
+                  {quotationActionLabels[next]}
+                </button>
+              ))}
+              {record.status === "Accepted" && (
+                <button
+                  type="button"
+                  className="quotation-action quotation-action-primary"
+                  onClick={() => onCreateOrderFromQuotation(record)}
+                >
+                  Create order
+                </button>
+              )}
+            </div>
+          ) : record.kind === "Introduction" ? (
+            record.status !== "Sent" && (
+              <button onClick={() => onStatusChange(record, "Sent")}>Mark as sent →</button>
+            )
+          ) : record.kind === "Proforma invoice" ? (
+            proformaNextStatuses(record.status).map((next) => (
+              <button key={next} onClick={() => onStatusChange(record, next)}>
+                {proformaActionLabels[next]}
+              </button>
+            ))
+          ) : record.kind === "Payment" ? (
+            nextPaymentStatus(record.status) && (
+              <button onClick={() => onStatusChange(record, nextPaymentStatus(record.status)!)}>
+                Mark as {nextPaymentStatus(record.status)!.toLowerCase()} →
+              </button>
+            )
+          ) : (
             <button
               onClick={() => {
                 const next =
@@ -5744,8 +4831,12 @@ function RecordDialog({
           )}
           {record.issuedAt && (
             <div>
-              <dt>Issued (demo)</dt>
-              <dd>{new Date(record.issuedAt).toLocaleString()}</dd>
+              <dt>{isPersistedKind(record.kind) ? "Issued" : "Issued (demo)"}</dt>
+              <dd>
+                {isPersistedKind(record.kind)
+                  ? displayInvoiceDateTime(record.issuedAt)
+                  : new Date(record.issuedAt).toLocaleString()}
+              </dd>
             </div>
           )}
           <div>
@@ -5753,17 +4844,23 @@ function RecordDialog({
             <dd>{record.owner}</dd>
           </div>
           <div>
-            <dt>Illustrative value</dt>
-            <dd>{formatMoney(record.amount)}</dd>
+            <dt>{isPersistedKind(record.kind) ? "Value" : "Illustrative value"}</dt>
+            <dd>
+              {record.kind === "Tax invoice"
+                ? formatInvoiceMoney(invoiceValue || record.amount.toFixed(2), invoiceCurrency)
+                : formatMoney(record.amount)}
+            </dd>
           </div>
           <div>
             <dt>Last updated</dt>
             <dd>{record.updated}</dd>
           </div>
-          <div>
-            <dt>Workspace</dt>
-            <dd>Current demo tenant</dd>
-          </div>
+          {!isPersistedKind(record.kind) && (
+            <div>
+              <dt>Workspace</dt>
+              <dd>Current demo tenant</dd>
+            </div>
+          )}
         </dl>
         {record.kind === "Lead" && (
           <section className="followup-editor">
@@ -5817,54 +4914,46 @@ function RecordDialog({
               {section.fields.map((field, index) => (
                 <div key={`${field.label}-${index}`}>
                   <dt>{field.label}</dt>
-                  <dd>{field.value}</dd>
+                  <dd>
+                    {record.kind === "Tax invoice"
+                      ? displayInvoiceDetailValue(section.section, field.label, field.value, invoiceCurrency)
+                      : field.value}
+                  </dd>
                 </div>
               ))}
             </dl>
           </section>
         ))}
-        {record.kind === "E-Waybill" && !!record.eWaybillFiles?.length && (
-          <section className="invoice-detail-section">
-            <h3>Uploaded copies</h3>
-            <ul className="einvoice-file-list">
-              {record.eWaybillFiles.map((file, index) => (
-                <li key={`${file.name}-${file.size}-${index}`}>
-                  <span>{file.name}</span>
-                  <small>{(file.size / (1024 * 1024)).toFixed(2)} MB</small>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const url = URL.createObjectURL(file);
-                      window.open(url, "_blank", "noopener,noreferrer");
-                      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-                    }}
-                  >
-                    Open
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
         <section className="timeline">
           <h3>Activity timeline</h3>
-          {[
-            "Record created in demo workspace",
-            `Status: ${record.status}`,
-            "Commercial history is illustrative",
-          ].map((item, index) => (
-            <div key={item}>
+          {(isPersistedKind(record.kind)
+            ? [
+                {
+                  text: "Record created",
+                  when: record.createdAt ? displayInvoiceDateTime(record.createdAt) : "—",
+                },
+                { text: `Status: ${record.status}`, when: record.updated },
+              ]
+            : [
+                { text: "Record created in demo workspace", when: "24 Nov 2026 · 09:30" },
+                { text: `Status: ${record.status}`, when: "Today · 10:42" },
+                { text: "Commercial history is illustrative", when: "Today · 10:42" },
+              ]
+          ).map((item) => (
+            <div key={item.text}>
               <span className="timeline-dot" />
               <p>
-                {item}
-                <small>{index === 0 ? "24 Nov 2026 · 09:30" : "Today · 10:42"}</small>
+                {item.text}
+                <small>{item.when}</small>
               </p>
             </div>
           ))}
         </section>
-        <div className="detail-disclaimer">
-          This record is fictional. Changes reset when you refresh the page.
-        </div>
+        {!isPersistedKind(record.kind) && (
+          <div className="detail-disclaimer">
+            This record is fictional. Changes reset when you refresh the page.
+          </div>
+        )}
       </section>
     </div>
   );
@@ -5919,6 +5008,7 @@ function EntryExperience({
   setDraft,
   onNavigate,
   onAuthenticate,
+  onChangePassword,
 }: {
   path: string;
   step: number;
@@ -5928,10 +5018,12 @@ function EntryExperience({
   draft: OnboardingDraft;
   setDraft: (draft: OnboardingDraft) => void;
   onNavigate: (path: string) => void;
-  onAuthenticate: (username: string) => string | null;
+  onAuthenticate: (email: string, password: string) => Promise<string>;
+  onChangePassword: (password: string, newPassword: string) => Promise<string>;
 }) {
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState("");
+  const [signingIn, setSigningIn] = useState(false);
   const steps = ["Organization", "Appearance", "Business setup", "Invite team", "Review & launch"];
   const review = [
     { label: "Organization", value: draft.companyName.trim() || "Company name not provided" },
@@ -6159,6 +5251,92 @@ function EntryExperience({
         </div>
       </main>
     );
+  if (path === "/change-password") {
+    return (
+      <main className="entry-screen sign-in-screen">
+        <section className="sign-in-card" aria-label="Change tenant administrator password">
+          <aside className="sign-in-context">
+            <div className="entry-brand">
+              <span className="brand-mark">C</span>
+              <span>
+                CRMS <small>COMPANY WORKSPACE</small>
+              </span>
+            </div>
+            <p className="eyebrow">FIRST SIGN-IN</p>
+            <h2>Set your own password.</h2>
+            <p className="sign-in-context-copy">
+              The temporary password works only for the first sign-in. Choose a new password of at
+              least 12 characters.
+            </p>
+          </aside>
+          <div className="sign-in-panel">
+            <div className="sign-in-heading">
+              <p className="eyebrow">ACCOUNT SECURITY</p>
+              <h1>Change password</h1>
+              <p>Enter the temporary password, then choose your own password.</p>
+            </div>
+            <form
+              className="login-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const data = new FormData(event.currentTarget);
+                const password = String(data.get("password") ?? "");
+                const newPassword = String(data.get("newPassword") ?? "");
+                const confirmPassword = String(data.get("confirmPassword") ?? "");
+                if (newPassword !== confirmPassword) {
+                  setLoginError("The new passwords do not match.");
+                  return;
+                }
+                setSigningIn(true);
+                setLoginError("");
+                void onChangePassword(password, newPassword)
+                  .then((destination) => onNavigate(destination))
+                  .catch((reason: unknown) => {
+                    setLoginError(
+                      reason instanceof Error ? reason.message : "Unable to update the password.",
+                    );
+                  })
+                  .finally(() => setSigningIn(false));
+              }}
+            >
+              <label className="field">
+                <span>Temporary password</span>
+                <input autoComplete="current-password" name="password" type="password" required />
+              </label>
+              <label className="field">
+                <span>New password</span>
+                <input
+                  autoComplete="new-password"
+                  name="newPassword"
+                  type="password"
+                  minLength={12}
+                  required
+                />
+              </label>
+              <label className="field">
+                <span>Confirm new password</span>
+                <input
+                  autoComplete="new-password"
+                  name="confirmPassword"
+                  type="password"
+                  minLength={12}
+                  required
+                />
+              </label>
+              {loginError && (
+                <p className="login-error" id="login-error" role="alert">
+                  {loginError}
+                </p>
+              )}
+              <Button className="primary-button full-button" type="submit" disabled={signingIn}>
+                {signingIn ? "Saving…" : "Save password"}
+              </Button>
+            </form>
+          </div>
+        </section>
+      </main>
+    );
+  }
   return (
     <main className="entry-screen sign-in-screen">
       <section className="sign-in-card" aria-label="CRMS tenant workspace sign in">
@@ -6188,45 +5366,41 @@ function EntryExperience({
 
         <div className="sign-in-panel">
           <div className="sign-in-heading">
-            <p className="eyebrow">DEMO ACCESS</p>
+            <p className="eyebrow">TENANT ADMIN</p>
             <h1>Sign in to your workspace</h1>
-            <p>Use the demo credentials to explore the tenant workspace.</p>
+            <p>Use the tenant administrator email and password stored for this company.</p>
           </div>
-          <p className="login-demo-credentials" id="demo-credentials">
-            Admin: <code>admin</code> / <code>1234</code> · Employee: <code>employee</code> /{" "}
-            <code>1234</code>. Created users sign in with their email and <code>1234</code>.
-          </p>
           <form
             className="login-form"
             onSubmit={(event) => {
               event.preventDefault();
               const data = new FormData(event.currentTarget);
-              const username = String(data.get("username") ?? "")
+              const email = String(data.get("username") ?? "")
                 .trim()
                 .toLowerCase();
-              if (data.get("password") === demoPassword) {
-                const destination = onAuthenticate(username);
-                if (destination) {
-                  setLoginError("");
-                  onNavigate(destination);
-                  return;
-                }
-              }
-              setLoginError(
-                "The username or password is incorrect. Check the demo credentials above.",
-              );
+              const password = String(data.get("password") ?? "");
+              setSigningIn(true);
+              setLoginError("");
+              void onAuthenticate(email, password)
+                .then((destination) => onNavigate(destination))
+                .catch((reason: unknown) => {
+                  setLoginError(
+                    reason instanceof Error ? reason.message : "Invalid sign-in details.",
+                  );
+                })
+                .finally(() => setSigningIn(false));
             }}
           >
             <label className="field">
-              <span>Username</span>
+              <span>Email</span>
               <input
                 autoComplete="username"
                 autoCapitalize="none"
                 spellCheck={false}
                 name="username"
-                placeholder="Enter username"
+                type="email"
+                placeholder="Enter email"
                 aria-invalid={Boolean(loginError)}
-                aria-describedby={loginError ? "demo-credentials login-error" : "demo-credentials"}
                 onChange={() => setLoginError("")}
                 required
               />
@@ -6240,9 +5414,6 @@ function EntryExperience({
                   type={showPassword ? "text" : "password"}
                   placeholder="Enter password"
                   aria-invalid={Boolean(loginError)}
-                  aria-describedby={
-                    loginError ? "demo-credentials login-error" : "demo-credentials"
-                  }
                   onChange={() => setLoginError("")}
                   required
                 />
@@ -6262,13 +5433,10 @@ function EntryExperience({
                 {loginError}
               </p>
             )}
-            <Button className="primary-button full-button" type="submit">
-              Sign in to demo workspace
+            <Button className="primary-button full-button" type="submit" disabled={signingIn}>
+              {signingIn ? "Signing in…" : "Sign in"}
             </Button>
           </form>
-          <p className="sign-in-demo-note">
-            DEMO ONLY · Sign-in is simulated; no account service is connected.
-          </p>
         </div>
       </section>
     </main>

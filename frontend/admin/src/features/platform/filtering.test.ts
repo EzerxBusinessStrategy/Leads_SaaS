@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sections, type PlatformRow } from "./data";
+import { sections, subscriptions, type PlatformRow } from "./data";
 import {
   filterRows,
   filterPresets,
@@ -76,6 +76,8 @@ describe("platform filter engine", () => {
         ).toBe(true);
         const groups = groupsForPreset(preset);
         expect(validateGroups(groups, schema)).toBe("");
+        // Static fixtures are cleared while live directories are connected; skip empty sections.
+        if (!routeRows.length) continue;
         expect(
           filterRows(routeRows, schema, "", preset.quick ?? {}, groups).length,
           `${route}/${preset.id} should match at least one demo row`,
@@ -85,9 +87,10 @@ describe("platform filter engine", () => {
   });
 
   it("filters subscriptions by the related company's lifecycle and registration date", () => {
+    const subscriptionRows = subscriptions.map((row) => ({ ...row }));
     expect(
       filterRows(
-        sections.subscriptions!.rows,
+        subscriptionRows,
         filterSchemas.subscriptions!,
         "",
         { status: "Active" },
@@ -167,6 +170,27 @@ describe("platform filter engine", () => {
         schema,
       ),
     ).toBe("");
+  });
+
+  it("matches IST display timestamps used by live audit rows", () => {
+    const auditSchema: FilterSchema = {
+      fields: [{ key: "timestamp", label: "Event date", kind: "date" }],
+      quickFields: [],
+      searchFields: [],
+    };
+    const auditRowsForFilter: PlatformRow[] = [
+      { id: "recent", timestamp: "17 Dec 2026, 07:10:33 pm" },
+      { id: "old", timestamp: "01 Jan 2020, 09:00:00 am" },
+    ];
+    expect(
+      filterRows(auditRowsForFilter, auditSchema, "", {}, [
+        {
+          id: "recent-week",
+          join: "and",
+          conditions: [{ id: "days", field: "timestamp", operator: "last_n_days", value: "7" }],
+        },
+      ]).map((row) => row.id),
+    ).toEqual(["recent"]);
   });
 
   it("keeps null separate from zero and validates numeric ranges", () => {
@@ -364,5 +388,54 @@ describe("platform filter engine", () => {
     );
     expect(malformedChild).toEqual([]);
     expect(parseFilterGroups("not json", schema)).toEqual([]);
+  });
+
+  it("filters live backup rows by search, type, status, and recovery readiness", () => {
+    const schema = filterSchemas.backups;
+    const backupRows: PlatformRow[] = [
+      {
+        id: "scope-postgresql",
+        backup: "PostgreSQL company catalog",
+        kind: "Recovery scope",
+        created: "16 Dec 2026, 05:10 pm",
+        scope: "Managed PostgreSQL",
+        status: "Healthy",
+        severity: "Healthy",
+        retention: "30 days",
+        recovery: "Ready",
+        size: "—",
+        checksum: "—",
+        source: "Live platform read",
+        issue: "None",
+      },
+      {
+        id: "BKP-000001",
+        backup: "On-demand platform backup",
+        kind: "Backup job",
+        created: "16 Dec 2026, 05:11 pm",
+        scope: "Platform catalog",
+        status: "Succeeded",
+        severity: "Healthy",
+        retention: "30 days",
+        recovery: "Not verified",
+        size: "2.0 KB",
+        checksum: "abcdef123456",
+        source: "Live platform snapshot",
+        issue: "None",
+      },
+    ];
+    expect(schema).toBeDefined();
+    expect(filterRows(backupRows, schema!, "postgresql", {}, []).map((row) => row.id)).toEqual([
+      "scope-postgresql",
+    ]);
+    expect(
+      filterRows(
+        backupRows,
+        schema!,
+        "",
+        { kind: "Backup job", status: "Succeeded", recovery: "Not verified" },
+        [],
+      ).map((row) => row.id),
+    ).toEqual(["BKP-000001"]);
   });
 });

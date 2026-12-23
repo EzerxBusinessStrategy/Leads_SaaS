@@ -1,0 +1,38 @@
+import { formatTenantCode, readTenantCode } from "./dashboard-report.js";
+
+export type TenantCodeSource = {
+  id: string;
+  createdAt: string;
+  tenantCode?: string | null;
+};
+
+export function withTenantCodes<T extends TenantCodeSource>(
+  records: T[],
+): Array<T & { tenantCode: string }> {
+  const assigned = new Map<string, string>();
+  const used = new Set<string>();
+  for (const record of records) {
+    const stored = typeof record.tenantCode === "string" ? readTenantCode(record.tenantCode) : "";
+    if (!stored || used.has(stored)) continue;
+    assigned.set(record.id, stored);
+    used.add(stored);
+  }
+  const missing = records
+    .filter((record) => !assigned.has(record.id))
+    .sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id));
+  let next = 1;
+  for (const record of missing) {
+    let code = formatTenantCode(next);
+    while (used.has(code)) {
+      next += 1;
+      code = formatTenantCode(next);
+    }
+    assigned.set(record.id, code);
+    used.add(code);
+    next += 1;
+  }
+  return records.map((record) => ({
+    ...record,
+    tenantCode: assigned.get(record.id) ?? formatTenantCode(1),
+  }));
+}

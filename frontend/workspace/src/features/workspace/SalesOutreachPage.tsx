@@ -4,25 +4,39 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent 
 import { Button } from "@crms/ui";
 import {
   demoCurrencyOptions,
-  type DemoCurrencyCode,
   type DemoSalesOutreachConfiguration,
 } from "./demo-tenant-config";
 import type { DemoRecord, SalesOutreachDetails } from "./mock-data";
+import { OutreachList } from "./OutreachList";
+import type { OutreachSettingsPatch } from "../sales-outreach/outreach-api";
+import {
+  buildOutreachRequest,
+  formatPrice,
+  outreachFieldsFromLead,
+  saveOutreach,
+} from "../sales-outreach/outreach-records";
 
 type SalesOutreachPageProps = {
   onFormChange: (open: boolean) => void;
-  records: DemoRecord[];
   leads: DemoRecord[];
   currency: string;
   isAdmin: boolean;
   settings: DemoSalesOutreachConfiguration;
-  onUpdateSettings: (updates: Partial<DemoSalesOutreachConfiguration>) => void;
-  onSave: (record: DemoRecord) => boolean;
+  /** Saves letterhead, defaults or the attachment library; resolves true once stored. */
+  onUpdateSettings: (patch: OutreachSettingsPatch) => Promise<boolean>;
+  /** Called with the stored record after every successful save so the rest of the workspace sees it. */
+  onSaved: (record: DemoRecord) => void;
   onOpen: (record: DemoRecord) => void;
   notify: (message: string) => void;
+  /** Changes whenever an outreach changes elsewhere (for example marked as sent), so the list reads again. */
+  reloadKey: number;
 };
 
-type Draft = SalesOutreachDetails & { reference: string; leadId: string };
+type Draft = SalesOutreachDetails & { leadId: string };
+
+/** The outreach number is assigned by the database when the outreach is first saved. */
+const unassignedNumber = "Assigned when saved";
+const maxLetterheadLength = 280_000;
 
 const today = () => {
   const date = new Date();
@@ -33,7 +47,6 @@ const today = () => {
 function newDraft(settings: DemoSalesOutreachConfiguration): Draft {
   const date = today();
   return {
-    reference: `OUT-${date.replaceAll("-", "")}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`,
     date,
     subject: "",
     salutation: "Dear",
@@ -48,6 +61,10 @@ function newDraft(settings: DemoSalesOutreachConfiguration): Draft {
     documents: [],
     leadId: "",
   };
+}
+
+function draftFromRecord(record: DemoRecord, settings: DemoSalesOutreachConfiguration): Draft {
+  return { ...newDraft(settings), ...record.salesOutreach, leadId: record.leadId ?? "" };
 }
 
 async function resizeLetterhead(file: File, maxHeight: number) {
@@ -65,7 +82,7 @@ async function resizeLetterhead(file: File, maxHeight: number) {
     if (!context) throw new Error("This browser could not process the image.");
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     const dataUrl = canvas.toDataURL("image/webp", 0.86);
-    if (dataUrl.length > 650_000)
+    if (dataUrl.length > maxLetterheadLength)
       throw new Error("This image is still too large after resizing. Choose a simpler image.");
     return dataUrl;
   } finally {
@@ -73,31 +90,24 @@ async function resizeLetterhead(file: File, maxHeight: number) {
   }
 }
 
-function formatPrice(amount: string, currency: string) {
-  if (!amount.trim()) return "";
-  const value = Number(amount);
-  if (!Number.isFinite(value)) return "";
-  try {
-    return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(value);
-  } catch {
-    return `${currency} ${value.toFixed(2)}`;
-  }
-}
-
 export function SalesOutreachPage({
   onFormChange,
-  records,
   leads,
   currency,
   isAdmin,
   settings,
   onUpdateSettings,
-  onSave,
+  onSaved,
   onOpen,
   notify,
+  reloadKey,
 }: SalesOutreachPageProps) {
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState(() => newDraft(settings));
+  /** The stored outreach being edited; null until the first save assigns its number. */
+  const [savedCode, setSavedCode] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [listVersion, setListVersion] = useState(0);
   const [leadSearch, setLeadSearch] = useState("");
   const [library, setLibrary] = useState(settings.documents);
   const [documentDraft, setDocumentDraft] = useState({
@@ -110,116 +120,110 @@ export function SalesOutreachPage({
   const formRef = useRef<HTMLFormElement>(null);
   const signatureRef = useRef<HTMLTextAreaElement>(null);
   const previewRef = useRef<HTMLElement>(null);
-  const [search, setSearch] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
 
   useEffect(() => setLibrary(settings.documents), [settings.documents]);
-
-  const outreachRecords = records.filter((record) => record.kind === "Introduction");
-  const visibleRecords = outreachRecords.filter((record) => {
-    const details = record.salesOutreach;
-    const text = [record.id, record.name, details?.organization, details?.email]
-      .join(" ")
-      .toLowerCase();
-    return (
-      text.includes(search.trim().toLowerCase()) &&
-      (!from || (!!details?.date && details.date >= from)) &&
-      (!to || (!!details?.date && details.date <= to))
-    );
-  });
-  const matchingLeads = useMemo(() => {
+  const filteredLeads = useMemo(() => {
     const query = leadSearch.trim().toLowerCase();
-    return query
-      ? leads
-          .filter((lead) =>
-            `${lead.leadDetails?.firstName} ${lead.leadDetails?.lastName} ${lead.leadDetails?.email} ${lead.leadDetails?.phone} ${lead.leadDetails?.organization}`
-              .toLowerCase()
-              .includes(query),
-          )
-          .slice(0, 5)
-      : [];
-  }, [leadSearch, leads]);
+    const options = leads.filter((lead) => lead.leadDetails);
+    const matched = query
+      ? options.filter((lead) =>
+          `${lead.id} ${lead.leadDetails?.firstName} ${lead.leadDetails?.lastName} ${lead.leadDetails?.email} ${lead.leadDetails?.phone} ${lead.leadDetails?.organization}`
+            .toLowerCase()
+            .includes(query),
+        )
+      : options;
+    if (draft.leadId && !matched.some((lead) => lead.id === draft.leadId)) {
+      const current = leads.find((lead) => lead.id === draft.leadId);
+      return current ? [current, ...matched] : matched;
+    }
+    return matched;
+  }, [draft.leadId, leadSearch, leads]);
 
   const change = (key: keyof Draft, value: string) =>
     setDraft((current) => ({ ...current, [key]: value }));
 
-  const selectLead = (lead: DemoRecord) => {
-    const details = lead.leadDetails;
-    if (!details) return;
-    setDraft((current) => ({
-      ...current,
-      leadId: lead.id,
-      recipientName: `${details.firstName} ${details.lastName}`.trim(),
-      organization: details.organization,
-      email: details.email,
-      mobile: details.phone,
-      contactPerson: `${details.firstName} ${details.lastName}`.trim(),
-    }));
-    setLeadSearch(`${details.firstName} ${details.lastName}`.trim());
+  const selectLead = (leadId: string) => {
+    if (!leadId) {
+      setDraft((current) => ({
+        ...current,
+        leadId: "",
+        recipientName: "",
+        organization: "",
+        email: "",
+        mobile: "",
+        contactPerson: "",
+      }));
+      return;
+    }
+    const lead = leads.find((item) => item.id === leadId);
+    const filled = lead ? outreachFieldsFromLead(lead) : null;
+    if (!filled) return;
+    setDraft((current) => ({ ...current, ...filled }));
   };
 
-  const saveDraft = (status = "Draft") => {
-    if (!draft.reference.trim()) {
-      notify("Enter an outreach number before saving.");
-      return false;
+  const selectedDocuments = () =>
+    library.filter((item) => draft.documents.some((selected) => selected.id === item.id));
+
+  const openForm = (next: Draft, code: string | null) => {
+    setDraft(next);
+    setSavedCode(code);
+    setLeadSearch("");
+    setCreating(true);
+    onFormChange(true);
+  };
+
+  const closeForm = () => {
+    setCreating(false);
+    onFormChange(false);
+    setListVersion((value) => value + 1);
+  };
+
+  /** Stores the outreach and returns the stored record, or null when it could not be saved. */
+  const saveDraft = async (status?: "Draft" | "Email draft opened"): Promise<DemoRecord | null> => {
+    if (saving) return null;
+    if (!draft.leadId) {
+      notify("Choose a lead. Create the lead first.");
+      return null;
     }
-    const details: SalesOutreachDetails = {
-      date: draft.date,
-      subject: draft.subject.trim(),
-      salutation: draft.salutation.trim(),
-      recipientName: draft.recipientName.trim(),
-      organization: draft.organization.trim(),
-      email: draft.email.trim(),
-      mobile: draft.mobile.trim(),
-      contactPerson: draft.contactPerson.trim(),
-      message: draft.message.trim(),
-      signature: draft.signature.trim(),
-      sectionHeading: draft.sectionHeading.trim(),
-      priceLabel: draft.priceLabel.trim(),
-      priceSuffix: draft.priceSuffix.trim(),
-      currency: draft.currency,
-      amount: draft.amount.trim(),
-      includesHeading: draft.includesHeading.trim(),
-      includesItems: draft.includesItems.trim(),
-      internalNotes: draft.internalNotes.trim(),
-      documents: library.filter((item) =>
-        draft.documents.some((selected) => selected.id === item.id),
-      ),
-    };
-    const record: DemoRecord = {
-      id: draft.reference.trim(),
-      name: `${details.recipientName}${details.organization ? ` · ${details.organization}` : ""}`,
-      detail: details.email,
-      status,
-      owner: "Workspace user",
-      amount: Number(details.amount) || 0,
-      updated: new Date().toISOString(),
-      createdAt: new Date(`${details.date}T12:00:00`).toISOString(),
-      kind: "Introduction",
-      ...(draft.leadId ? { leadId: draft.leadId } : {}),
-      salesOutreach: details,
-      introductionAttachment: details.documents.map((item) => item.label).join(", "),
-    };
-    return onSave(record);
+    const details: SalesOutreachDetails = { ...draft, documents: selectedDocuments() };
+    const built = buildOutreachRequest(details, draft.leadId, status);
+    if ("error" in built) {
+      notify(built.error);
+      return null;
+    }
+    setSaving(true);
+    try {
+      const record = await saveOutreach(savedCode, built.request);
+      setSavedCode(record.id);
+      onSaved(record);
+      notify(savedCode ? `Sales outreach ${record.id} updated.` : `Sales outreach ${record.id} saved.`);
+      return record;
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "The outreach could not be saved.");
+      return null;
+    } finally {
+      setSaving(false);
+    }
   };
 
   const save = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    saveDraft();
+    void saveDraft();
   };
 
-  const send = () => {
+  const send = async () => {
     const form = formRef.current;
     if (!form?.reportValidity()) return;
+    // The draft is stored first so the mail always carries the number the database assigned.
+    const record = await saveDraft("Email draft opened");
+    if (!record) return;
     const includes = draft.includesItems
       .split("\n")
       .map((item) => item.trim())
       .filter(Boolean)
       .map((item) => `• ${item}`)
       .join("\n");
-    const documentLinks = library
-      .filter((item) => draft.documents.some((selected) => selected.id === item.id))
+    const documentLinks = selectedDocuments()
       .map((item) => `${item.label}: ${item.url}`)
       .join("\n");
     const body = [
@@ -231,13 +235,12 @@ export function SalesOutreachPage({
       includes,
       documentLinks ? `Documents\n${documentLinks}` : "",
       draft.signature,
-      `Reference: ${draft.reference} · ${draft.date}`,
+      `Reference: ${record.id} · ${draft.date}`,
     ]
       .filter(Boolean)
       .join("\n\n");
-    if (!saveDraft("Email draft opened")) return;
     window.location.href = `mailto:${encodeURIComponent(draft.email.trim())}?subject=${encodeURIComponent(draft.subject.trim())}&body=${encodeURIComponent(body)}`;
-    notify("Email draft opened in your mail app. Review it and send it there.");
+    notify("Outreach saved. Review the email draft in your mail app and send it there, then mark it as sent.");
   };
 
   const updateImage = async (
@@ -249,14 +252,19 @@ export function SalesOutreachPage({
     setLetterheadBusy(true);
     try {
       const image = await resizeLetterhead(file, maxHeight);
-      onUpdateSettings({ [key]: image });
-      notify(
-        `${key === "headerImage" ? "Header" : "Footer"} added and sized to fit the letterhead.`,
-      );
+      if (await onUpdateSettings({ [key]: image })) {
+        notify(`${key === "headerImage" ? "Header" : "Footer"} saved and sized to fit the letterhead.`);
+      }
     } catch (error) {
       notify(error instanceof Error ? error.message : "The image could not be processed.");
     } finally {
       setLetterheadBusy(false);
+    }
+  };
+
+  const removeImage = async (key: "headerImage" | "footerImage") => {
+    if (await onUpdateSettings({ [key]: "" })) {
+      notify(`${key === "headerImage" ? "Header" : "Footer"} removed.`);
     }
   };
 
@@ -274,41 +282,38 @@ export function SalesOutreachPage({
       return;
     }
     const id = documentDraft.id.trim() || `doc-${crypto.randomUUID()}`;
+    if (library.some((item) => item.id === id)) {
+      notify("A document with this ID already exists. Use a different ID.");
+      return;
+    }
     setLibrary((current) => [...current, { ...documentDraft, id, label, url: url.toString() }]);
     setDocumentDraft({ id: "", label: "", description: "", url: "" });
   };
 
-  const saveDefaults = () => {
+  const saveDefaults = async () => {
     if (!isAdmin) return;
-    const {
-      signature,
-      sectionHeading,
-      priceLabel,
-      priceSuffix,
-      currency,
-      amount,
-      includesHeading,
-      includesItems,
-    } = draft;
-    onUpdateSettings({
+    const { signature, sectionHeading, priceLabel, priceSuffix, currency, amount, includesHeading, includesItems } =
+      draft;
+    const saved = await onUpdateSettings({
       defaults: {
         signature,
         sectionHeading,
         priceLabel,
         priceSuffix,
-        currency: currency as DemoCurrencyCode,
+        currency,
         amount,
         includesHeading,
         includesItems,
       },
     });
-    notify("Sales outreach defaults saved for this workspace.");
+    if (saved) notify("Sales outreach defaults saved for this workspace.");
   };
 
-  const saveLibrary = () => {
+  const saveLibrary = async () => {
     if (!isAdmin) return;
-    onUpdateSettings({ documents: library });
-    notify("Sales outreach attachment library saved for this workspace.");
+    if (await onUpdateSettings({ documents: library })) {
+      notify("Sales outreach attachment library saved for this workspace.");
+    }
   };
 
   if (!creating) {
@@ -323,111 +328,22 @@ export function SalesOutreachPage({
           <Button
             className="primary-button"
             data-tour="outreach-create"
-            onClick={() => {
-              setDraft(newDraft(settings));
-              setLeadSearch("");
-              setCreating(true);
-              onFormChange(true);
-            }}
+            onClick={() => openForm(newDraft(settings), null)}
           >
             + New outreach
           </Button>
         </header>
-        <section className="panel introductions-panel sales-outreach-list">
-          <div className="panel-heading">
-            <h2>
-              Sales outreach records <span>({visibleRecords.length})</span>
-            </h2>
-          </div>
-          <div className="intro-filters">
-            <label className="field">
-              <span>Search</span>
-              <input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Outreach no., customer, organization, email"
-              />
-            </label>
-            <label className="field">
-              <span>Date from</span>
-              <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
-            </label>
-            <label className="field">
-              <span>Date to</span>
-              <input type="date" value={to} onChange={(event) => setTo(event.target.value)} />
-            </label>
-            <Button
-              onClick={() => {
-                setSearch("");
-                setFrom("");
-                setTo("");
-              }}
-            >
-              Clear
-            </Button>
-          </div>
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Outreach no.</th>
-                  <th>Date</th>
-                  <th>Customer / contact</th>
-                  <th>Organization</th>
-                  <th>Email</th>
-                  <th>Subject</th>
-                  <th>Amount</th>
-                  <th>Status</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleRecords.map((record) => {
-                  const lead = leads.find((item) => item.id === record.leadId);
-                  const details = record.salesOutreach;
-                  return (
-                    <tr key={record.id}>
-                      <td>{record.id}</td>
-                      <td>
-                        {details?.date
-                          ? new Date(`${details.date}T12:00:00`).toLocaleDateString()
-                          : "—"}
-                      </td>
-                      <td>{details?.recipientName || lead?.name || record.name}</td>
-                      <td>{details?.organization || lead?.leadDetails?.organization || "—"}</td>
-                      <td>{details?.email || lead?.leadDetails?.email || record.detail || "—"}</td>
-                      <td>{details?.subject || "—"}</td>
-                      <td>
-                        {details?.amount ? formatPrice(details.amount, details.currency) : "—"}
-                      </td>
-                      <td>{record.status}</td>
-                      <td>
-                        <button
-                          type="button"
-                          className="text-action"
-                          onClick={() => onOpen(record)}
-                        >
-                          View
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          {!visibleRecords.length && (
-            <p className="intro-empty">No sales outreach records match these filters.</p>
-          )}
-        </section>
+        <OutreachList
+          currency={currency}
+          reloadKey={reloadKey + listVersion}
+          onOpen={onOpen}
+          onEdit={(record) => openForm(draftFromRecord(record, settings), record.id)}
+        />
       </>
     );
   }
-
   const price = formatPrice(draft.amount, draft.currency);
-  const pickedDocuments = library.filter((item) =>
-    draft.documents.some((selected) => selected.id === item.id),
-  );
+  const pickedDocuments = selectedDocuments();
   const linkedLead = leads.find((lead) => lead.id === draft.leadId);
 
   return (
@@ -435,12 +351,17 @@ export function SalesOutreachPage({
       <header className="sales-outreach-toolbar">
         <div>
           <p className="eyebrow">SALES OUTREACH</p>
-          <h1>Generate sales outreach</h1>
+          <h1>{savedCode ? `Edit sales outreach ${savedCode}` : "Generate sales outreach"}</h1>
         </div>
         <div className="sales-outreach-actions">
-          <Button onClick={() => { setCreating(false); onFormChange(false); }}>Back to outreach</Button>
-          <Button className="primary-button" data-tour="outreach-save" onClick={() => saveDraft()}>
-            Save
+          <Button onClick={closeForm}>Back to outreach</Button>
+          <Button
+            className="primary-button"
+            data-tour="outreach-save"
+            disabled={saving || !draft.leadId}
+            onClick={() => void saveDraft()}
+          >
+            {saving ? "Saving…" : "Save"}
           </Button>
           <Button
             data-tour="outreach-preview-action"
@@ -450,7 +371,13 @@ export function SalesOutreachPage({
           >
             Preview
           </Button>
-          <button className="sales-outreach-send" data-tour="outreach-send" type="button" onClick={send}>
+          <button
+            className="sales-outreach-send"
+            data-tour="outreach-send"
+            type="button"
+            disabled={saving || !draft.leadId}
+            onClick={() => void send()}
+          >
             ➤ Send mail
           </button>
         </div>
@@ -458,43 +385,42 @@ export function SalesOutreachPage({
       <div className="sales-outreach-layout">
         <form className="sales-outreach-form" ref={formRef} onSubmit={save}>
           <section className="sales-outreach-card">
-            <h2>Lead (optional)</h2>
+            <h2>Lead</h2>
             <label className="field">
-              <span>Search lead by name, email, mobile</span>
+              <span>Search lead</span>
               <input
                 type="search"
                 value={leadSearch}
                 onChange={(event) => setLeadSearch(event.target.value)}
-                placeholder="Search lead by name, email, mobile..."
+                placeholder="Name, email, mobile, organization or lead ID"
               />
             </label>
-            {!!matchingLeads.length && (
-              <div
-                className="sales-outreach-lead-results"
-                role="listbox"
-                aria-label="Matching leads"
+            <label className="field">
+              <span>Select lead *</span>
+              <select
+                required
+                data-tour="outreach-lead"
+                value={draft.leadId}
+                onChange={(event) => selectLead(event.target.value)}
               >
-                {matchingLeads.map((lead) => (
-                  <button
-                    key={lead.id}
-                    type="button"
-                    role="option"
-                    aria-selected={draft.leadId === lead.id}
-                    onClick={() => selectLead(lead)}
-                  >
-                    <strong>
-                      {lead.leadDetails?.firstName} {lead.leadDetails?.lastName}
-                    </strong>
-                    <span>
-                      {lead.leadDetails?.email} · {lead.leadDetails?.organization}
-                    </span>
-                  </button>
+                <option value="">
+                  {leads.length ? "Choose an existing lead" : "No leads available. Create a lead first."}
+                </option>
+                {filteredLeads.map((lead) => (
+                  <option key={lead.id} value={lead.id}>
+                    {lead.id} · {lead.leadDetails?.firstName} {lead.leadDetails?.lastName}
+                    {lead.leadDetails?.organization ? ` · ${lead.leadDetails.organization}` : ""}
+                  </option>
                 ))}
-              </div>
-            )}
-            {draft.leadId && (
+              </select>
+            </label>
+            {draft.leadId ? (
               <p className="sales-outreach-hint">
-                Linked to lead {draft.leadId}. Recipient fields can still be edited.
+                Loaded lead {draft.leadId}. Recipient fields were filled from the lead and can still be edited.
+              </p>
+            ) : (
+              <p className="sales-outreach-hint">
+                Choose an existing lead first. Outreach cannot be created without a lead.
               </p>
             )}
           </section>
@@ -516,7 +442,7 @@ export function SalesOutreachPage({
                         accept="image/png,image/jpeg,image/webp"
                         disabled={letterheadBusy}
                         onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                          updateImage(
+                          void updateImage(
                             key,
                             key === "headerImage" ? 240 : 160,
                             event.target.files?.[0],
@@ -533,7 +459,7 @@ export function SalesOutreachPage({
                         <button
                           type="button"
                           className="text-action"
-                          onClick={() => onUpdateSettings({ [key]: "" })}
+                          onClick={() => void removeImage(key)}
                         >
                           Remove
                         </button>
@@ -549,13 +475,8 @@ export function SalesOutreachPage({
             <h2>Reference</h2>
             <div className="sales-outreach-grid two">
               <label className="field">
-                <span>Outreach no. *</span>
-                <input
-                  required
-                  maxLength={80}
-                  value={draft.reference}
-                  onChange={(event) => change("reference", event.target.value)}
-                />
+                <span>Outreach no.</span>
+                <input readOnly value={savedCode ?? unassignedNumber} />
               </label>
               <label className="field">
                 <span>Date *</span>
@@ -595,6 +516,7 @@ export function SalesOutreachPage({
               <input
                 required
                 maxLength={160}
+                disabled={!draft.leadId}
                 value={draft.recipientName}
                 onChange={(event) => change("recipientName", event.target.value)}
               />
@@ -603,6 +525,7 @@ export function SalesOutreachPage({
               <span>Organization</span>
               <input
                 maxLength={180}
+                disabled={!draft.leadId}
                 value={draft.organization}
                 onChange={(event) => change("organization", event.target.value)}
               />
@@ -614,6 +537,7 @@ export function SalesOutreachPage({
                   required
                   type="email"
                   maxLength={254}
+                  disabled={!draft.leadId}
                   value={draft.email}
                   onChange={(event) => change("email", event.target.value)}
                 />
@@ -623,6 +547,7 @@ export function SalesOutreachPage({
                 <input
                   type="tel"
                   maxLength={40}
+                  disabled={!draft.leadId}
                   value={draft.mobile}
                   onChange={(event) => change("mobile", event.target.value)}
                 />
@@ -632,6 +557,7 @@ export function SalesOutreachPage({
               <span>Contact person</span>
               <input
                 maxLength={160}
+                disabled={!draft.leadId}
                 value={draft.contactPerson}
                 onChange={(event) => change("contactPerson", event.target.value)}
               />
@@ -708,6 +634,9 @@ export function SalesOutreachPage({
                   value={draft.currency || currency}
                   onChange={(event) => change("currency", event.target.value)}
                 >
+                  {!!draft.currency && !demoCurrencyOptions.some((item) => item.code === draft.currency) && (
+                    <option value={draft.currency}>{draft.currency}</option>
+                  )}
                   {demoCurrencyOptions.map((item) => (
                     <option key={item.code} value={item.code}>
                       {item.code} — {item.label}
@@ -743,7 +672,7 @@ export function SalesOutreachPage({
               />
             </label>
             {isAdmin && (
-              <Button onClick={saveDefaults}>Save as default for all sales outreach</Button>
+              <Button onClick={() => void saveDefaults()}>Save as default for all sales outreach</Button>
             )}
           </section>
 
@@ -835,7 +764,7 @@ export function SalesOutreachPage({
                   />
                 </label>
                 <Button onClick={addDocument}>+ Add to list</Button>
-                <Button onClick={saveLibrary}>Save attachment library</Button>
+                <Button onClick={() => void saveLibrary()}>Save attachment library</Button>
               </div>
             )}
           </section>
@@ -907,7 +836,7 @@ export function SalesOutreachPage({
               <strong>{draft.subject || "Email subject"}</strong>
             </div>
             <p className="sales-outreach-reference">
-              {draft.reference || "Outreach reference"} · {draft.date || "Date"}
+              {savedCode ?? unassignedNumber} · {draft.date || "Date"}
             </p>
             <p>
               {draft.salutation || "Dear"} {draft.recipientName || "Customer"},
@@ -972,8 +901,9 @@ export function SalesOutreachPage({
             <p>{draft.internalNotes || "No internal notes"}</p>
           </aside>
           <p className="sales-outreach-mail-notice">
-            Send mail opens a text and links draft in your mail app. Letterhead is shown in this
-            preview only; workspace email delivery is not connected.
+            Send mail saves this outreach, then opens a text and links draft in your mail app. Letterhead is
+            shown in this preview only; the workspace does not send email, so mark the outreach as sent from
+            its details once you have sent it.
           </p>
         </section>
       </div>
