@@ -105,7 +105,10 @@ export const tenantWorkspaceModules: TenantWorkspaceModule[] = [
   {
     id: "profile",
     label: "My profile",
-    features: [{ path: "/settings/profile", label: "My profile" }],
+    features: [
+      { path: "/settings/profile", label: "My profile" },
+      { path: "/support", label: "Support" },
+    ],
   },
 ];
 
@@ -192,6 +195,7 @@ export function parseTenantModuleAccess(value: string | null): TenantModuleAcces
         ]
       : [];
     if (!featurePaths.includes("/dashboard")) featurePaths.unshift("/dashboard");
+    if (enabledModules.has("profile") && !featurePaths.includes("/support")) featurePaths.push("/support");
     return { moduleIds: [...enabledModules], featurePaths };
   } catch {
     return null;

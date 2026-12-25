@@ -179,6 +179,10 @@ Tenant quotations use `GET/POST /api/v1/tenant/quotations`, `PATCH/DELETE /api/v
 
 `GET /api/v1/tenant/search?q=` requires a tenant administrator session and returns `{ query, results }` for the header workspace search. The API resolves the tenant from the verified session, searches only modules granted to that company, and ranks matching pages, settings and live records. Query text is required, trimmed, and limited to 80 characters.
 
+`GET /api/v1/tenant/customers` requires a tenant administrator session and the `customers` module and returns `{ accounts, contacts, catalog }`. Create and patch routes exist for accounts, contacts, and catalog items. Tenant identity comes from the verified session.
+`GET/PATCH /api/v1/tenant/workspace-settings` requires the `settings` module and persists organization name, email, region, currency, and display name.
+`GET/POST /api/v1/tenant/support`, `GET /api/v1/tenant/support/:code`, and `POST /api/v1/tenant/support/:code/replies` use the live `platform.support_tickets` queue for the signed-in company only.
+
 `GET /api/v1/tenant/reports/:section` requires a tenant administrator session and the `reports` module. `:section` is `leads`, `sales`, `payments`, `customers` or `geography`. The API resolves the tenant from the verified session, loads only the live sources that section needs and that the company is granted, and returns `{ section, generatedAt, timezone, currency, availability, truncated, leads, payments, quotations, proformas, taxInvoices }`. Recycled leads are omitted. Commercial documents are paged up to 2,000 rows per source.
 
 Tenant administrator

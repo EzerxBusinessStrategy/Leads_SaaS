@@ -18,7 +18,7 @@ The E-Invoice area was a browser-memory preview. A user could save an e-invoice 
 ## Consequences
 
 - The e-invoice and tax invoice screens read real rows scoped by the verified session tenant, with RLS on the new tables.
-- E-Waybill, delivery challans and order tracking read stored tax invoices. Credit notes are stored separately in ADR-019 after migration 0046.
+- E-Waybill, delivery challans and order tracking read stored tax invoices. Credit notes are stored separately in ADR-019 (migration 0046, applied 2026-12-23).
 - The summary reports one currency or "Mixed currencies"; it does not convert between currencies.
 - Search filters tenant rows with `ILIKE`. Trigram indexes help ID lookups; very large tenants may need measured tuning (see the performance skill) before relying on it.
 - Rollback drops the new tables and functions and restores the 0030 payment functions, which deletes invoice and e-invoice rows.

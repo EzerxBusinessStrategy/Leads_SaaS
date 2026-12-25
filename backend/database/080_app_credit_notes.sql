@@ -11,7 +11,8 @@
 -- Amounts: amount > 0. Sum of Issued credit notes for one invoice cannot exceed that invoice total.
 --   Payment status remains derived from Received payments (ADR-006); credit notes do not yet change outstanding.
 -- Links: (tenant_id, tax_invoice_id) -> app.tax_invoices and (tenant_id, lead_id) -> app.leads.
--- Deployment: 0046 is written and not applied. Remote execution requires explicit authorization.
+-- Deployment: 0046 applied to Supabase project dsrkpowffwtmfcwelkwa on 2026-12-23 (verified: table, forced RLS,
+--   service-role-only grants). The table holds issued credit note `CN-000001`.
 
 CREATE TABLE app.credit_notes (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

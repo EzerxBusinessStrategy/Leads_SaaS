@@ -3,7 +3,7 @@ export function isSettingsRoute(path: string) {
 }
 
 export function canAccessSettingsRoute(role: string, path: string) {
-  return role === "Company admin" || path === "/settings/profile";
+  return role === "Company admin" || path === "/settings/profile" || path === "/support";
 }
 
 export function hasModuleAccessForRoute(

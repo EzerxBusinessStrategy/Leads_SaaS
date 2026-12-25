@@ -23,5 +23,5 @@ Super Admin Settings stored the billing policy, the usage limit action and most 
 - Plan changes do not alter module entitlements.
 - Usage restriction is only reachable where a plan has an email or storage limit; plans currently have no API limit.
 - The CID email logo is untested against the real email provider.
-- Tenant workspace settings (Organization, Appearance, Modules, Workflows, Templates) are still browser state and are not part of this change.
+- Tenant organization name, email, region, and currency persist through ADR-020. Appearance, modules, workflows, and templates remain browser state except the already API-backed order workflow.
 - Rollback drops `platform.subscription_changes`, the new functions and the new columns, and restores the 0029 and 0013 function bodies.

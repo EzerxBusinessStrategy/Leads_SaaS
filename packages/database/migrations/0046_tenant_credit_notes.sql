@@ -15,7 +15,11 @@
 --     outstanding balances.
 -- Rollback: drop the public.tenant_credit_note* functions, app.credit_note_json and
 --   app.guard_credit_notes, then drop app.credit_notes. Rolling back deletes credit note rows.
--- Deployment: not applied. Remote execution requires explicit authorization.
+-- Deployment: applied to Supabase project dsrkpowffwtmfcwelkwa on 2026-12-23 with explicit authorization,
+--   after a rolled-back dry run. The dry run covered eligible invoices, empty list, numbering, remaining-credit
+--   cap, over-credit and zero-amount refusal, immutability, search, service-role grants and cross-tenant isolation.
+--   Verified after apply: table with forced RLS, service-role-only RPCs, empty credit-note list, and two eligible
+--   issued invoices.
 
 CREATE TABLE IF NOT EXISTS app.credit_notes (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

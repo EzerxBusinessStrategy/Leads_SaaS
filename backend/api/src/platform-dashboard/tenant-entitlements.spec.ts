@@ -20,6 +20,7 @@ describe("tenant entitlements", () => {
       "profile",
     ]);
     expect(defaults.featurePaths).toContain("/leads");
+    expect(defaults.featurePaths).toContain("/support");
     expect(defaults.featurePaths).not.toContain("/operations/warranty");
   });
 
@@ -34,7 +35,7 @@ describe("tenant entitlements", () => {
       }),
     ).toMatchObject({
       moduleIds: ["dashboard", "leads", "profile"],
-      featurePaths: ["/dashboard", "/leads", "/settings/profile"],
+      featurePaths: ["/dashboard", "/leads", "/settings/profile", "/support"],
     });
   });
 

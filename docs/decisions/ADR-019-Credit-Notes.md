@@ -1,6 +1,6 @@
 # ADR-019: Issued credit notes against stored tax invoices
 
-- Status: Accepted in code. Migration `0046` is written and not applied.
+- Status: Accepted. Migration `0046` was applied to hosted project `dsrkpowffwtmfcwelkwa` on 2026-12-23 with explicit user authorization, after a rolled-back dry run with an end-to-end SQL smoke test.
 - Date: 2026-12-23
 
 ## Context
@@ -18,6 +18,6 @@ ADR-006 stored issued tax invoices and named credit notes as the correction path
 
 ## Consequences
 
-- The credit-note list and generate form read and write live rows scoped by the verified session tenant, after migration `0046` is applied.
+- The credit-note list, generate form and View panel read and write live rows scoped by the verified session tenant. Issued credit notes stay immutable, so View has no status-change action.
 - Sales reports and global search still omit credit notes until those sources are updated.
 - Rollback drops the new table and functions, which deletes credit note rows.

@@ -54,6 +54,7 @@ export const tenantFeaturePaths = [
   "/settings/templates",
   "/settings/integrations",
   "/settings/profile",
+  "/support",
 ] as const;
 
 const moduleIdSet = new Set<string>(tenantModuleIds);
@@ -101,6 +102,7 @@ const featureModuleByPath = new Map<string, string>([
   ["/settings/templates", "settings"],
   ["/settings/integrations", "settings"],
   ["/settings/profile", "profile"],
+  ["/support", "profile"],
 ]);
 
 export type TenantEntitlementAssignment = {
@@ -182,6 +184,7 @@ function parseAssignment(moduleIdsValue: unknown, featurePathsValue: unknown) {
   }
   if (!featurePaths.includes("/dashboard")) featurePaths.unshift("/dashboard");
   if (!featurePaths.includes("/settings/profile")) featurePaths.push("/settings/profile");
+  if (!featurePaths.includes("/support")) featurePaths.push("/support");
   return { moduleIds, featurePaths };
 }
 

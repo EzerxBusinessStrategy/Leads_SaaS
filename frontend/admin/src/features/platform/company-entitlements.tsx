@@ -84,6 +84,7 @@ export function CompanyEntitlementsEditor({
       moduleIds.add("profile");
       featurePaths.add("/dashboard");
       featurePaths.add("/settings/profile");
+      featurePaths.add("/support");
       return { moduleIds: [...moduleIds], featurePaths: [...featurePaths] };
     });
     setNotice("");
@@ -97,6 +98,7 @@ export function CompanyEntitlementsEditor({
       else featurePaths.delete(path);
       featurePaths.add("/dashboard");
       featurePaths.add("/settings/profile");
+      featurePaths.add("/support");
       return { ...current, featurePaths: [...featurePaths] };
     });
     setNotice("");
@@ -189,7 +191,8 @@ export function CompanyEntitlementsEditor({
                       type="checkbox"
                       checked={draft.featurePaths.includes(feature.path)}
                       disabled={
-                        !moduleEnabled || feature.path === "/dashboard" || feature.path === "/settings/profile"
+                        !moduleEnabled || feature.path === "/dashboard" || feature.path === "/settings/profile" ||
+                          feature.path === "/support"
                       }
                       onChange={(event) => updateFeature(module, feature.path, event.target.checked)}
                     />

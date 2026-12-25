@@ -53,6 +53,7 @@ export const workspaceSearchCatalog: CatalogEntry[] = [
   { kind: "setting", title: "Integrations", subtitle: "Settings", href: "/settings/integrations", moduleId: "settings", keywords: "integrations" },
   { kind: "setting", title: "Billing & audit", subtitle: "Settings", href: "/settings/billing", moduleId: "settings", keywords: "billing plan audit" },
   { kind: "setting", title: "My profile", subtitle: "Settings", href: "/settings/profile", moduleId: "profile", keywords: "profile account password" },
+  { kind: "page", title: "Support", subtitle: "Platform support", href: "/support", moduleId: "profile", keywords: "support ticket help" },
 ];
 
 export function catalogHits(moduleIds: string[]): Array<Omit<SearchHit, "score">> {

@@ -27,8 +27,10 @@ Status reflects files in this repository as of 2026-12-08.
   visibility assignments, and tenant-scoped Theme & Branding settings. Appearance drafts can be
   previewed and published in the browser; saved configuration syncs between tabs in the same
   browser profile, while uploaded assets remain in that browser's IndexedDB and are not server-backed.
-- Organization name, email, region, and preview subdomain are stored per demo tenant and reflected
-  in the workspace; name is shared with branding, and changes synchronize between browser tabs.
+- Organization name, email, region, currency, and display name persist through
+  `GET/PATCH /api/v1/tenant/workspace-settings`. Subdomain stays the company slug. Appearance,
+  modules, workflows, and templates remain browser state except order-workflow settings, which
+  were already API-backed.
 - Super Admin Modules & Features lists the live workspace capability catalog from
   `tenantWorkspaceModules` and edits per-company grants through
   `GET`/`PATCH /api/v1/platform/tenants/:id/entitlements`. Cookie mirroring remains for open
@@ -58,7 +60,10 @@ Status reflects files in this repository as of 2026-12-08.
   `GET /api/v1/platform/tenants/:id/support`. The tab stays empty until tickets exist for the
   tenant. Support Tickets reads the live queue through `GET /api/v1/platform/tickets`. Super Admin
   can create a ticket, assign it, add a note, and change status. Ticket detail uses operator codes
-  such as `TKT-000001`. Migration `0022` is applied on the hosted project.
+  such as `TKT-000001`. Migration `0022` is applied on the hosted project. Tenant workspace
+  Support (`/support`) lists, opens, replies to, and creates tickets on the same live queue through
+  `GET/POST /api/v1/tenant/support`. Migrations `0047` and `0048` are applied on hosted project
+  `dsrkpowffwtmfcwelkwa` (2026-12-25).
   Company Audit History reads that company's logs through
   `GET /api/v1/platform/tenants/:id/audit`, newest first, 10 events per page, with IST timestamps
   and a 3-second refresh while the tab is open.
@@ -134,9 +139,16 @@ Status reflects files in this repository as of 2026-12-08.
   and `GET .../credit-notes/eligible-tax-invoices` (module `sales-documents`). Each issued credit note is
   tied to an Issued tax invoice, gets a database-assigned `CN-` number, snapshots the invoice customer,
   currency and total, and cannot exceed the remaining invoice total. Generate credit note uses a dropdown of
-  those eligible invoice numbers. 0046 is written and not applied. Until it is applied, the credit-note
-  list and generate form cannot load live rows. Tax is not recalculated, issued credit notes cannot be
-  cancelled, and invoice payment outstanding is still derived only from Received payments. Quotations are
+  those eligible invoice numbers. 0046 was applied on 2026-12-23 with authorization after a rolled-back dry run
+  covering eligible invoices, numbering, remaining-credit cap, over-credit refusal, immutability, search and
+  cross-tenant isolation. The credit-note list loads live rows, Generate credit note lists issued invoice
+  numbers with remaining credit, and View shows the stored snapshot. Issued credit notes have no demo status
+  action. The hosted table currently holds `CN-000001` against `INV-000002` for ₹100.00. Tax is not
+  recalculated, issued credit notes cannot be cancelled, and invoice payment outstanding is still derived
+  only from Received payments. Customer accounts, contacts, and catalog items persist through
+  `GET /api/v1/tenant/customers` and the matching create/update routes (module `customers`,
+  references `backend/database/081`–`084`, ADR-020). Migration `0047` plus contact lookup fix
+  `0048` were applied on 2026-12-25. Quotations are
   implemented in code against migration `0033_tenant_quotations.sql` (reference `backend/database/070`, ADR-008):
   `GET/POST /api/v1/tenant/quotations` and `POST .../quotations/:code/status` (module `sales-documents`),
   with a database-assigned `QT-` number, Draft/Sent/Accepted/Rejected status and derived Expired. 0033 was
@@ -275,7 +287,8 @@ Status reflects files in this repository as of 2026-12-08.
   search run against those live rows. Hosted point-in-time recovery status remains
   a warning because the current credentials do not expose it.
   Support Tickets is connected to the live platform ticket APIs. Empty queues stay empty until an
-  operator creates a ticket. Announcements reads live platform notices through
+  operator or a company opens a ticket. Tenant workspace Support writes the same
+  `platform.support_tickets` queue. Announcements reads live platform notices through
   `GET /api/v1/platform/announcements`. Super Admin can compose a draft, schedule a future IST
   time, publish, archive, or restore a notice for all companies, one company, or one plan. Email
   and tenant inbox delivery are not connected. Migration `0023` is applied on the hosted project.

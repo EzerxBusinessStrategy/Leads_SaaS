@@ -57,6 +57,9 @@ import { EInvoiceGenerate } from "../e-invoices/EInvoiceGenerate";
 import { EInvoicesPage } from "../e-invoices/EInvoicesPage";
 import { fetchTaxInvoiceRecords } from "../tax-invoices/tax-invoice-records";
 import { fetchCreditNoteRecords } from "../credit-notes/credit-note-records";
+import { createCustomerRecord, fetchCustomerRecords, updateCustomerStatus } from "../customers/customer-records";
+import { SupportPage } from "../support/SupportPage";
+import { tenantApi } from "./tenant-api";
 import { DeliveryChallanPage } from "../delivery-challans/DeliveryChallanPage";
 import { SalesOutreachPage } from "./SalesOutreachPage";
 import { OrderTrackingPage } from "../order-tracking/OrderTrackingPage";
@@ -246,7 +249,11 @@ function isPersistedKind(kind: string) {
     kind === "Credit note" ||
     kind === "Quotation" ||
     kind === "Proforma invoice" ||
-    kind === "Introduction"
+    kind === "Introduction" ||
+    kind === "Account" ||
+    kind === "Contact" ||
+    kind === "Product" ||
+    kind === "Service"
   );
 }
 
@@ -759,7 +766,7 @@ export function WorkspaceApp() {
     updateTenantAppearance(defaultTenantAppearance(appearance.workspaceDisplayName, tenant.accent));
   };
 
-  const updateTenantCurrency = (currency: DemoCurrencyCode) =>
+  const updateTenantCurrency = (currency: DemoCurrencyCode) => {
     setWorkspaceConfig((current) => ({
       ...current,
       [tenantConfigIdValue]: {
@@ -767,26 +774,68 @@ export function WorkspaceApp() {
         currency,
       },
     }));
+    void tenantApi("/api/tenant/workspace-settings", {
+      method: "PATCH",
+      body: {
+        organizationName: organization.name.trim() || tenantSession?.tenantName || "Company",
+        displayName: organization.name.trim() || tenantSession?.tenantName || "Company",
+        organizationEmail: organization.email.trim(),
+        organizationRegion: organization.region,
+        currency,
+      },
+    }).catch((error: unknown) => notifyFailure(error, "Currency could not be saved."));
+  };
 
-  const saveOrganization = () => {
+  const saveOrganization = async () => {
     const name = organization.name.trim().slice(0, 120);
     if (!name) return false;
-    setWorkspaceConfig((current) => {
-      const configuration = current[tenantConfigIdValue] ?? tenantConfiguration;
-      return {
-        ...current,
-        [tenantConfigIdValue]: {
-          ...configuration,
-          appearance: { ...configuration.appearance, workspaceDisplayName: name },
-          organization: {
-            subdomain: organization.subdomain.trim().slice(0, 253),
-            email: organization.email.trim().slice(0, 254),
-            region: organization.region,
-          },
+    try {
+      const body = await tenantApi<{
+        settings: {
+          organizationName: string;
+          organizationEmail: string;
+          organizationRegion: string;
+          currency: string;
+          displayName: string;
+          subdomain: string;
+        };
+      }>("/api/tenant/workspace-settings", {
+        method: "PATCH",
+        body: {
+          organizationName: name,
+          displayName: name,
+          organizationEmail: organization.email.trim(),
+          organizationRegion: organization.region,
+          currency: tenantConfiguration.currency,
         },
-      };
-    });
-    return true;
+      });
+      setWorkspaceConfig((current) => {
+        const configuration = current[tenantConfigIdValue] ?? tenantConfiguration;
+        return {
+          ...current,
+          [tenantConfigIdValue]: {
+            ...configuration,
+            currency: body.settings.currency as typeof configuration.currency,
+            appearance: { ...configuration.appearance, workspaceDisplayName: body.settings.displayName },
+            organization: {
+              subdomain: body.settings.subdomain,
+              email: body.settings.organizationEmail,
+              region: body.settings.organizationRegion,
+            },
+          },
+        };
+      });
+      setOrganization({
+        name: body.settings.organizationName,
+        subdomain: body.settings.subdomain,
+        email: body.settings.organizationEmail,
+        region: body.settings.organizationRegion,
+      });
+      return true;
+    } catch (error: unknown) {
+      notifyFailure(error, "Organization settings could not be saved.");
+      return false;
+    }
   };
 
   // Letterhead, defaults and the attachment library are stored per company in the database.
@@ -978,6 +1027,47 @@ export function WorkspaceApp() {
   // persisted through the tenant API. Other kinds stay browser-memory preview data.
   const businessDataTenant =
     isAuthenticated && tenantSession && !tenantSession.mustChangePassword ? tenantSession.slug : null;
+  useEffect(() => {
+    if (!businessDataTenant) return;
+    void tenantApi<{
+      settings: {
+        organizationName: string;
+        organizationEmail: string;
+        organizationRegion: string;
+        currency: string;
+        displayName: string;
+        subdomain: string;
+      };
+    }>("/api/tenant/workspace-settings")
+      .then((body) => {
+        setOrganization({
+          name: body.settings.organizationName,
+          subdomain: body.settings.subdomain,
+          email: body.settings.organizationEmail,
+          region: body.settings.organizationRegion,
+        });
+        setWorkspaceConfig((current) => {
+          const configuration = current[tenantConfigIdValue] ?? tenantConfiguration;
+          return {
+            ...current,
+            [tenantConfigIdValue]: {
+              ...configuration,
+              currency: (body.settings.currency as typeof configuration.currency) || configuration.currency,
+              appearance: {
+                ...configuration.appearance,
+                workspaceDisplayName: body.settings.displayName,
+              },
+              organization: {
+                subdomain: body.settings.subdomain,
+                email: body.settings.organizationEmail,
+                region: body.settings.organizationRegion,
+              },
+            },
+          };
+        });
+      })
+      .catch(() => undefined);
+  }, [businessDataTenant, tenantConfigIdValue]);
   const [dataSync, setDataSync] = useState<{ state: "loading" | "ready" | "error"; syncedAt: string | null }>({
     state: "loading",
     syncedAt: null,
@@ -997,7 +1087,8 @@ export function WorkspaceApp() {
       fetchProformaRecords(controller.signal),
       fetchOutreachRecords(controller.signal),
       fetchOutreachSettings(controller.signal),
-    ]).then(([leads, payments, invoices, creditNotes, quotations, proformas, outreach, outreachConfig]) => {
+      fetchCustomerRecords(controller.signal),
+    ]).then(([leads, payments, invoices, creditNotes, quotations, proformas, outreach, outreachConfig, customers]) => {
       if (controller.signal.aborted) return;
       if (outreachConfig.status === "fulfilled") setOutreachSettings(outreachConfig.value);
       setCreditNotesError(
@@ -1035,6 +1126,11 @@ export function WorkspaceApp() {
             ...(outreach.status === "fulfilled"
               ? outreach.value
               : existing.filter((record) => record.kind === "Introduction")),
+            ...(customers.status === "fulfilled"
+              ? customers.value
+              : existing.filter((record) =>
+                  ["Account", "Contact", "Product", "Service"].includes(record.kind),
+                )),
             ...existing.filter(
               (record) =>
                 record.kind !== "Lead" &&
@@ -1043,13 +1139,17 @@ export function WorkspaceApp() {
                 record.kind !== "Credit note" &&
                 record.kind !== "Quotation" &&
                 record.kind !== "Proforma invoice" &&
-                record.kind !== "Introduction",
+                record.kind !== "Introduction" &&
+                record.kind !== "Account" &&
+                record.kind !== "Contact" &&
+                record.kind !== "Product" &&
+                record.kind !== "Service",
             ),
           ],
         };
       });
       setDashboardRevision((value) => value + 1);
-      const failed = [leads, payments, invoices, creditNotes, quotations, proformas, outreach, outreachConfig].some(
+      const failed = [leads, payments, invoices, creditNotes, quotations, proformas, outreach, outreachConfig, customers].some(
         (result) =>
           result.status === "rejected" &&
           !(result.reason instanceof TenantApiError && result.reason.status === 403),
@@ -1245,6 +1345,32 @@ export function WorkspaceApp() {
     event.preventDefault();
     if (saving) return;
     const data = new FormData(event.currentTarget);
+    if (["Account", "Contact", "Product", "Service"].includes(selectedKind)) {
+      setSaving(true);
+      try {
+        const catalogKind = String(data.get("catalogKind") ?? selectedKind);
+        const record = await createCustomerRecord(
+          selectedKind === "Product" || selectedKind === "Service" ? catalogKind : selectedKind,
+          {
+            name: String(data.get("name") ?? "").trim(),
+            firstName: String(data.get("name") ?? "").trim(),
+            detail: String(data.get("detail") ?? "").trim(),
+            email: String(data.get("email") ?? "").trim(),
+            phone: String(data.get("phone") ?? "").trim(),
+            amount: String(data.get("amount") ?? "").trim() || "0",
+          },
+        );
+        updateRecords((current) => [record, ...current]);
+        setDialog(null);
+        setSearch("");
+        notify(`${selectedKind} saved to your workspace`);
+      } catch (error) {
+        notifyFailure(error, `The ${selectedKind.toLowerCase()} could not be saved.`);
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
     if (selectedKind === "Lead" || selectedKind === "Payment") {
       setSaving(true);
       try {
@@ -1313,7 +1439,7 @@ export function WorkspaceApp() {
   };
 
   const changeRecordStatus = (record: DemoRecord, status: string) => {
-    if (record.kind === "Tax invoice") return;
+    if (record.kind === "Tax invoice" || record.kind === "Credit note") return;
     if (record.kind === "Lead") {
       void updateLeadOnServer(record, { status }, "Lead status updated");
       return;
@@ -1375,6 +1501,22 @@ export function WorkspaceApp() {
         .catch((error: unknown) => notifyFailure(error, "The payment could not be saved."));
       return;
     }
+    if (
+      (record.kind === "Account" ||
+        record.kind === "Contact" ||
+        record.kind === "Product" ||
+        record.kind === "Service") &&
+      (status === "Active" || status === "Inactive")
+    ) {
+      void updateCustomerStatus(record.kind, record.id, status)
+        .then((updated) => {
+          applyServerRecord(updated);
+          notify(`${record.kind} marked ${status.toLowerCase()}`);
+        })
+        .catch((error: unknown) => notifyFailure(error, `The ${record.kind.toLowerCase()} could not be saved.`));
+      return;
+    }
+    if (isPersistedKind(record.kind)) return;
     updateRecords((current) =>
       current.map((item) =>
         item.id === record.id ? { ...item, status, updated: "Just now" } : item,
@@ -1552,7 +1694,9 @@ export function WorkspaceApp() {
                   .map((group) => {
                     const items =
                       group.id === "settings" && role === "Employee"
-                        ? group.items.filter((item) => item.path === "/settings/profile")
+                        ? group.items.filter(
+                            (item) => item.path === "/settings/profile" || item.path === "/support",
+                          )
                         : group.items;
                     if (group.flat) {
                       return items.map((item) => (
@@ -2152,6 +2296,15 @@ export function WorkspaceApp() {
                 reloadKey={dataReload}
                 notify={notify}
               />
+            ) : path === "/support" ? (
+              <>
+                <PageHeading
+                  eyebrow="SUPPORT"
+                  title="Support"
+                  description="Open a ticket with platform support. Replies stay on the live queue that Super Admin manages."
+                />
+                <SupportPage notify={notify} />
+              </>
             ) : path === "/operations/order-tracking" ? (
               <OrderTrackingPage
                 reloadKey={dataReload}
@@ -3977,7 +4130,7 @@ function SettingsPage({
   tenant: (typeof tenants)[number];
   organization: OrganizationSettings;
   setOrganization: (settings: OrganizationSettings) => void;
-  onSaveOrganization: () => boolean;
+  onSaveOrganization: () => boolean | Promise<boolean>;
   tenantKey: string;
   appearance: TenantAppearance;
   appearanceAssetUrls: AppearanceAssetUrls;
@@ -3994,16 +4147,19 @@ function SettingsPage({
   setSaved: (saved: Record<string, string>) => void;
   notify: (message: string) => void;
 }) {
-  const save = () => {
-    if (setting.key === "organization" && !onSaveOrganization()) {
-      notify("Enter a company name.");
-      return;
+  const save = async () => {
+    if (setting.key === "organization") {
+      const savedOrganization = await onSaveOrganization();
+      if (!savedOrganization) {
+        if (!organization.name.trim()) notify("Enter a company name.");
+        return;
+      }
     }
     setSaved({
       ...saved,
       [setting.key]: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     });
-    notify(setting.key === "organization" ? "Organization settings saved in this browser" : "Saved in this preview until you refresh");
+    notify(setting.key === "organization" ? "Organization settings saved" : "Saved in this preview until you refresh");
   };
   const enabled = (id: string) => modules.includes(id);
   const toggleModule = (id: string) =>
@@ -4252,7 +4408,7 @@ function CreateDialog({
   onClose: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
-  const persisted = kind === "Lead" || kind === "Payment";
+  const persisted = isPersistedKind(kind);
   return (
     <div
       className="modal-backdrop"
@@ -4419,6 +4575,33 @@ function CreateDialog({
                 <span>Details</span>
                 <input name="detail" placeholder="Type, location or note" />
               </label>
+              {["Account", "Contact"].includes(kind) && (
+                <>
+                  <label className="field">
+                    <span>Email</span>
+                    <input name="email" type="email" placeholder="name@company.com" />
+                  </label>
+                  <label className="field">
+                    <span>Phone</span>
+                    <input name="phone" placeholder="+91" />
+                  </label>
+                </>
+              )}
+              {["Product", "Service"].includes(kind) && (
+                <>
+                  <label className="field">
+                    <span>Type</span>
+                    <select name="catalogKind" defaultValue={kind === "Service" ? "Service" : "Product"}>
+                      <option>Product</option>
+                      <option>Service</option>
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span>Unit price</span>
+                    <input name="amount" type="number" min="0" step="0.01" placeholder="0" />
+                  </label>
+                </>
+              )}
             </>
           )}
           {["Introduction", "Quotation", "Proforma invoice", "Payment"].includes(kind) && (
@@ -4718,6 +4901,9 @@ function RecordDialog({
   const invoiceValue = record.invoiceDetails
     ?.find((item) => item.section === "Amount summary")
     ?.fields.find((item) => item.label === "Grand total")?.value;
+  const creditNoteValue = record.invoiceDetails
+    ?.find((item) => item.section === "Credit note details")
+    ?.fields.find((item) => item.label === "Deduction amount")?.value;
   return (
     <div
       className="modal-backdrop detail-backdrop"
@@ -4760,7 +4946,7 @@ function RecordDialog({
                 Issue demo invoice
               </button>
             )
-          ) : record.kind === "E-Waybill" ? null : record.kind === "Lead" ? (
+          ) : record.kind === "E-Waybill" || record.kind === "Credit note" ? null : record.kind === "Lead" ? (
             nextLeadStage(record.status) && (
               <button onClick={() => onStatusChange(record, nextLeadStage(record.status)!)}>
                 Advance to {nextLeadStage(record.status)} →
@@ -4804,7 +4990,18 @@ function RecordDialog({
                 Mark as {nextPaymentStatus(record.status)!.toLowerCase()} →
               </button>
             )
-          ) : (
+          ) : record.kind === "Account" ||
+            record.kind === "Contact" ||
+            record.kind === "Product" ||
+            record.kind === "Service" ? (
+            <button
+              onClick={() =>
+                onStatusChange(record, record.status === "Active" ? "Inactive" : "Active")
+              }
+            >
+              {record.status === "Active" ? "Mark as inactive →" : "Mark as active →"}
+            </button>
+          ) : isPersistedKind(record.kind) ? null : (
             <button
               onClick={() => {
                 const next =
@@ -4846,8 +5043,13 @@ function RecordDialog({
           <div>
             <dt>{isPersistedKind(record.kind) ? "Value" : "Illustrative value"}</dt>
             <dd>
-              {record.kind === "Tax invoice"
-                ? formatInvoiceMoney(invoiceValue || record.amount.toFixed(2), invoiceCurrency)
+              {record.kind === "Tax invoice" || record.kind === "Credit note"
+                ? formatInvoiceMoney(
+                    record.kind === "Credit note"
+                      ? creditNoteValue || record.amount.toFixed(2)
+                      : invoiceValue || record.amount.toFixed(2),
+                    invoiceCurrency,
+                  )
                 : formatMoney(record.amount)}
             </dd>
           </div>
@@ -4915,7 +5117,7 @@ function RecordDialog({
                 <div key={`${field.label}-${index}`}>
                   <dt>{field.label}</dt>
                   <dd>
-                    {record.kind === "Tax invoice"
+                    {record.kind === "Tax invoice" || record.kind === "Credit note"
                       ? displayInvoiceDetailValue(section.section, field.label, field.value, invoiceCurrency)
                       : field.value}
                   </dd>

@@ -414,6 +414,7 @@ export const groups: Array<{
       { label: "Workflows", path: "/settings/workflows" },
       { label: "Templates", path: "/settings/templates" },
       { label: "My profile", path: "/settings/profile", moduleId: "profile" },
+      { label: "Support", path: "/support", moduleId: "profile" },
     ],
   },
 ];
@@ -451,6 +452,12 @@ export const pageDefinitions: Record<
     description: "Review archived leads before restoring them.",
     kind: "Lead",
     section: "Leads",
+  },
+  "/support": {
+    title: "Support",
+    description: "Open a ticket with platform support and follow replies on the live queue.",
+    kind: "Support",
+    section: "Support",
   },
   "/customers/accounts": {
     title: "Accounts",

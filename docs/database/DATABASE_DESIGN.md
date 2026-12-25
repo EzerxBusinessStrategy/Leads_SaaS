@@ -111,7 +111,9 @@ protected tables and do not have BYPASSRLS. Migrations use separate credentials.
 ## Proposed domains
 
 Platform and subscriptions; organization and access; customization and workflows; CRM, customers,
-contacts, and catalogue; commercial documents and finance; operations and compliance; files,
+contacts, and catalogue (`app.customer_accounts`, `app.customer_contacts`, `app.catalog_items`,
+references `backend/database/081`–`083`); organization settings in `app.workspace_settings`
+(`backend/database/084`); commercial documents and finance; operations and compliance; files,
 communications, and marketing; reporting, administration, and integrations.
 
 Do not rely on a specific table count until the design sources are available and reviewed.

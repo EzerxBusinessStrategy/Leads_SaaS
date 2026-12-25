@@ -30,6 +30,12 @@ import { TenantReportsController } from "./tenant-workspace/tenant-reports.contr
 import { TenantReportsService } from "./tenant-workspace/tenant-reports.service.js";
 import { TenantSearchController } from "./tenant-workspace/tenant-search.controller.js";
 import { TenantSearchService } from "./tenant-workspace/tenant-search.service.js";
+import { TenantCustomersController } from "./tenant-workspace/tenant-customers.controller.js";
+import { TenantCustomersService } from "./tenant-workspace/tenant-customers.service.js";
+import { TenantSettingsController } from "./tenant-workspace/tenant-settings.controller.js";
+import { TenantSettingsService } from "./tenant-workspace/tenant-settings.service.js";
+import { TenantSupportController } from "./tenant-workspace/tenant-support.controller.js";
+import { TenantSupportService } from "./tenant-workspace/tenant-support.service.js";
 import { TenantWorkspaceController } from "./tenant-workspace/tenant-workspace.controller.js";
 import { TenantWorkspaceService } from "./tenant-workspace/tenant-workspace.service.js";
 
@@ -41,6 +47,9 @@ import { TenantWorkspaceService } from "./tenant-workspace/tenant-workspace.serv
     TenantEntitlementsController,
     TenantUsageController,
     TenantWorkspaceController,
+    TenantCustomersController,
+    TenantSettingsController,
+    TenantSupportController,
     TenantInvoicingController,
     TenantDeliveryChallansController,
     TenantEWaybillsController,
@@ -58,6 +67,9 @@ import { TenantWorkspaceService } from "./tenant-workspace/tenant-workspace.serv
     PlatformAuthService,
     TenantAuthService,
     TenantWorkspaceService,
+    TenantCustomersService,
+    TenantSettingsService,
+    TenantSupportService,
     TenantInvoicingService,
     TenantDeliveryChallansService,
     TenantEWaybillsService,

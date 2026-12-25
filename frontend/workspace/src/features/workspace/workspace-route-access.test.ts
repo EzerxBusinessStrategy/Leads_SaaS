@@ -30,5 +30,6 @@ describe("workspace route access", () => {
   it("allows company admins to manage settings and employees to view only their profile", () => {
     expect(canAccessSettingsRoute("Employee", "/settings/profile")).toBe(true);
     expect(canAccessSettingsRoute("Employee", "/settings/organization")).toBe(false);
+    expect(canAccessSettingsRoute("Employee", "/support")).toBe(true);
   });
 });
