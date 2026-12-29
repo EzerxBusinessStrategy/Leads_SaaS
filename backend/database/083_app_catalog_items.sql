@@ -3,7 +3,11 @@
 -- Source: packages/database/migrations/0047_customers_workspace_settings_support.sql
 -- REFERENCE ONLY: do not run this file as a migration.
 -- Money: unit_price is numeric(14, 2). Row-level security is enabled and forced.
--- Deployment: 0047 applied to hosted project dsrkpowffwtmfcwelkwa on 2026-12-25.
+-- Accepted quotations: items on an Accepted quotation are written here by
+--   packages/database/migrations/0049_customer_directory_from_leads_quotations.sql.
+--   Draft and Rejected quotations do not add catalog rows.
+-- Deployment: 0047 applied to hosted project dsrkpowffwtmfcwelkwa on 2026-12-25. 0049 applied
+--   on 2026-12-29.
 
 CREATE TABLE app.catalog_items (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

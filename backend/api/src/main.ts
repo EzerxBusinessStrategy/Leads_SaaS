@@ -16,7 +16,7 @@ if (process.env.CRMS_USE_SYSTEM_CA === "true") {
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
-  app.useBodyParser("json", { limit: "400kb" });
+  app.useBodyParser("json", { limit: "4mb" });
   app.useGlobalPipes(new StandardSchemaValidationPipe());
   const openApiConfig = new DocumentBuilder().setTitle("CRMS API").setVersion("1.0").build();
   SwaggerModule.setup("api/docs", app, SwaggerModule.createDocument(app, openApiConfig));

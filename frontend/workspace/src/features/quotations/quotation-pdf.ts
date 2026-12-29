@@ -6,6 +6,27 @@ const MARGIN = 42;
 
 type Page = { commands: string[] };
 
+export type QuotationStampImage = {
+  jpegBytes: Uint8Array;
+  width: number;
+  height: number;
+};
+
+function ascii(value: string): Uint8Array {
+  return new TextEncoder().encode(value);
+}
+
+function concatBytes(chunks: Uint8Array[]): Uint8Array {
+  const size = chunks.reduce((total, chunk) => total + chunk.byteLength, 0);
+  const out = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
+}
+
 function escapePdf(value: string): string {
   return value.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
 }
@@ -35,6 +56,7 @@ function money(currency: string, value: string): string {
 class PdfWriter {
   private pages: Page[] = [{ commands: [] }];
   private y = PAGE_HEIGHT - MARGIN;
+  private stamp: QuotationStampImage | null = null;
 
   private page(): Page {
     return this.pages[this.pages.length - 1]!;
@@ -93,40 +115,70 @@ class PdfWriter {
     this.y = value;
   }
 
+  drawStamp(stamp: QuotationStampImage) {
+    this.stamp = stamp;
+    const maxWidth = 140;
+    const maxHeight = 56;
+    const scale = Math.min(maxWidth / Math.max(stamp.width, 1), maxHeight / Math.max(stamp.height, 1), 1);
+    const drawWidth = Math.max(1, stamp.width * scale);
+    const drawHeight = Math.max(1, stamp.height * scale);
+    this.ensure(drawHeight + 8);
+    const y = this.y - drawHeight;
+    this.page().commands.push(
+      `q ${drawWidth.toFixed(2)} 0 0 ${drawHeight.toFixed(2)} ${MARGIN.toFixed(2)} ${y.toFixed(2)} cm /Im1 Do Q`,
+    );
+    this.y = y - 8;
+  }
+
   build(): Uint8Array {
-    const objects: string[] = [];
+    const objects: Uint8Array[] = [];
     const offsets: number[] = [0];
-    const add = (body: string) => {
+    const add = (body: string | Uint8Array) => {
       offsets.push(0);
-      objects.push(body);
+      objects.push(typeof body === "string" ? ascii(body) : body);
     };
     add("<< /Type /Catalog /Pages 2 0 R >>");
     add("");
     add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
     add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>");
+    let imageId = 0;
+    if (this.stamp) {
+      const header = ascii(
+        `<< /Type /XObject /Subtype /Image /Width ${this.stamp.width} /Height ${this.stamp.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${this.stamp.jpegBytes.byteLength} >>\nstream\n`,
+      );
+      add(concatBytes([header, this.stamp.jpegBytes, ascii("\nendstream")]));
+      imageId = objects.length;
+    }
+    const resources = imageId
+      ? `<< /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Im1 ${imageId} 0 R >> >>`
+      : "<< /Font << /F1 3 0 R /F2 4 0 R >> >>";
     const pageIds: number[] = [];
     for (const page of this.pages) {
       const stream = page.commands.join("\n");
       add(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
       const contentId = objects.length;
       add(
-        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Contents ${contentId} 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>`,
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Contents ${contentId} 0 R /Resources ${resources} >>`,
       );
       pageIds.push(objects.length);
     }
-    objects[1] = `<< /Type /Pages /Count ${pageIds.length} /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] >>`;
-    let pdf = "%PDF-1.4\n";
+    objects[1] = ascii(`<< /Type /Pages /Count ${pageIds.length} /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] >>`);
+    const chunks: Uint8Array[] = [ascii("%PDF-1.4\n")];
+    let position = chunks[0]!.byteLength;
     objects.forEach((body, index) => {
-      offsets[index + 1] = pdf.length;
-      pdf += `${index + 1} 0 obj\n${body}\nendobj\n`;
+      offsets[index + 1] = position;
+      const objectBytes = concatBytes([ascii(`${index + 1} 0 obj\n`), body, ascii("\nendobj\n")]);
+      chunks.push(objectBytes);
+      position += objectBytes.byteLength;
     });
-    const xref = pdf.length;
-    pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+    const xref = position;
+    let table = `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
     for (let index = 1; index <= objects.length; index += 1) {
-      pdf += `${String(offsets[index]).padStart(10, "0")} 00000 n \n`;
+      table += `${String(offsets[index]).padStart(10, "0")} 00000 n \n`;
     }
-    pdf += `trailer << /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
-    return new TextEncoder().encode(pdf);
+    table += `trailer << /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+    chunks.push(ascii(table));
+    return concatBytes(chunks);
   }
 }
 
@@ -134,7 +186,7 @@ function columnLines(values: string[], widthChars: number): string[] {
   return values.flatMap((value) => wrap(value, widthChars));
 }
 
-export function buildQuotationPdf(document: QuotationDocument): Uint8Array {
+export function buildQuotationPdf(document: QuotationDocument, stamp?: QuotationStampImage): Uint8Array {
   const pdf = new PdfWriter();
   pdf.fillRect(0, PAGE_HEIGHT - 86, PAGE_WIDTH, 86, 0.145);
   pdf.ink(1);
@@ -254,6 +306,7 @@ export function buildQuotationPdf(document: QuotationDocument): Uint8Array {
   pdf.line(MARGIN, pdf.cursor, 220, pdf.cursor);
   pdf.move(14);
   pdf.paragraph("Authorized signatory", MARGIN, 40, 11, true);
+  if (stamp) pdf.drawStamp(stamp);
   pdf.paragraph(document.signatoryName || document.companyName, MARGIN, 60, 10, true);
   if (document.signatoryTitle) pdf.paragraph(document.signatoryTitle, MARGIN, 60, 9);
   pdf.move(10);

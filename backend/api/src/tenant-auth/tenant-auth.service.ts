@@ -6,7 +6,11 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { createClient } from "@supabase/supabase-js";
-import { parseTenantEntitlements } from "../platform-dashboard/tenant-entitlements.js";
+import {
+  featureModuleByPath,
+  parseTenantEntitlements,
+  type TenantEntitlementAssignment,
+} from "../platform-dashboard/tenant-entitlements.js";
 import { parseWorkspaceState, workspaceRefusal } from "../platform-dashboard/subscription-lifecycle.js";
 import { attachTenantUsageIdentity, parseTenantUsage } from "../platform-dashboard/tenant-usage.js";
 import { hashPassword, verifyPassword } from "./password-hash.js";
@@ -55,12 +59,12 @@ export class TenantAuthService {
     if (!record || !record.passwordHash || record.status === "suspended" || !matches) {
       throw new UnauthorizedException("Invalid sign-in details.");
     }
-    const tokens = await this.issueSession(record.adminId);
-    const session = await this.membership(record.adminId);
+    const tokens = await this.issueSession(record.role, record.adminId);
+    const session = await this.membership(record.role, record.adminId);
     await this.recordAudit(
       session.tenantId,
       session.adminEmail,
-      "Tenant administrator signed in",
+      session.role === "employee" ? "Workspace user signed in" : "Tenant administrator signed in",
       session.slug,
       `${session.adminName} signed in to the tenant workspace.`,
     );
@@ -104,13 +108,15 @@ export class TenantAuthService {
       planName: session.planName,
       status: session.status,
       mustChangePassword: session.mustChangePassword,
+      role: session.role === "employee" ? "Employee" : "Company admin",
+      featurePaths: session.role === "employee" ? session.featurePaths : [],
       workspace: await this.loadWorkspaceState(session.tenantId),
     };
   }
 
   async entitlements(token: string) {
     const session = await this.authorize(token, false);
-    return this.loadEntitlements(session.tenantId);
+    return this.grantsForSession(session, await this.loadEntitlements(session.tenantId));
   }
 
   /**
@@ -129,11 +135,35 @@ export class TenantAuthService {
     const state = await this.loadWorkspaceState(session.tenantId);
     const refusal = workspaceRefusal(state, intent);
     if (refusal) throw new ForbiddenException(refusal);
-    const grants = await this.loadEntitlements(session.tenantId);
+    const grants = this.grantsForSession(session, await this.loadEntitlements(session.tenantId));
     if (moduleId && !grants.moduleIds.includes(moduleId)) {
-      throw new ForbiddenException("This module is not available for your company.");
+      throw new ForbiddenException(
+        session.role === "employee"
+          ? "This module is not available for your account."
+          : "This module is not available for your company.",
+      );
     }
     return { session, moduleIds: grants.moduleIds, workspace: state };
+  }
+
+  async requireCompanyAdmin(token: string, intent: "read" | "write" = "read") {
+    const access = await this.workspaceAccess(token, "settings", intent);
+    if (access.session.role !== "company_admin") {
+      throw new ForbiddenException("Only the company administrator can manage this.");
+    }
+    return access;
+  }
+
+  async recordCompanyAudit(tenantId: string, actor: string, action: string, target: string, detail: string) {
+    await this.recordAudit(tenantId, actor, action, target, detail);
+  }
+
+  async peekSession(token: string): Promise<TenantAdminSession | null> {
+    try {
+      return await this.authorize(token, false);
+    } catch {
+      return null;
+    }
   }
 
   private async loadWorkspaceState(tenantId: string) {
@@ -188,8 +218,9 @@ export class TenantAuthService {
       throw new BadRequestException("Current password is incorrect.");
     }
     const { admin } = this.clients();
-    const { data, error } = await admin.rpc("tenant_admin_set_password", {
-      admin_id: session.adminId,
+    const { data, error } = await admin.rpc("tenant_workspace_set_password", {
+      principal_role: session.role,
+      principal_id: session.adminId,
       password_hash: await hashPassword(newPassword),
     });
     if (error || data !== true) throw new ServiceUnavailableException("Unable to update the password.");
@@ -198,9 +229,9 @@ export class TenantAuthService {
       session.adminEmail,
       "Password changed",
       session.slug,
-      `${session.adminName} changed the tenant administrator password.`,
+      `${session.adminName} changed the workspace password.`,
     );
-    await this.completePasswordProvisioning(session.tenantId);
+    if (session.role === "company_admin") await this.completePasswordProvisioning(session.tenantId);
     return { message: "Password updated." };
   }
 
@@ -214,7 +245,7 @@ export class TenantAuthService {
     await this.recordAudit(
       session.tenantId,
       session.adminEmail,
-      "Tenant administrator signed out",
+      session.role === "employee" ? "Workspace user signed out" : "Tenant administrator signed out",
       session.slug,
       `${session.adminName} signed out of the tenant workspace.`,
     );
@@ -233,14 +264,39 @@ export class TenantAuthService {
     return session;
   }
 
-  private async issueSession(adminId: string) {
+  private grantsForSession(session: TenantAdminSession, grants: TenantEntitlementAssignment): TenantEntitlementAssignment {
+    if (session.role !== "employee") return grants;
+    const allowed = new Set([...session.featurePaths, "/dashboard", "/settings/profile", "/support", "/complaints"]);
+    const featurePaths = grants.featurePaths.filter(
+      (path) =>
+        allowed.has(path) &&
+        !path.startsWith("/admin/") &&
+        (!path.startsWith("/settings/") || path === "/settings/profile"),
+    );
+    const moduleIds = [
+      ...new Set(
+        featurePaths.flatMap((path) => {
+          const moduleId = featureModuleByPath.get(path);
+          return moduleId && (grants.moduleIds.includes(moduleId) || moduleId === "dashboard" || moduleId === "profile")
+            ? [moduleId]
+            : [];
+        }),
+      ),
+    ];
+    if (!moduleIds.includes("dashboard")) moduleIds.unshift("dashboard");
+    if (!moduleIds.includes("profile")) moduleIds.push("profile");
+    return { ...grants, moduleIds, featurePaths };
+  }
+
+  private async issueSession(role: TenantAdminSession["role"], principalId: string) {
     const accessToken = createSessionToken();
     const refreshToken = createSessionToken();
     const accessExpires = new Date(Date.now() + ACCESS_TTL_SECONDS * 1000);
     const refreshExpires = new Date(Date.now() + REFRESH_TTL_MS);
     const { admin } = this.clients();
-    const { data, error } = await admin.rpc("tenant_admin_open_session", {
-      admin_id: adminId,
+    const { data, error } = await admin.rpc("tenant_workspace_open_session", {
+      principal_role: role,
+      principal_id: principalId,
       access_token_hash: hashSessionToken(accessToken),
       refresh_token_hash: hashSessionToken(refreshToken),
       access_expires_at: accessExpires.toISOString(),
@@ -256,7 +312,7 @@ export class TenantAuthService {
 
   private async loginRecord(email: string) {
     const { admin } = this.clients();
-    const { data, error } = await admin.rpc("tenant_admin_login_record", { login_email: email });
+    const { data, error } = await admin.rpc("tenant_workspace_login_record", { login_email: email });
     if (error) throw new ServiceUnavailableException("Tenant sign-in is unavailable.");
     if (data === null) return null;
     return readTenantAdminLoginRecord(typeof data === "string" ? parseJson(data) : data);
@@ -295,9 +351,12 @@ export class TenantAuthService {
     }
   }
 
-  private async membership(adminId: string) {
+  private async membership(role: TenantAdminSession["role"], principalId: string) {
     const { admin } = this.clients();
-    const { data, error } = await admin.rpc("tenant_admin_session_by_admin", { admin_id: adminId });
+    const { data, error } =
+      role === "employee"
+        ? await admin.rpc("tenant_user_session_by_user", { user_id: principalId })
+        : await admin.rpc("tenant_admin_session_by_admin", { admin_id: principalId });
     if (error) throw new ServiceUnavailableException("Tenant sign-in is unavailable.");
     const session = readTenantAdminSession(typeof data === "string" ? parseJson(data) : data);
     if (!session) throw new UnauthorizedException("Not authorized.");

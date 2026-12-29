@@ -21,6 +21,8 @@ describe("tenant entitlements", () => {
     ]);
     expect(defaults.featurePaths).toContain("/leads");
     expect(defaults.featurePaths).toContain("/support");
+    expect(defaults.featurePaths).toContain("/complaints");
+    expect(defaults.featurePaths).toContain("/admin/logs/api");
     expect(defaults.featurePaths).not.toContain("/operations/warranty");
   });
 
@@ -35,7 +37,7 @@ describe("tenant entitlements", () => {
       }),
     ).toMatchObject({
       moduleIds: ["dashboard", "leads", "profile"],
-      featurePaths: ["/dashboard", "/leads", "/settings/profile", "/support"],
+      featurePaths: ["/dashboard", "/leads", "/settings/profile", "/support", "/complaints"],
     });
   });
 
@@ -49,5 +51,18 @@ describe("tenant entitlements", () => {
       }),
     ).toMatchObject({ slug: "qa-clinic-1524", moduleIds: ["dashboard", "leads", "profile"] });
     expect(parseTenantEntitlements({ slug: "qa-clinic-1524" })).toBeNull();
+  });
+
+  it("opens API logs when the company already has the Logs grant", () => {
+    expect(
+      parseTenantEntitlements({
+        tenantId: "ef6bb205-5864-4cce-b33b-edbfcd88ddb3",
+        slug: "qa-clinic-1524",
+        moduleIds: ["dashboard", "settings", "profile"],
+        featurePaths: ["/dashboard", "/admin/logs", "/settings/profile"],
+      }),
+    ).toMatchObject({
+      featurePaths: expect.arrayContaining(["/admin/logs", "/admin/logs/api"]),
+    });
   });
 });

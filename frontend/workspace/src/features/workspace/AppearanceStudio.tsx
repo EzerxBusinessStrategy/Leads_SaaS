@@ -303,7 +303,7 @@ export default function AppearanceStudio({
       window.localStorage.removeItem(storageKey);
       setAssetChanges({});
       setDraft(candidate);
-      notify("Appearance saved and applied in this browser.");
+      notify("Appearance saved and applied for this company.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "Could not apply workspace appearance.");
     } finally {
@@ -394,12 +394,12 @@ export default function AppearanceStudio({
             Customize {tenantName}&apos;s workspace and review the changes before applying them.
           </p>
         </div>
-        <span className={styles.localBadge}>Browser-local demo</span>
+        <span className={styles.localBadge}>Company appearance</span>
       </header>
 
       <div className={styles.actions}>
         <span className={styles.draftNote} role="status">
-          Draft is saved in this browser as you edit.
+          Draft stays in this browser until you save it to the company.
         </span>
         <div className={styles.actionButtons}>
           <Button type="button" onClick={cancelDraft} disabled={saving}>
@@ -1173,7 +1173,7 @@ export default function AppearanceStudio({
               </div>
             </div>
             <p className={styles.previewCaption}>
-              Preview updates while you edit. Applying changes saves the theme in this browser demo.
+              Preview updates while you edit. Saving applies the theme for everyone in this company.
             </p>
           </div>
           <div className={styles.previewPalette}>

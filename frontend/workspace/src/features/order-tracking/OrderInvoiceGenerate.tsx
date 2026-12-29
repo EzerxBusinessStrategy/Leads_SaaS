@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { compactPngPreview, stampFromDetails, type SignatureStampRef } from "../admin/signature-stamp";
 import { formatInvoiceMoney } from "../e-invoices/e-invoice-filters";
+import { DocumentPrintout } from "../workspace/DocumentPrintout";
+import type { DemoRecord } from "../workspace/mock-data";
 import {
   fetchEligibleInvoiceOrders,
   generateOrderInvoice,
@@ -25,9 +28,13 @@ function orderStatusLabel(order: EligibleInvoiceOrder) {
 
 /** Issue a tax invoice from a dispatched or received order. Amounts and customer details come from the order. */
 export function OrderInvoiceGenerate({
+  stamps,
+  quotations,
   onCancel,
   onGenerated,
 }: {
+  stamps: SignatureStampRef[];
+  quotations: DemoRecord[];
   onCancel: () => void;
   onGenerated: (order: ApiOrderDetail) => void;
 }) {
@@ -40,6 +47,7 @@ export function OrderInvoiceGenerate({
   const [saving, setSaving] = useState(false);
   const [generated, setGenerated] = useState<ApiOrderDetail | null>(null);
   const [retry, setRetry] = useState(0);
+  const [printing, setPrinting] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -71,6 +79,19 @@ export function OrderInvoiceGenerate({
   }, [search, retry]);
 
   const chosen = items.find((item) => item.code === selected) ?? null;
+  const chosenQuotation = chosen ? quotations.find((item) => item.id === chosen.quotationCode) : undefined;
+  const chosenStamp = stampFromDetails(chosenQuotation?.invoiceDetails, stamps);
+
+  useEffect(() => {
+    if (!printing) return;
+    const timer = window.setTimeout(() => window.print(), 100);
+    const clear = () => setPrinting(false);
+    window.addEventListener("afterprint", clear);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("afterprint", clear);
+    };
+  }, [printing]);
 
   const generate = async () => {
     if (!selected || saving) return;
@@ -156,11 +177,31 @@ export function OrderInvoiceGenerate({
             >
               {generated.invoiceSendStatus === "Marked sent" ? "Marked sent" : "Mark as sent"}
             </button>
+            <button type="button" className="leads-action-secondary" onClick={() => setPrinting(true)}>
+              Print with signature
+            </button>
             <button type="button" className="leads-action-primary" onClick={onCancel}>
               Done
             </button>
           </div>
         </section>
+        {printing && generated.taxInvoice && (
+          <DocumentPrintout
+            record={
+              quotations.find((item) => item.id === generated.quotationCode) ?? {
+                id: generated.taxInvoice.code,
+                name: generated.customerName,
+                detail: generated.code,
+                kind: "Tax invoice",
+                status: "Issued",
+                owner: generated.customerName,
+                amount: 0,
+                updated: "Just now",
+              }
+            }
+            stamps={stamps}
+          />
+        )}
       </div>
     );
   }
@@ -286,6 +327,22 @@ export function OrderInvoiceGenerate({
                 <span>Customer email</span>
                 <strong>{chosen.email || "Not on the order"}</strong>
                 <small>The platform does not send the invoice.</small>
+              </div>
+              <div>
+                <span>Signature stamp</span>
+                <strong>{chosenStamp?.label || "No signature stamp"}</strong>
+                <small>
+                  {chosenStamp
+                    ? "This uploaded stamp will print on the tax invoice."
+                    : "Upload a stamp in Admin → Signatures, or leave this invoice unsigned."}
+                </small>
+                {chosenStamp && (
+                  <img
+                    className="invoice-stamp-preview"
+                    src={compactPngPreview(chosenStamp.preview)}
+                    alt={`${chosenStamp.label} signature stamp`}
+                  />
+                )}
               </div>
             </div>
           </section>

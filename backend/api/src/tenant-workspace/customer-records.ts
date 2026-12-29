@@ -1,3 +1,25 @@
+export type TenantCustomerLead = {
+  code: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  organization: string;
+  purpose: string;
+  requestFor: string;
+  address: string;
+  countryIso: string;
+  origin: string;
+  whatsappStatus: string;
+  status: string;
+  ownerRef: string;
+  ownerName: string;
+  amount: string;
+  followUp: { action: string; date: string } | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type TenantAccount = {
   code: string;
   name: string;
@@ -12,6 +34,8 @@ export type TenantAccount = {
   ownerName: string;
   createdAt: string;
   updatedAt: string;
+  source?: "lead";
+  lead?: TenantCustomerLead;
 };
 
 export type TenantContact = {
@@ -28,6 +52,8 @@ export type TenantContact = {
   ownerName: string;
   createdAt: string;
   updatedAt: string;
+  source?: "lead";
+  lead?: TenantCustomerLead;
 };
 
 export type TenantCatalogItem = {
@@ -64,6 +90,47 @@ function text(row: Record<string, unknown>, key: string) {
   return typeof row[key] === "string" ? row[key] : null;
 }
 
+function parseFollowUp(value: unknown): { action: string; date: string } | null {
+  const row = asRecord(value);
+  if (!row) return null;
+  const action = text(row, "action");
+  const date = text(row, "date");
+  return action !== null && date !== null ? { action, date } : null;
+}
+
+export function parseTenantCustomerLead(value: unknown): TenantCustomerLead | null {
+  const row = asRecord(value);
+  if (!row) return null;
+  const code = text(row, "code");
+  if (!code) return null;
+  return {
+    code,
+    firstName: text(row, "firstName") ?? "",
+    lastName: text(row, "lastName") ?? "",
+    email: text(row, "email") ?? "",
+    phone: text(row, "phone") ?? "",
+    organization: text(row, "organization") ?? "",
+    purpose: text(row, "purpose") ?? "",
+    requestFor: text(row, "requestFor") ?? "",
+    address: text(row, "address") ?? "",
+    countryIso: text(row, "countryIso") ?? "IN",
+    origin: text(row, "origin") ?? "",
+    whatsappStatus: text(row, "whatsappStatus") ?? "",
+    status: text(row, "status") ?? "",
+    ownerRef: text(row, "ownerRef") ?? "",
+    ownerName: text(row, "ownerName") ?? "",
+    amount: typeof row.amount === "string" ? row.amount : String(row.amount ?? "0"),
+    followUp: row.followUp == null ? null : parseFollowUp(row.followUp),
+    createdAt: text(row, "createdAt") ?? "",
+    updatedAt: text(row, "updatedAt") ?? "",
+  };
+}
+
+function leadFields(row: Record<string, unknown>) {
+  const lead = parseTenantCustomerLead(row.lead);
+  return lead ? { source: "lead" as const, lead } : {};
+}
+
 export function parseTenantAccount(value: unknown): TenantAccount | null {
   const row = asRecord(value);
   if (!row) return null;
@@ -84,6 +151,7 @@ export function parseTenantAccount(value: unknown): TenantAccount | null {
     ownerName: text(row, "ownerName") ?? "",
     createdAt: text(row, "createdAt") ?? "",
     updatedAt: text(row, "updatedAt") ?? "",
+    ...leadFields(row),
   };
 }
 
@@ -107,6 +175,7 @@ export function parseTenantContact(value: unknown): TenantContact | null {
     ownerName: text(row, "ownerName") ?? "",
     createdAt: text(row, "createdAt") ?? "",
     updatedAt: text(row, "updatedAt") ?? "",
+    ...leadFields(row),
   };
 }
 

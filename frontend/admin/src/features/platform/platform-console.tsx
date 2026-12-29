@@ -4217,6 +4217,7 @@ function TenantModuleAccessEditor({
       featurePaths.add("/dashboard");
       featurePaths.add("/settings/profile");
       featurePaths.add("/support");
+      featurePaths.add("/complaints");
       return { moduleIds: [...moduleIds], featurePaths: [...featurePaths] };
     });
   };
@@ -4230,6 +4231,7 @@ function TenantModuleAccessEditor({
       featurePaths.add("/dashboard");
       featurePaths.add("/settings/profile");
       featurePaths.add("/support");
+      featurePaths.add("/complaints");
       return { ...current, featurePaths: [...featurePaths] };
     });
   };
@@ -4352,7 +4354,8 @@ function TenantModuleAccessEditor({
                             !moduleEnabled ||
                             feature.path === "/dashboard" ||
                             feature.path === "/settings/profile" ||
-                            feature.path === "/support"
+                            feature.path === "/support" ||
+                            feature.path === "/complaints"
                           }
                           onChange={(event) =>
                             updateFeature(module, feature.path, event.target.checked)

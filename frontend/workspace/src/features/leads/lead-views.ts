@@ -36,8 +36,8 @@ export function uniqueValues(values: ReadonlyArray<string | undefined>): string[
 }
 
 /** Canonical stages first, then any other status already stored on a lead. */
-export function leadStatusOptions(leads: DemoRecord[]): string[] {
-  const known: string[] = [...leadStages];
+export function leadStatusOptions(leads: DemoRecord[], stages: ReadonlyArray<string> = leadStages): string[] {
+  const known: string[] = [...stages];
   const extras = uniqueValues(leads.map((lead) => lead.status)).filter((status) => !known.includes(status));
   return [...known, ...extras.sort((a, b) => a.localeCompare(b))];
 }

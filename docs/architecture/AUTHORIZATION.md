@@ -22,6 +22,8 @@ Use the same authorization service for APIs, exports, background-job initiation,
 Do not trust role names, permissions, company IDs, or entitlement flags supplied by the client.
 
 Tenant administrator sign-in is implemented against hashed passwords in `platform.tenant_admins`.
-The API verifies the hash, issues opaque session tokens, and resolves the company from that
-session. Super Admin sign-in remains a separate platform path. A full company permission model is
-not implemented yet. See [multi-tenancy](MULTI_TENANCY.md) and [API standards](../api/API_STANDARDS.md).
+Company employees created by that administrator sign in against `platform.tenant_users`. The API
+verifies the hash, issues opaque session tokens, and resolves the company from that session.
+Employee requests are limited to the stored feature paths; administration, logs, signatures, and
+company settings stay with the company administrator. Super Admin sign-in remains a separate
+platform path. See [multi-tenancy](MULTI_TENANCY.md) and [API standards](../api/API_STANDARDS.md).

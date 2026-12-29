@@ -1,3 +1,4 @@
+import { noSignatureStampId } from "../admin/signature-stamp";
 import type { ChallanCreateValues, ChallanItem, ChallanPrefill, PrefillLine } from "./challan-api";
 
 /** A dispatch row in the form: the saved fields plus what the invoice still has left on that line. */
@@ -57,7 +58,7 @@ export function emptyDraft(defaults: DraftDefaults): ChallanDraft {
     items: [blankItem()],
     signatoryName: "",
     signatoryTitle: "",
-    signatureStamp: defaults.stampId,
+    signatureStamp: defaults.stampId || noSignatureStampId,
     notes: "",
   };
 }
@@ -151,6 +152,7 @@ export function toCreateValues(taxInvoiceCode: string, draft: ChallanDraft): Cha
   return {
     ...rest,
     taxInvoiceCode,
+    signatureStamp: draft.signatureStamp || noSignatureStampId,
     items: items.map((item) => ({
       invoiceLine: item.invoiceLine,
       orderMemoNumber: item.orderMemoNumber,

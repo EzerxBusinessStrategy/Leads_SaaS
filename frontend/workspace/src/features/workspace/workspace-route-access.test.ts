@@ -24,12 +24,15 @@ describe("workspace route access", () => {
   it("continues requiring module access for business routes", () => {
     expect(hasModuleAccessForRoute("/leads", "leads", [])).toBe(false);
     expect(hasModuleAccessForRoute("/leads", "leads", ["leads"])).toBe(true);
+    expect(hasModuleAccessForRoute("/support", "dashboard", [])).toBe(true);
     expect(isSettingsRoute("/settings-backup")).toBe(false);
+    expect(isSettingsRoute("/support")).toBe(false);
   });
 
   it("allows company admins to manage settings and employees to view only their profile", () => {
     expect(canAccessSettingsRoute("Employee", "/settings/profile")).toBe(true);
     expect(canAccessSettingsRoute("Employee", "/settings/organization")).toBe(false);
     expect(canAccessSettingsRoute("Employee", "/support")).toBe(true);
+    expect(canAccessSettingsRoute("Employee", "/complaints")).toBe(true);
   });
 });

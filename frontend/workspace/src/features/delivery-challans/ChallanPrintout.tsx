@@ -2,11 +2,21 @@
 
 import { createPortal } from "react-dom";
 import type { ApiChallan } from "./challan-api";
+import { compactPngPreview, noSignatureStampId } from "../admin/signature-stamp";
 import { displayDate, type ChallanStamp } from "./challan-model";
+
+function challanStamp(saved: string, stamps: ChallanStamp[]) {
+  const stampId = saved.trim();
+  if (stampId === noSignatureStampId) return undefined;
+  const match = stampId ? stamps.find((candidate) => candidate.id === stampId) : undefined;
+  if (match) return match;
+  if (stampId) return undefined;
+  return stamps.find((candidate) => candidate.isDefault);
+}
 
 /** The printable challan; shown only while the browser print dialog is open. */
 export function ChallanPrintout({ challan, stamps }: { challan: ApiChallan; stamps: ChallanStamp[] }) {
-  const stamp = stamps.find((candidate) => candidate.id === challan.signatory.stamp);
+  const stamp = challanStamp(challan.signatory.stamp, stamps);
   const facts: Array<[string, string]> = [
     ["Challan number", challan.code],
     ["Date", displayDate(challan.challanDate)],
@@ -70,7 +80,7 @@ export function ChallanPrintout({ challan, stamps }: { challan: ApiChallan; stam
           <strong>{challan.signatory.name}</strong>
           <span>{challan.signatory.title || "Authorized signatory"}</span>
         </div>
-        {stamp && <img src={stamp.preview} alt="Signature stamp" />}
+        {stamp && <img src={compactPngPreview(stamp.preview)} alt="Signature stamp" />}
       </footer>
     </article>,
     document.body,

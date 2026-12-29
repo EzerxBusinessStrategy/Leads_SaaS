@@ -23,5 +23,8 @@ Never execute tenant JavaScript, unrestricted SQL, or unsafe HTML. A configurati
 grant permission, enable an unentitled module, skip a required approval, or rewrite an issued
 financial record.
 
-No customization runtime is implemented. See the overview in
+Tenant appearance, brand images, lead stages, and document templates persist through the tenant
+API. Migration `0053` was applied to hosted project `dsrkpowffwtmfcwelkwa` on 2026-12-29. Billing & audit reads the
+live subscription, usage meters, and company audit events. Module grants, financial rules, and
+authorization stay outside tenant customization. See the overview in
 [ARCHITECTURE.md](../../ARCHITECTURE.md).

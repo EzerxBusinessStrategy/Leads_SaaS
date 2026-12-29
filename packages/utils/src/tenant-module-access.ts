@@ -92,7 +92,8 @@ export const tenantWorkspaceModules: TenantWorkspaceModule[] = [
     label: "Workspace administration",
     features: [
       { path: "/admin/users", label: "Users" },
-      { path: "/admin/logs", label: "Logs" },
+      { path: "/admin/logs", label: "Audit logs" },
+      { path: "/admin/logs/api", label: "API logs" },
       { path: "/admin/signatures", label: "Signatures" },
       { path: "/settings/organization", label: "Organization" },
       { path: "/settings/appearance", label: "Appearance" },
@@ -107,7 +108,8 @@ export const tenantWorkspaceModules: TenantWorkspaceModule[] = [
     label: "My profile",
     features: [
       { path: "/settings/profile", label: "My profile" },
-      { path: "/support", label: "Support" },
+      { path: "/support", label: "Help center" },
+      { path: "/complaints", label: "Lead complaints" },
     ],
   },
 ];
@@ -196,6 +198,10 @@ export function parseTenantModuleAccess(value: string | null): TenantModuleAcces
       : [];
     if (!featurePaths.includes("/dashboard")) featurePaths.unshift("/dashboard");
     if (enabledModules.has("profile") && !featurePaths.includes("/support")) featurePaths.push("/support");
+    if (enabledModules.has("profile") && !featurePaths.includes("/complaints")) featurePaths.push("/complaints");
+    if (featurePaths.includes("/admin/logs") && !featurePaths.includes("/admin/logs/api")) {
+      featurePaths.push("/admin/logs/api");
+    }
     return { moduleIds: [...enabledModules], featurePaths };
   } catch {
     return null;

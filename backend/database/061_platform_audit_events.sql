@@ -7,6 +7,8 @@
 -- service-role functions after platform-operator authentication. Tenant ID may be null for
 -- platform-scoped events. Details must not store passwords, tokens, or tenant business records.
 -- Deployment: 0025 is applied on hosted project dsrkpowffwtmfcwelkwa.
+-- Tenant administrator logs read this table through tenant_activity_list. Migration 0051 adds
+-- search, actor, module, action, date, and page filters; 0051 applied 2026-12-29.
 
 CREATE TABLE platform.audit_events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

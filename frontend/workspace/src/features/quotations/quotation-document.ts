@@ -46,6 +46,8 @@ export type QuotationDocument = {
   pan: string;
   signatoryName: string;
   signatoryTitle: string;
+  signatureStampId: string;
+  signatureStampLabel: string;
 };
 
 function sectionValue(record: DemoRecord, section: string, label: string): string {
@@ -141,6 +143,8 @@ export function quotationDocumentFromRecord(
     pan: sectionValue(record, "Bank details", "PAN"),
     signatoryName: sectionValue(record, "Authorized signatory", "Signatory name"),
     signatoryTitle: sectionValue(record, "Authorized signatory", "Signatory title"),
+    signatureStampId: sectionValue(record, "Authorized signatory", "Signature stamp id"),
+    signatureStampLabel: sectionValue(record, "Authorized signatory", "Signature stamp"),
   };
 }
 

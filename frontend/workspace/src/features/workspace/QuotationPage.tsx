@@ -6,9 +6,11 @@ import { Button } from "@crms/ui";
 import { demoCurrencyOptions } from "./demo-tenant-config";
 import { fetchQuotations } from "../quotations/quotation-api";
 import { quotationToRecord } from "../quotations/quotation-records";
+import { SignatureStampPicker } from "../admin/SignatureStampPicker";
+import { noSignatureStampId, stampIdFromDetails } from "../admin/signature-stamp";
 import type { DemoRecord } from "./mock-data";
 
-type Stamp = { id: string; label: string; isDefault: boolean };
+type Stamp = { id: string; label: string; preview: string; isDefault: boolean };
 type FieldSpec = { name: string; label: string; type?: string; required?: boolean };
 const sections: { title: string; fields: FieldSpec[] }[] = [
   {
@@ -241,6 +243,7 @@ export function QuotationForm({
     setSameAddress(false);
     setFormKey((key) => key + 1);
     setLoadedQuotationId(quote.id);
+    setSignature(stampIdFromDetails(quote.invoiceDetails, stamps));
     setLoadMessage(`Loaded quotation ${quote.id}. Review the details before saving.`);
   };
   useEffect(() => {
@@ -328,8 +331,9 @@ export function QuotationForm({
     setBilling(loaded.billingAddress ?? "");
     setBillingCode(loaded.billingPincode ?? "");
     setFormKey((key) => key + 1);
+    setSignature(stampIdFromDetails(editing.invoiceDetails, stamps));
     setLoadMessage(`Editing draft ${editing.id}. Save to keep it as a draft, or send it to the customer.`);
-  }, [currency, editing, proforma]);
+  }, [currency, editing, proforma, stamps]);
   const [saving, setSaving] = useState(false);
   const [sending, setSending] = useState(false);
   const [terms, setTerms] = useState([0]);
@@ -337,6 +341,11 @@ export function QuotationForm({
   const [billing, setBilling] = useState("");
   const [billingCode, setBillingCode] = useState("");
   const [signature, setSignature] = useState(stamps.find((stamp) => stamp.isDefault)?.id ?? "");
+  useEffect(() => {
+    if (editing || signature) return;
+    const fallback = stamps.find((stamp) => stamp.isDefault)?.id ?? "";
+    if (fallback) setSignature(fallback);
+  }, [editing, signature, stamps]);
   const detailsLocked = !proforma && !leadId;
   async function persist(form: HTMLFormElement, intent: "save" | "send") {
     if (saving || sending) return;
@@ -422,10 +431,16 @@ export function QuotationForm({
     });
     details
       .find((section) => section.section === "Authorized signatory")
-      ?.fields.push({
-        label: "Signature stamp",
-        value: stamps.find((stamp) => stamp.id === signature)?.label ?? "None",
-      });
+      ?.fields.push(
+        {
+          label: "Signature stamp",
+          value: stamps.find((stamp) => stamp.id === signature)?.label ?? "None",
+        },
+        {
+          label: "Signature stamp id",
+          value: signature || noSignatureStampId,
+        },
+      );
     const id = editing?.id || read("number");
     return {
       id,
@@ -547,17 +562,10 @@ export function QuotationForm({
         </label>
       )}
       {section.title === "Authorized signatory" && (
-        <label className="field">
+        <div className="field stamp-picker-field">
           <span>Signature stamp</span>
-          <select value={signature} onChange={(e) => setSignature(e.target.value)}>
-            <option value="">No signature</option>
-            {stamps.map((stamp) => (
-              <option key={stamp.id} value={stamp.id}>
-                {stamp.label}
-              </option>
-            ))}
-          </select>
-        </label>
+          <SignatureStampPicker stamps={stamps} value={signature} onChange={setSignature} />
+        </div>
       )}
     </section>
   );

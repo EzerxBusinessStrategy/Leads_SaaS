@@ -112,8 +112,18 @@ protected tables and do not have BYPASSRLS. Migrations use separate credentials.
 
 Platform and subscriptions; organization and access; customization and workflows; CRM, customers,
 contacts, and catalogue (`app.customer_accounts`, `app.customer_contacts`, `app.catalog_items`,
-references `backend/database/081`–`083`); organization settings in `app.workspace_settings`
-(`backend/database/084`); commercial documents and finance; operations and compliance; files,
+references `backend/database/081`–`083`). The customers directory also reads non-deleted
+`app.leads` as accounts and contacts, and Accepted quotation items are stored in
+`app.catalog_items` (migration `0049`, applied 2026-12-29); organization settings in `app.workspace_settings`
+(`backend/database/084`); company employees in `platform.tenant_users` (`backend/database/085`) and
+PNG signature stamps in `app.signature_stamps` (`backend/database/086`, migration `0050`);
+company activity logs read `platform.audit_events` (`backend/database/061`; filtered paging is in
+migration `0051`, applied 2026-12-29); company API request logs persist in
+`platform.tenant_api_request_logs` (`backend/database/093`, migration `0054`, applied 2026-12-29);
+appearance, brand images, lead stages, and templates in
+`app.workspace_appearance`, `app.workspace_appearance_assets`, `app.lead_pipeline_stages`, and
+`app.workspace_templates` (`backend/database/089`–`092`, migration `0053`, applied 2026-12-29);
+commercial documents and finance; operations and compliance; files,
 communications, and marketing; reporting, administration, and integrations.
 
 Do not rely on a specific table count until the design sources are available and reviewed.

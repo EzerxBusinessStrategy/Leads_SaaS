@@ -43,7 +43,8 @@ export const workspaceSearchCatalog: CatalogEntry[] = [
   { kind: "page", title: "Customer report", subtitle: "Analysis", href: "/reports/customers", moduleId: "reports", keywords: "customer report" },
   { kind: "page", title: "Geographic report", subtitle: "Analysis", href: "/reports/geography", moduleId: "reports", keywords: "geographic map report" },
   { kind: "setting", title: "Users", subtitle: "Workspace administration", href: "/admin/users", moduleId: "settings", keywords: "users team members" },
-  { kind: "setting", title: "Logs", subtitle: "Workspace administration", href: "/admin/logs", moduleId: "settings", keywords: "logs audit" },
+  { kind: "setting", title: "Audit logs", subtitle: "Workspace administration", href: "/admin/logs", moduleId: "settings", keywords: "logs audit activity" },
+  { kind: "setting", title: "API logs", subtitle: "Workspace administration", href: "/admin/logs/api", moduleId: "settings", keywords: "logs api requests errors status" },
   { kind: "setting", title: "Signatures", subtitle: "Workspace administration", href: "/admin/signatures", moduleId: "settings", keywords: "signatures stamps" },
   { kind: "setting", title: "Organization", subtitle: "Settings", href: "/settings/organization", moduleId: "settings", keywords: "organization company profile" },
   { kind: "setting", title: "Appearance", subtitle: "Settings", href: "/settings/appearance", moduleId: "settings", keywords: "appearance branding theme colors" },
@@ -53,7 +54,8 @@ export const workspaceSearchCatalog: CatalogEntry[] = [
   { kind: "setting", title: "Integrations", subtitle: "Settings", href: "/settings/integrations", moduleId: "settings", keywords: "integrations" },
   { kind: "setting", title: "Billing & audit", subtitle: "Settings", href: "/settings/billing", moduleId: "settings", keywords: "billing plan audit" },
   { kind: "setting", title: "My profile", subtitle: "Settings", href: "/settings/profile", moduleId: "profile", keywords: "profile account password" },
-  { kind: "page", title: "Support", subtitle: "Platform support", href: "/support", moduleId: "profile", keywords: "support ticket help" },
+  { kind: "page", title: "Help center", subtitle: "Complaints and queries to Super Admin", href: "/support", moduleId: "profile", keywords: "support ticket help complaint query platform" },
+  { kind: "page", title: "Lead complaints", subtitle: "Complaints raised by leads", href: "/complaints", moduleId: "profile", keywords: "complaint lead support resolve" },
 ];
 
 export function catalogHits(moduleIds: string[]): Array<Omit<SearchHit, "score">> {

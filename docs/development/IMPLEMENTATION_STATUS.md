@@ -23,14 +23,17 @@ Status reflects files in this repository as of 2026-12-08.
 - Future-only Compose definitions for PostgreSQL, Redis, and optional object storage; they are not
   part of local setup and current apps do not connect to these services.
 - Root architecture, engineering, product, database, API, UI, and local-development docs.
-- Tenant workspace frontend preview for admin and employee demo sign-in, creating users with module
-  visibility assignments, and tenant-scoped Theme & Branding settings. Appearance drafts can be
-  previewed and published in the browser; saved configuration syncs between tabs in the same
-  browser profile, while uploaded assets remain in that browser's IndexedDB and are not server-backed.
+- Tenant workspace frontend for admin and employee sign-in, creating users with module
+  visibility assignments, and tenant-scoped Theme & Branding settings. Appearance drafts can still
+  be previewed in the browser before save.
 - Organization name, email, region, currency, and display name persist through
-  `GET/PATCH /api/v1/tenant/workspace-settings`. Subdomain stays the company slug. Appearance,
-  modules, workflows, and templates remain browser state except order-workflow settings, which
-  were already API-backed.
+  `GET/PATCH /api/v1/tenant/workspace-settings`. Subdomain stays the company slug. Module grants
+  stay Super Admin entitlements. Order-workflow settings remain API-backed. Appearance, lead
+  stages, and templates use `GET/PATCH /api/v1/tenant/workspace-appearance`,
+  `GET/PATCH /api/v1/tenant/lead-pipeline`, and `GET/PATCH /api/v1/tenant/workspace-templates`.
+  Migration `0053` was applied to hosted project `dsrkpowffwtmfcwelkwa` on 2026-12-29. Until a
+  company saves, those routes return the current defaults. Billing & audit
+  reads the signed-in plan, renewal, tenant usage, workspace user count, and company audit events.
 - Super Admin Modules & Features lists the live workspace capability catalog from
   `tenantWorkspaceModules` and edits per-company grants through
   `GET`/`PATCH /api/v1/platform/tenants/:id/entitlements`. Cookie mirroring remains for open
@@ -61,9 +64,16 @@ Status reflects files in this repository as of 2026-12-08.
   tenant. Support Tickets reads the live queue through `GET /api/v1/platform/tickets`. Super Admin
   can create a ticket, assign it, add a note, and change status. Ticket detail uses operator codes
   such as `TKT-000001`. Migration `0022` is applied on the hosted project. Tenant workspace
-  Support (`/support`) lists, opens, replies to, and creates tickets on the same live queue through
-  `GET/POST /api/v1/tenant/support`. Migrations `0047` and `0048` are applied on hosted project
-  `dsrkpowffwtmfcwelkwa` (2026-12-25).
+  The sidebar help center (`/support`) lists, opens, replies to, and creates tickets on the same live queue through
+  `GET/POST /api/v1/tenant/support`. Company admins and employees use that page to raise complaints
+  or queries to Super Admin. The page shows queue counts, search, category and priority filters, status chips, and a ticket
+  timeline. Settings no longer lists a separate Platform support item. Migrations `0047` and `0048` are applied on hosted project
+  `dsrkpowffwtmfcwelkwa` (2026-12-25). Lead complaints are a separate tenant queue: leads raise them
+  at `/raise-complaint/:slug`, and company users resolve them at `/complaints` through
+  `GET/POST /api/v1/public/complaints/:slug` and `GET/PATCH /api/v1/tenant/complaints`. The tenant
+  inbox shows queue counts, search, category and owner filters, assignment, replies, and a status timeline.
+  The public page lets a lead raise a complaint with a required lead ID and track it with the complaint number, that lead ID, and email.
+  Migration `0052` for `app.lead_complaints` was applied to hosted project `dsrkpowffwtmfcwelkwa` on 2026-12-29.
   Company Audit History reads that company's logs through
   `GET /api/v1/platform/tenants/:id/audit`, newest first, 10 events per page, with IST timestamps
   and a 3-second refresh while the tab is open.
@@ -148,7 +158,23 @@ Status reflects files in this repository as of 2026-12-08.
   only from Received payments. Customer accounts, contacts, and catalog items persist through
   `GET /api/v1/tenant/customers` and the matching create/update routes (module `customers`,
   references `backend/database/081`–`084`, ADR-020). Migration `0047` plus contact lookup fix
-  `0048` were applied on 2026-12-25. Quotations are
+  `0048` were applied on 2026-12-25. Migration `0049` was applied on 2026-12-29; it lists
+  non-deleted leads as customer accounts and contacts, and writes Accepted quotation items into
+  the catalog. Admin Users, Logs, and Signatures are implemented in code against migration
+  `0050_tenant_users_signatures_admin.sql` (references `backend/database/085` and `086`, ADR-021).
+  Migration `0050` was applied to hosted project `dsrkpowffwtmfcwelkwa` on 2026-12-29.
+  The company administrator can create employees with email and password, grant page access, and
+  those employees can sign in. Admin Logs has Audit logs and API logs subsections. Audit logs
+  read company `platform.audit_events` with search, user, module, activity, date filters, and
+  pagination. Migration `0051_tenant_activity_list_filters.sql` was applied to hosted project
+  `dsrkpowffwtmfcwelkwa` on 2026-12-29, so filters and pages run against the full company history.
+  API logs store signed-in tenant API method, path, status, duration, actor, and time, including
+  error status codes. Migration `0054_tenant_api_request_logs.sql` (reference `backend/database/093`,
+  ADR-026) was applied on 2026-12-29. Signature stamps persist
+  in `app.signature_stamps`. The API strips PostgreSQL base64 newlines so previews render, and
+  quotations, proforma invoices, tax invoices, and delivery challans can use the uploaded stamps
+  (ADR-023). Older documents that only stored the label `None` print with the current default stamp
+  unless the user later saved stamp id `none`. Quotations are
   implemented in code against migration `0033_tenant_quotations.sql` (reference `backend/database/070`, ADR-008):
   `GET/POST /api/v1/tenant/quotations` and `POST .../quotations/:code/status` (module `sales-documents`),
   with a database-assigned `QT-` number, Draft/Sent/Accepted/Rejected status and derived Expired. 0033 was
@@ -327,9 +353,8 @@ Status reflects files in this repository as of 2026-12-08.
 Production authentication, tenant verification, authorization, RLS policies, business modules,
 approved business schema, subscription billing, workflow engine, financial document operations,
 S3 client, queue handlers, structured production logging, production observability, deployment,
-and detailed legacy parity analysis. Workspace user/module visibility and organization appearance
-are browser demo state; frontend visibility does not authenticate users or secure routes against
-browser manipulation, and it does not synchronize across devices or browser profiles.
+and detailed legacy parity analysis. Frontend visibility does not authenticate users or secure
+routes against browser manipulation. Module grants stay Super Admin entitlements.
 
 ## Source materials
 

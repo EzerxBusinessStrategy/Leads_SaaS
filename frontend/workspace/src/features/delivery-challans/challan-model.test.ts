@@ -151,6 +151,8 @@ describe("validateDraft", () => {
     draft.items[1]!.quantity = " 1 ";
     const values = toCreateValues("INV-000001", draft);
     expect(values.taxInvoiceCode).toBe("INV-000001");
+    expect(values.signatureStamp).toBe("stamp-1");
+    expect(toCreateValues("INV-000001", { ...draft, signatureStamp: "" }).signatureStamp).toBe("none");
     expect(values.items[1]).toMatchObject({ quantity: "1" });
     expect(values.items[0]).not.toHaveProperty("remaining");
   });

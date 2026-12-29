@@ -23,8 +23,10 @@ describe("tenant administrator access", () => {
         adminName: "Ada North",
         adminEmail: "ada@north.example",
         mustChangePassword: true,
-      })?.mustChangePassword,
-    ).toBe(true);
+        role: "employee",
+        featurePaths: ["/dashboard", "/leads"],
+      }),
+    ).toMatchObject({ mustChangePassword: true, role: "employee", featurePaths: ["/dashboard", "/leads"] });
     expect(readTenantAdminSession({ tenantId: "x" })).toBeNull();
   });
 

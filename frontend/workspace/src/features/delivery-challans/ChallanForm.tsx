@@ -2,6 +2,8 @@
 
 import type { Dispatch, FormEvent, SetStateAction } from "react";
 import { formatInvoiceMoney } from "../e-invoices/e-invoice-filters";
+import { SignatureStampPicker } from "../admin/SignatureStampPicker";
+import { noSignatureStampId } from "../admin/signature-stamp";
 import type { ChallanPrefill } from "./challan-api";
 import {
   blankItem,
@@ -64,7 +66,6 @@ export function ChallanForm({
         return line ? itemFromLine(line, prefill) : { ...item, invoiceLine: null, remaining: null };
       }),
     }));
-  const stamp = stamps.find((candidate) => candidate.id === draft.signatureStamp);
   const { invoice, lead } = prefill;
 
   return (
@@ -311,30 +312,19 @@ export function ChallanForm({
             <span>Title</span>
             <input value={draft.signatoryTitle} maxLength={120} onChange={(event) => set("signatoryTitle", event.target.value)} />
           </label>
-          <label className="field">
+          <div className="field challan-span-three">
             <span>PDF signature stamp</span>
-            <select value={draft.signatureStamp} onChange={(event) => set("signatureStamp", event.target.value)}>
-              <option value="">No stamp</option>
-              {stamps.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                  {option.isDefault ? " (default)" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
+            <SignatureStampPicker
+              stamps={stamps}
+              value={draft.signatureStamp === noSignatureStampId ? "" : draft.signatureStamp}
+              onChange={(id) => set("signatureStamp", id)}
+            />
+          </div>
           <label className="field challan-span-three">
             <span>Notes</span>
             <textarea rows={2} maxLength={2000} value={draft.notes} onChange={(event) => set("notes", event.target.value)} />
           </label>
         </div>
-        {stamp && (
-          <div className="challan-signature-preview">
-            <span>Signature preview</span>
-            <img src={stamp.preview} alt="Selected signature stamp" />
-          </div>
-        )}
-        {!stamps.length && <p className="settings-note">Upload signature stamps in Admin → Signatures.</p>}
       </section>
 
       {error && (

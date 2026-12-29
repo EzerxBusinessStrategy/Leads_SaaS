@@ -1,6 +1,7 @@
 import type { DemoRecord } from "../workspace/mock-data";
 import { tenantApi } from "../workspace/tenant-api";
-import { relativeUpdatedLabel } from "../leads/lead-records";
+import { relativeUpdatedLabel, type ApiLead } from "../leads/lead-records";
+import { leadDirectionValue } from "../leads/lead-views";
 
 export type ApiAccount = {
   code: string;
@@ -14,6 +15,8 @@ export type ApiAccount = {
   notes: string;
   ownerName: string;
   updatedAt: string;
+  source?: "lead";
+  lead?: ApiLead;
 };
 
 export type ApiContact = {
@@ -28,6 +31,8 @@ export type ApiContact = {
   status: string;
   ownerName: string;
   updatedAt: string;
+  source?: "lead";
+  lead?: ApiLead;
 };
 
 export type ApiCatalogItem = {
@@ -49,30 +54,107 @@ export type CustomerDirectory = {
   catalog: ApiCatalogItem[];
 };
 
+function leadSections(lead: ApiLead): NonNullable<DemoRecord["invoiceDetails"]> {
+  return [
+    {
+      section: "Lead",
+      fields: [
+        { label: "Lead", value: lead.code },
+        { label: "First name", value: lead.firstName || "—" },
+        { label: "Last name", value: lead.lastName || "—" },
+        { label: "Email", value: lead.email || "—" },
+        { label: "Phone", value: lead.phone || "—" },
+        { label: "Organization", value: lead.organization || "—" },
+        { label: "Purpose", value: lead.purpose || "—" },
+        { label: "Request for", value: lead.requestFor || "—" },
+        { label: "Address", value: lead.address || "—" },
+        { label: "Country", value: lead.countryIso || "—" },
+        { label: "Origin", value: lead.origin || "—" },
+        { label: "Direction", value: leadDirectionValue(lead.leadDirection) },
+        { label: "WhatsApp", value: lead.whatsappStatus || "—" },
+        { label: "Lead status", value: lead.status || "—" },
+        { label: "Amount", value: lead.amount || "0" },
+        {
+          label: "Follow-up",
+          value: lead.followUp ? `${lead.followUp.action} · ${lead.followUp.date}` : "—",
+        },
+      ],
+    },
+  ];
+}
+
+function leadDetailsFrom(lead: ApiLead) {
+  return {
+    firstName: lead.firstName,
+    lastName: lead.lastName,
+    email: lead.email,
+    phone: lead.phone,
+    purpose: lead.purpose,
+    requestFor: lead.requestFor,
+    organization: lead.organization,
+    address: lead.address,
+    createdAt: lead.createdAt,
+    whatsappStatus: lead.whatsappStatus,
+    countryIso: lead.countryIso,
+    origin: lead.origin,
+    leadDirection: leadDirectionValue(lead.leadDirection),
+  };
+}
+
+export function isLeadBackedCustomer(record: Pick<DemoRecord, "kind" | "id">) {
+  return (
+    (record.kind === "Account" && record.id.startsWith("LD-")) ||
+    (record.kind === "Contact" && record.id.startsWith("LC-"))
+  );
+}
+
 export function accountToRecord(account: ApiAccount, now = Date.now()): DemoRecord {
+  const lead = account.lead;
+  const amount = lead ? Number(lead.amount) : 0;
   return {
     id: account.code,
     name: account.name,
-    detail: [account.industry, account.email, account.phone].filter(Boolean).join(" · ") || "Customer account",
+    detail:
+      [lead?.email ?? account.email, lead?.phone ?? account.phone, account.industry]
+        .filter(Boolean)
+        .join(" · ") || "Customer account",
     status: account.status,
     owner: account.ownerName,
-    amount: 0,
+    amount: Number.isFinite(amount) ? amount : 0,
     updated: relativeUpdatedLabel(account.updatedAt, now),
     kind: "Account",
+    ...(lead
+      ? {
+          createdAt: lead.createdAt,
+          leadId: lead.code,
+          leadDetails: leadDetailsFrom(lead),
+          invoiceDetails: leadSections(lead),
+        }
+      : {}),
   };
 }
 
 export function contactToRecord(contact: ApiContact, now = Date.now()): DemoRecord {
+  const lead = contact.lead;
   const name = `${contact.firstName} ${contact.lastName}`.trim();
+  const amount = lead ? Number(lead.amount) : 0;
   return {
     id: contact.code,
     name,
-    detail: [contact.title, contact.accountName, contact.email].filter(Boolean).join(" · ") || "Contact",
+    detail: [contact.title, contact.accountName, contact.email, contact.phone].filter(Boolean).join(" · ") || "Contact",
     status: contact.status,
     owner: contact.ownerName,
-    amount: 0,
+    amount: Number.isFinite(amount) ? amount : 0,
     updated: relativeUpdatedLabel(contact.updatedAt, now),
     kind: "Contact",
+    ...(lead
+      ? {
+          createdAt: lead.createdAt,
+          leadId: lead.code,
+          leadDetails: leadDetailsFrom(lead),
+          invoiceDetails: leadSections(lead),
+        }
+      : {}),
   };
 }
 

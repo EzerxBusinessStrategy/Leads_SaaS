@@ -115,7 +115,7 @@ flowchart LR
 ## 8. Application responsibilities
 
 - frontend/website: public product content, pricing, registration, and onboarding entry points.
-- frontend/workspace: company administrators and employees; tenant business modules and settings.
+- frontend/workspace: company administrators and employees; tenant business modules and settings. Company users raise platform tickets from the sidebar help center at `/support`. Leads raise tenant complaints at `/raise-complaint/:slug` with a required lead ID; company users resolve those complaints at `/complaints`.
 - frontend/admin: SaaS operator functions for tenant lifecycle, plans, subscriptions, support, and
   platform operations. It does not directly access tenant business data.
 - backend/api: the central REST boundary for authentication, authorization, business use cases, and

@@ -94,11 +94,14 @@ describe("workspace demo configuration", () => {
 
   it("keeps Super Admin feature paths aligned with workspace navigation", () => {
     const navigationPaths = new Set(
-      groups.flatMap((group) => group.items.map((item) => item.path)),
+      groups.flatMap((group) =>
+        group.items.flatMap((item) => (item.children ? item.children.map((child) => child.path) : [item.path])),
+      ),
     );
     const assignedPaths = new Set(
       tenantWorkspaceModules.flatMap((module) => module.features.map((feature) => feature.path)),
     );
+    assignedPaths.delete("/support");
     expect([...assignedPaths].sort()).toEqual([...navigationPaths].sort());
   });
 });

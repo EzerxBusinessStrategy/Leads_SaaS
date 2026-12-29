@@ -265,7 +265,13 @@ export const groups: Array<{
   section: string;
   moduleId?: string;
   flat?: boolean;
-  items: Array<{ label: string; path: string; moduleId?: string; icon?: string }>;
+  items: Array<{
+    label: string;
+    path: string;
+    moduleId?: string;
+    icon?: string;
+    children?: Array<{ label: string; path: string }>;
+  }>;
 }> = [
   {
     id: "dashboard",
@@ -376,7 +382,15 @@ export const groups: Array<{
     moduleId: "settings",
     items: [
       { label: "Users", path: "/admin/users", icon: "♙" },
-      { label: "Logs", path: "/admin/logs", icon: "▤" },
+      {
+        label: "Logs",
+        path: "/admin/logs",
+        icon: "▤",
+        children: [
+          { label: "Audit logs", path: "/admin/logs" },
+          { label: "API logs", path: "/admin/logs/api" },
+        ],
+      },
       { label: "Signatures", path: "/admin/signatures", icon: "✎" },
     ],
   },
@@ -414,7 +428,7 @@ export const groups: Array<{
       { label: "Workflows", path: "/settings/workflows" },
       { label: "Templates", path: "/settings/templates" },
       { label: "My profile", path: "/settings/profile", moduleId: "profile" },
-      { label: "Support", path: "/support", moduleId: "profile" },
+      { label: "Lead complaints", path: "/complaints", moduleId: "profile" },
     ],
   },
 ];
@@ -454,26 +468,32 @@ export const pageDefinitions: Record<
     section: "Leads",
   },
   "/support": {
-    title: "Support",
-    description: "Open a ticket with platform support and follow replies on the live queue.",
+    title: "Help center",
+    description: "Raise a complaint or query to Super Admin and follow replies on the live queue.",
     kind: "Support",
+    section: "Support",
+  },
+  "/complaints": {
+    title: "Lead complaints",
+    description: "Review complaints raised by this company's leads and resolve them.",
+    kind: "Complaint",
     section: "Support",
   },
   "/customers/accounts": {
     title: "Accounts",
-    description: "Organizations and customer relationships in one place.",
+    description: "Leads created in this company, plus any extra customer accounts.",
     kind: "Account",
     section: "Customers",
   },
   "/customers/contacts": {
     title: "Contacts",
-    description: "People connected to your active accounts and opportunities.",
+    description: "Contacts from your leads, plus any extra saved contacts.",
     kind: "Contact",
     section: "Customers",
   },
   "/customers/catalog": {
     title: "Products & services",
-    description: "The catalog used when preparing customer proposals.",
+    description: "Products and services from accepted quotations, plus items you add here.",
     kind: "Product",
     section: "Customers",
   },
@@ -601,17 +621,17 @@ export const settingsCategories = [
   {
     key: "modules",
     title: "Modules & forms",
-    description: "Choose the modules and fields shown in this workspace.",
+    description: "Review the modules Super Admin assigned to this workspace.",
   },
   {
     key: "workflows",
     title: "Workflows",
-    description: "Review lead stages and operational handoff steps.",
+    description: "Configure lead stages and operational handoff steps.",
   },
-  { key: "templates", title: "Templates", description: "Preview document and message templates." },
+  { key: "templates", title: "Templates", description: "Edit document and message templates." },
   {
     key: "billing",
     title: "Billing & audit",
-    description: "Plan summary for this workspace.",
+    description: "Live plan, usage, and recent workspace activity.",
   },
 ];

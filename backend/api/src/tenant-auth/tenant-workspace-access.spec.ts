@@ -104,6 +104,28 @@ describe("workspace access follows the platform billing and usage policy", () =>
     await expect(service.workspaceAccess("token", "reports")).rejects.toThrow(/not available/);
   });
 
+  it("refuses a module the employee was not granted", async () => {
+    rpc.mockImplementation((name: string) => {
+      switch (name) {
+        case "tenant_admin_session_from_access":
+          return Promise.resolve({
+            data: { ...session, role: "employee", featurePaths: ["/dashboard", "/leads"] },
+            error: null,
+          });
+        case "platform_record_tenant_api_request":
+          return Promise.resolve({ data: null, error: null });
+        case "tenant_workspace_state":
+          return Promise.resolve({ data: fullState, error: null });
+        case "platform_get_tenant_entitlements":
+          return Promise.resolve({ data: entitlements, error: null });
+        default:
+          return Promise.resolve({ data: null, error: { message: `unexpected ${name}` } });
+      }
+    });
+    await expect(service.workspaceAccess("token", "leads")).resolves.toBeDefined();
+    await expect(service.workspaceAccess("token", "finance")).rejects.toThrow(/not available/);
+  });
+
   it("returns the workspace policy state with the signed-in account", async () => {
     respond({ ...fullState, reminder: true, daysToRenewal: 5 });
     const me = await service.me("token");

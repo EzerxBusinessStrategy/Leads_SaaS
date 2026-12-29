@@ -112,7 +112,7 @@ export function WorkspaceTour({ storageKey, replay, page }: { storageKey: string
       { target: section("Company information"), title: "Company information", description: "Enter the company details to include with the quotation." },
       { target: section("Bank details"), title: "Bank details", description: "Enter the payment and bank details for this draft." },
       { target: section("Terms and conditions"), title: "Terms and conditions", description: "Add or remove the terms to include in the quotation." },
-      { target: section("Authorized signatory"), title: "Authorized signatory", description: "Provide the signatory details for the quotation." },
+      { target: section("Authorized signatory"), title: "Authorized signatory", description: "Enter the signatory details and choose an uploaded signature stamp for the PDF." },
       { target: find(".tax-invoice-actions"), title: "Save quotation draft", description: "Save the completed draft or cancel to return to the quotation list." },
     ].filter((step): step is TourStep => Boolean(step.target));
     const eWaybillListSteps = [
@@ -142,7 +142,7 @@ export function WorkspaceTour({ storageKey, replay, page }: { storageKey: string
       { target: section("Company information"), title: "Company information", description: "Review or enter the company contact and tax information." },
       { target: section("Bank details"), title: "Bank details", description: "Provide the bank details to include in the draft." },
       { target: section("Terms and conditions"), title: "Terms and conditions", description: "Add or remove the terms that apply to the draft." },
-      { target: section("Authorized signatory"), title: "Authorized signatory", description: "Enter the signatory details for this document." },
+      { target: section("Authorized signatory"), title: "Authorized signatory", description: "Enter the signatory details and choose an uploaded signature stamp." },
       { target: find(".tax-invoice-actions"), title: "Save proforma invoice", description: "Save the proforma invoice or cancel to return to the list." },
     ].filter((step): step is TourStep => Boolean(step.target));
     const taxSteps = [

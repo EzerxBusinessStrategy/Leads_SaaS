@@ -65,4 +65,22 @@ describe("quotation document", () => {
     expect(text).toContain("Authorized signatory");
     expect(bytes.byteLength).toBeGreaterThan(400);
   });
+
+  it("embeds a JPEG signature stamp in the quotation PDF", () => {
+    const jpeg = Uint8Array.from(
+      atob(
+        "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=",
+      ),
+      (char) => char.charCodeAt(0),
+    );
+    const bytes = buildQuotationPdf(quotationDocumentFromRecord(record, { name: "Aster Health" }), {
+      jpegBytes: jpeg,
+      width: 1,
+      height: 1,
+    });
+    const text = new TextDecoder("latin1").decode(bytes);
+    expect(text).toContain("/DCTDecode");
+    expect(text).toContain("/Im1");
+    expect(bytes.byteLength).toBeGreaterThan(jpeg.byteLength);
+  });
 });

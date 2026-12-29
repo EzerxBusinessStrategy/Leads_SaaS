@@ -3,7 +3,11 @@
 -- Source: packages/database/migrations/0047_customers_workspace_settings_support.sql
 -- REFERENCE ONLY: do not run this file as a migration.
 -- Row-level security: enabled and forced. Tenant-aware foreign key (tenant_id, account_id).
+-- Directory: GET customers also lists the person on each non-deleted lead as contact LC-. Those
+--   rows are a read of leads, not extra customer_contacts inserts. Source:
+--   packages/database/migrations/0049_customer_directory_from_leads_quotations.sql
 -- Deployment: 0047 applied to hosted project dsrkpowffwtmfcwelkwa on 2026-12-25. Contact account lookup corrected by 0048.
+--   0049 applied on 2026-12-29.
 
 CREATE TABLE app.customer_contacts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

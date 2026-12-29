@@ -20,6 +20,7 @@ import {
   parseTenantPayment,
   parseTenantPaymentList,
 } from "./tenant-records.js";
+import { parseLeadPipeline } from "./appearance-records.js";
 
 const leadCodePattern = /^LD-\d{1,12}$/;
 const paymentCodePattern = /^PAY-\d{1,12}$/;
@@ -90,6 +91,13 @@ export class TenantWorkspaceService {
     if (!leadCodePattern.test(code)) throw new NotFoundException("Lead not found.");
     const patch = readLeadPatch(body);
     if (typeof patch === "string") throw new BadRequestException(patch);
+    if (patch.status) {
+      const pipeline = await this.admin().rpc("tenant_lead_pipeline_get", { p_tenant_id: session.tenantId });
+      const stages = pipeline.error ? null : parseLeadPipeline(pipeline.data)?.stages;
+      if (stages && !stages.includes(patch.status)) {
+        throw new BadRequestException("Choose a lead stage from this company's pipeline.");
+      }
+    }
     const { data, error } = await this.admin().rpc("tenant_lead_update", {
       p_tenant_id: session.tenantId,
       p_code: code,

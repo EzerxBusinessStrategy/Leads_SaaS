@@ -8,11 +8,8 @@ import {
   useState,
   createContext,
   type CSSProperties,
-  type Dispatch,
   type FormEvent,
-  type RefObject,
   type ReactNode,
-  type SetStateAction,
 } from "react";
 import Link from "next/link";
 import { ProformaList } from "./ProformaPage";
@@ -57,8 +54,26 @@ import { EInvoiceGenerate } from "../e-invoices/EInvoiceGenerate";
 import { EInvoicesPage } from "../e-invoices/EInvoicesPage";
 import { fetchTaxInvoiceRecords } from "../tax-invoices/tax-invoice-records";
 import { fetchCreditNoteRecords } from "../credit-notes/credit-note-records";
-import { createCustomerRecord, fetchCustomerRecords, updateCustomerStatus } from "../customers/customer-records";
+import {
+  createCustomerRecord,
+  fetchCustomerRecords,
+  isLeadBackedCustomer,
+  updateCustomerStatus,
+} from "../customers/customer-records";
 import { SupportPage } from "../support/SupportPage";
+import { ComplaintsPage } from "../complaints/ComplaintsPage";
+import { RaiseComplaintPage } from "../complaints/RaiseComplaintPage";
+import { ActivityLogs } from "../admin/ActivityLogs";
+import { ApiLogs } from "../admin/ApiLogs";
+import { SignatureManagement } from "../admin/SignatureManagement";
+import { compactPngPreview, stampFromDetails } from "../admin/signature-stamp";
+import {
+  createWorkspaceUser as createLiveWorkspaceUser,
+  loadSignatureStamps,
+  loadWorkspaceUsers,
+  updateWorkspaceUserAccess,
+} from "../admin/admin-records";
+import { DocumentPrintout } from "./DocumentPrintout";
 import { tenantApi } from "./tenant-api";
 import { DeliveryChallanPage } from "../delivery-challans/DeliveryChallanPage";
 import { SalesOutreachPage } from "./SalesOutreachPage";
@@ -105,6 +120,17 @@ import {
   isSettingsRoute,
 } from "./workspace-route-access";
 import AppearanceStudio from "./AppearanceStudio";
+import { BillingSettings } from "./BillingSettings";
+import { LeadStagesSettings } from "./LeadStagesSettings";
+import { TemplatesSettings } from "./TemplatesSettings";
+import {
+  fetchAppearanceAsset,
+  fetchLeadPipeline,
+  fetchWorkspaceAppearance,
+  fileToDataBase64,
+  saveAppearanceAsset,
+  saveWorkspaceAppearance,
+} from "./workspace-customization-api";
 import { usePathname } from "next/navigation";
 import { Button } from "@crms/ui";
 import {
@@ -120,8 +146,6 @@ import {
   fontStackFor,
   tenantFontScale,
   tenantFontSizePixels,
-  loadAppearanceAsset,
-  saveAppearanceAssets,
   type AppearanceAssetChanges,
   type AppearanceAssetUrls,
   type TenantAppearance,
@@ -137,8 +161,6 @@ import {
 } from "./mock-data";
 import {
   demoCurrencyOptions,
-  demoEmployee,
-  demoPassword,
   demoTenantConfigStorageKey,
   defaultWorkspaceConfiguration,
   parseWorkspaceConfiguration,
@@ -193,6 +215,8 @@ type TenantSession = {
   planName: string;
   status: string;
   mustChangePassword: boolean;
+  role: "Company admin" | "Employee";
+  featurePaths: string[];
   workspace: WorkspaceState | null;
 };
 const initialTenant = tenants[0]!;
@@ -212,7 +236,7 @@ type SignatureStamp = {
   isDefault: boolean;
 };
 
-type NewWorkspaceUser = Omit<DemoWorkspaceUser, "id">;
+type NewWorkspaceUser = Omit<DemoWorkspaceUser, "id"> & { password: string };
 
 function moduleForRecordKind(kind: string) {
   if (kind === "Lead") return "leads";
@@ -230,9 +254,9 @@ function moduleForRecordKind(kind: string) {
 
 const leadStageOrder = primaryStages;
 
-function nextLeadStage(status: string): string | null {
-  const index = leadStageOrder.indexOf(status);
-  return index >= 0 ? (leadStageOrder[index + 1] ?? null) : null;
+function nextLeadStage(status: string, stages: ReadonlyArray<string> = leadStageOrder): string | null {
+  const index = stages.indexOf(status);
+  return index >= 0 ? (stages[index + 1] ?? null) : null;
 }
 
 function nextPaymentStatus(status: string): string | null {
@@ -240,7 +264,14 @@ function nextPaymentStatus(status: string): string | null {
   return status === "Pending" || status === "Overdue" ? "Received" : null;
 }
 
-/** Leads, payments, tax invoices, credit notes, quotations, proforma invoices, and sales outreach are stored through the tenant API; other kinds are preview-only. */
+function sameRecord(
+  left: Pick<DemoRecord, "id" | "kind">,
+  right: Pick<DemoRecord, "id" | "kind">,
+) {
+  return left.id === right.id && left.kind === right.kind;
+}
+
+/** Leads, payments, tax invoices, credit notes, quotations, proforma invoices, sales outreach, and customer records are stored through the tenant API; other kinds are preview-only. */
 function isPersistedKind(kind: string) {
   return (
     kind === "Lead" ||
@@ -298,10 +329,16 @@ const organizationDefaults = (tenant: (typeof tenants)[number]): OrganizationSet
   region: "India",
 });
 
+function navItemMatches(item: { path: string; children?: Array<{ path: string }> }, path: string) {
+  return item.path === path || Boolean(item.children?.some((child) => child.path === path));
+}
+
 function titleFor(path: string) {
-  return (
-    groups.flatMap((group) => group.items).find((item) => item.path === path)?.label ?? "Workspace"
-  );
+  if (path === "/support") return "Help center";
+  const items = groups.flatMap((group) => group.items);
+  const child = items.flatMap((item) => item.children ?? []).find((item) => item.path === path);
+  if (child) return child.label;
+  return items.find((item) => item.path === path)?.label ?? "Workspace";
 }
 
 function useMoneyFormatters() {
@@ -341,12 +378,16 @@ export function WorkspaceApp() {
     defaultWorkspaceConfiguration,
   );
   const [appearanceAssetUrls, setAppearanceAssetUrls] = useState<AppearanceAssetUrls>({});
+  const [leadStages, setLeadStages] = useState<string[]>([...primaryStages]);
   const [tenantIndex, setTenantIndex] = useState(0);
   const [recordsByTenant, setRecordsByTenant] = useState<Record<number, DemoRecord[]>>({
     0: initialRecords,
     1: orchardRecords,
   });
-  const [stampsByTenant, setStampsByTenant] = useState<Record<number, SignatureStamp[]>>({});
+  const [signatureStamps, setSignatureStamps] = useState<SignatureStamp[]>([]);
+  const [liveMembers, setLiveMembers] = useState<WorkspaceMember[]>([]);
+  const [adminError, setAdminError] = useState("");
+  const [accessUser, setAccessUser] = useState<WorkspaceMember | null>(null);
   const [invoiceFormOpen, setInvoiceFormOpen] = useState(false);
   const [creditNoteFormOpen, setCreditNoteFormOpen] = useState(false);
   const [quotationFormOpen, setQuotationFormOpen] = useState(false);
@@ -519,8 +560,9 @@ export function WorkspaceApp() {
         id: tenantSession.email,
         name: tenantSession.name,
         email: tenantSession.email,
-        role: "Company admin",
+        role: tenantSession.role === "Employee" ? "Employee" : "Company admin",
         modules: tenant.modules,
+        ...(tenantSession.role === "Employee" ? { featurePaths: tenantSession.featurePaths } : {}),
         tenantIndex,
       }
     : null;
@@ -533,30 +575,35 @@ export function WorkspaceApp() {
   }, [appearance]);
   useEffect(() => {
     let disposed = false;
-    const objectUrls: string[] = [];
     const assetIds = [appearance.logoAssetId, appearance.faviconAssetId, appearance.backgroundAssetId];
-    void Promise.all(assetIds.map((assetId) => assetId ? loadAppearanceAsset(assetId) : null))
-      .then((blobs) => {
+    const kinds = ["logo", "favicon", "background"] as const;
+    void Promise.all(
+      kinds.map((kind, index) => {
+        const assetId = assetIds[index];
+        if (!assetId) return Promise.resolve(null);
+        if (assetId === "logo" || assetId === "favicon" || assetId === "background") {
+          return fetchAppearanceAsset(kind).then((body) => body.asset.dataUrl);
+        }
+        return Promise.resolve(null);
+      }),
+    )
+      .then((urls) => {
         const nextUrls: Record<string, string | undefined> = {};
-        blobs.forEach((blob, index) => {
-          if (!blob) return;
-          const url = URL.createObjectURL(blob);
-          objectUrls.push(url);
+        urls.forEach((url, index) => {
+          if (!url) return;
           const assetId = assetIds[index];
           if (assetId) nextUrls[assetId] = url;
           if (index === 0) nextUrls.logo = url;
           if (index === 1) nextUrls.favicon = url;
           if (index === 2) nextUrls.background = url;
         });
-        if (disposed) objectUrls.forEach(URL.revokeObjectURL);
-        else setAppearanceAssetUrls(nextUrls);
+        if (!disposed) setAppearanceAssetUrls(nextUrls);
       })
       .catch(() => {
         if (!disposed) setAppearanceAssetUrls({});
       });
     return () => {
       disposed = true;
-      objectUrls.forEach(URL.revokeObjectURL);
     };
   }, [tenantConfigIdValue, appearance.logoAssetId, appearance.faviconAssetId, appearance.backgroundAssetId]);
   const records = recordsByTenant[tenantIndex] ?? [];
@@ -617,11 +664,7 @@ export function WorkspaceApp() {
           (record) =>
             record.kind !== "Warranty" || tenant.modules.includes(serialsWarrantyFeatureId),
         )
-      : records.filter(
-          (record) =>
-            effectiveModules.includes(moduleForRecordKind(record.kind)) &&
-            (record.kind !== "Lead" || (currentUser && leadOwnerId(record) === currentUser.id)),
-        );
+      : records.filter((record) => effectiveModules.includes(moduleForRecordKind(record.kind)));
   const activeRecords = visibleRecords.filter((record) => !isRecycledLead(record));
   const assignableModules = groups
     .filter((group) => !["admin", "settings"].includes(group.id))
@@ -645,17 +688,7 @@ export function WorkspaceApp() {
     .filter(
       (item, index, all) => all.findIndex((candidate) => candidate.path === item.path) === index,
     );
-  const workspaceMembers: WorkspaceMember[] = [
-    {
-      id: "demo-admin",
-      name: "Aarav Shah",
-      email: "admin",
-      role: "Company admin",
-      modules,
-    },
-    ...(tenantIndex === 0 ? [{ ...demoEmployee, role: "Employee" as const }] : []),
-    ...tenantConfiguration.users.map((user) => ({ ...user, role: "Employee" as const })),
-  ];
+  const workspaceMembers = liveMembers;
   const currentUserInitials =
     currentUser?.name
       .split(/\s+/)
@@ -670,20 +703,25 @@ export function WorkspaceApp() {
     groups.find(
       (group) =>
         (path === `/dashboard` && group.id === "dashboard") ||
-        group.items.some((item) => item.path === path),
+        group.items.some((item) => navItemMatches(item, path)),
     )?.id ?? "dashboard";
   const activeModule =
     path === "/settings/profile"
       ? "profile"
       : (groups
             .find((group) => group.id === activeGroup)
-            ?.items.find((item) => item.path === path)?.moduleId ??
+            ?.items.find((item) => navItemMatches(item, path))?.moduleId ??
           groups.find((group) => group.id === activeGroup)?.moduleId ??
           activeGroup);
   const hasFeatureAccess = (groupId: string, featurePath: string, moduleId?: string) => {
     if (groupId === "settings") return canAccessSettingsRoute(role, featurePath);
-    if (tenantModuleAssignment && !tenantModuleAssignment.featurePaths.includes(featurePath))
-      return false;
+    if (tenantModuleAssignment) {
+      const granted = tenantModuleAssignment.featurePaths;
+      const allowed =
+        granted.includes(featurePath) ||
+        (featurePath === "/admin/logs/api" && granted.includes("/admin/logs"));
+      if (!allowed) return false;
+    }
     if (
       !tenantModuleAssignment &&
       moduleId === serialsWarrantyFeatureId &&
@@ -712,7 +750,7 @@ export function WorkspaceApp() {
     "/workspace/unavailable",
     "/billing/suspended",
     "/onboarding",
-  ].includes(path);
+  ].includes(path) || path.startsWith("/raise-complaint/");
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
@@ -756,14 +794,37 @@ export function WorkspaceApp() {
     assetChanges: AppearanceAssetChanges,
   ) => {
     if (role !== "Company admin") throw new Error("Only a company admin can change workspace branding.");
-    const assetIds = await saveAppearanceAssets(tenantConfigIdValue, assetChanges);
-    updateTenantAppearance({ ...nextAppearance, ...assetIds });
+    const kinds = [
+      ["logo", assetChanges.logo],
+      ["favicon", assetChanges.favicon],
+      ["background", assetChanges.background],
+    ] as const;
+    let saved = nextAppearance;
+    for (const [kind, file] of kinds) {
+      if (file === undefined) continue;
+      const body = await saveAppearanceAsset(kind, file ? await fileToDataBase64(file) : null);
+      saved = body.appearance;
+    }
+    const body = await saveWorkspaceAppearance({
+      ...nextAppearance,
+      logoAssetId: saved.logoAssetId,
+      faviconAssetId: saved.faviconAssetId,
+      backgroundAssetId: saved.backgroundAssetId,
+    });
+    updateTenantAppearance(body.appearance);
   };
 
   const resetTenantAppearance = async () => {
     if (role !== "Company admin") throw new Error("Only a company admin can reset workspace branding.");
-    await saveAppearanceAssets(tenantConfigIdValue, { logo: null, favicon: null, background: null });
-    updateTenantAppearance(defaultTenantAppearance(appearance.workspaceDisplayName, tenant.accent));
+    await Promise.all([
+      saveAppearanceAsset("logo", null),
+      saveAppearanceAsset("favicon", null),
+      saveAppearanceAsset("background", null),
+    ]);
+    const body = await saveWorkspaceAppearance(
+      defaultTenantAppearance(appearance.workspaceDisplayName, tenant.accent),
+    );
+    updateTenantAppearance(body.appearance);
   };
 
   const updateTenantCurrency = (currency: DemoCurrencyCode) => {
@@ -850,61 +911,35 @@ export function WorkspaceApp() {
     }
   };
 
-  const createWorkspaceUser = (draft: NewWorkspaceUser): string | null => {
+  const createWorkspaceUser = async (draft: NewWorkspaceUser): Promise<string | null> => {
     const name = draft.name.trim();
     const email = draft.email.trim().toLowerCase();
     if (!name) return "Enter the user's name.";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Enter a valid work email.";
-    if (email === "admin" || email === "employee") return "That demo username is reserved.";
-    const alreadyUsed = tenants.some((company) =>
-      (workspaceConfig[tenantConfigId(company)]?.users ?? []).some(
-        (user) => user.email.toLowerCase() === email,
-      ),
-    );
-    if (alreadyUsed) return "A user with that email already exists in this demo.";
-    const availableFeatures = new Set(assignableFeatures.map((item) => item.path));
-    const featurePaths = Array.from(
-      new Set(
-        draft.featurePaths?.filter((featurePath) => availableFeatures.has(featurePath)) ?? [],
-      ),
-    );
-    const availableModules = new Set(assignableModules.map((item) => item.id));
-    const grantedModules = Array.from(
-      new Set([
-        "dashboard",
-        ...featurePaths.flatMap((featurePath) => {
-          const group = groups.find((item) =>
-            item.items.some((entry) => entry.path === featurePath),
-          );
-          const entry = group?.items.find((item) => item.path === featurePath);
-          const moduleId = entry?.moduleId ?? group?.moduleId ?? group?.id;
-          return moduleId && availableModules.has(moduleId) ? [moduleId] : [];
-        }),
-      ]),
-    );
-
-    setWorkspaceConfig((current) => {
-      const currentConfiguration = current[tenantConfigIdValue] ?? tenantConfiguration;
-      return {
-        ...current,
-        [tenantConfigIdValue]: {
-          ...currentConfiguration,
-          users: [
-            ...currentConfiguration.users,
-            {
-              id: window.crypto.randomUUID(),
-              name,
-              email,
-              modules: grantedModules,
-              featurePaths,
-            },
-          ],
-        },
-      };
-    });
-    setDialog(null);
-    notify(`Created ${name}. They can sign in as ${email} with demo password ${demoPassword}.`);
-    return null;
+    if (draft.password.length < 12) return "Use a password of at least 12 characters.";
+    try {
+      await createLiveWorkspaceUser({
+        name,
+        email,
+        password: draft.password,
+        featurePaths: draft.featurePaths ?? ["/dashboard"],
+      });
+      setLiveMembers(
+        (await loadWorkspaceUsers()).map((user) => ({
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          modules: [],
+          featurePaths: user.featurePaths,
+          role: user.role === "company_admin" ? "Company admin" : "Employee",
+        })),
+      );
+      setDialog(null);
+      notify(`Created ${name}. They can sign in with ${email} and the password you set.`);
+      return null;
+    } catch (error: unknown) {
+      return error instanceof TenantApiError ? error.message : "The user could not be created.";
+    }
   };
 
   const authenticateTenant = async (emailInput: string, password: string) => {
@@ -918,7 +953,12 @@ export function WorkspaceApp() {
     const me = await fetch("/api/tenant-auth/me", { cache: "no-store" });
     const sessionBody = (await me.json()) as TenantSession & { message?: string };
     if (!me.ok) throw new Error(sessionBody.message ?? "Unable to load the tenant account.");
-    const session: TenantSession = { ...sessionBody, workspace: parseWorkspaceState(sessionBody.workspace) };
+    const session: TenantSession = {
+      ...sessionBody,
+      role: sessionBody.role === "Employee" ? "Employee" : "Company admin",
+      featurePaths: Array.isArray(sessionBody.featurePaths) ? sessionBody.featurePaths : [],
+      workspace: parseWorkspaceState(sessionBody.workspace),
+    };
     setTenantSession(session);
     setSignedInUsername(session.email);
     setTenantIndex(0);
@@ -970,7 +1010,12 @@ export function WorkspaceApp() {
       .then(async (response) => {
         if (!response.ok) return;
         const sessionBody = (await response.json()) as TenantSession;
-        const session: TenantSession = { ...sessionBody, workspace: parseWorkspaceState(sessionBody.workspace) };
+        const session: TenantSession = {
+          ...sessionBody,
+          role: sessionBody.role === "Employee" ? "Employee" : "Company admin",
+          featurePaths: Array.isArray(sessionBody.featurePaths) ? sessionBody.featurePaths : [],
+          workspace: parseWorkspaceState(sessionBody.workspace),
+        };
         setTenantSession(session);
         setSignedInUsername(session.email);
         setTenantIndex(0);
@@ -1028,6 +1073,33 @@ export function WorkspaceApp() {
   const businessDataTenant =
     isAuthenticated && tenantSession && !tenantSession.mustChangePassword ? tenantSession.slug : null;
   useEffect(() => {
+    if (!businessDataTenant || !tenantSession) return;
+    void loadSignatureStamps()
+      .then(setSignatureStamps)
+      .catch(() => setSignatureStamps([]));
+    if (tenantSession.role !== "Company admin") {
+      setLiveMembers([]);
+      return;
+    }
+    void loadWorkspaceUsers()
+      .then((users) => {
+        setLiveMembers(
+          users.map((user) => ({
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            modules: [],
+            featurePaths: user.featurePaths,
+            role: user.role === "company_admin" ? "Company admin" : "Employee",
+          })),
+        );
+        setAdminError("");
+      })
+      .catch((error: unknown) => {
+        setAdminError(error instanceof TenantApiError ? error.message : "Administration data is unavailable.");
+      });
+  }, [businessDataTenant, tenantSession]);
+  useEffect(() => {
     if (!businessDataTenant) return;
     void tenantApi<{
       settings: {
@@ -1067,6 +1139,24 @@ export function WorkspaceApp() {
         });
       })
       .catch(() => undefined);
+    void fetchWorkspaceAppearance()
+      .then((body) => {
+        if (!body.persisted) return;
+        setWorkspaceConfig((current) => {
+          const configuration = current[tenantConfigIdValue] ?? tenantConfiguration;
+          return {
+            ...current,
+            [tenantConfigIdValue]: {
+              ...configuration,
+              appearance: body.appearance,
+            },
+          };
+        });
+      })
+      .catch(() => undefined);
+    void fetchLeadPipeline()
+      .then((body) => setLeadStages(body.stages))
+      .catch(() => setLeadStages([...primaryStages]));
   }, [businessDataTenant, tenantConfigIdValue]);
   const [dataSync, setDataSync] = useState<{ state: "loading" | "ready" | "error"; syncedAt: string | null }>({
     state: "loading",
@@ -1178,6 +1268,15 @@ export function WorkspaceApp() {
     }
     if (inLeadsSection) setDataReload((value) => value + 1);
   }, [inLeadsSection]);
+  const inCustomersSection = path.startsWith("/customers");
+  const customersSectionSeen = useRef(false);
+  useEffect(() => {
+    if (!customersSectionSeen.current) {
+      customersSectionSeen.current = true;
+      return;
+    }
+    if (inCustomersSection) setDataReload((value) => value + 1);
+  }, [inCustomersSection]);
 
   const notifyFailure = (error: unknown, fallback: string) =>
     notify(error instanceof Error && error.message ? error.message : fallback);
@@ -1185,23 +1284,24 @@ export function WorkspaceApp() {
   // A saved outreach is added to the loaded records, or replaces the copy already there.
   const applyOutreachRecord = (saved: DemoRecord) => {
     updateRecords((current) =>
-      current.some((item) => item.id === saved.id)
-        ? current.map((item) => (item.id === saved.id ? saved : item))
+      current.some((item) => sameRecord(item, saved))
+        ? current.map((item) => (sameRecord(item, saved) ? saved : item))
         : [saved, ...current],
     );
-    setSelectedRecord((current) => (current?.id === saved.id ? saved : current));
+    setSelectedRecord((current) => (current && sameRecord(current, saved) ? saved : current));
     setDashboardRevision((value) => value + 1);
   };
 
   const applyServerRecord = (updated: DemoRecord) => {
-    updateRecords((current) => current.map((item) => (item.id === updated.id ? updated : item)));
-    setSelectedRecord((current) => (current?.id === updated.id ? updated : current));
+    updateRecords((current) => current.map((item) => (sameRecord(item, updated) ? updated : item)));
+    setSelectedRecord((current) => (current && sameRecord(current, updated) ? updated : current));
     setDashboardRevision((value) => value + 1);
   };
 
   const updateLeadOnServer = async (record: DemoRecord, patch: Parameters<typeof updateLeadRecord>[1], success: string) => {
     try {
       applyServerRecord(await updateLeadRecord(record.id, patch));
+      setDataReload((value) => value + 1);
       notify(success);
       return true;
     } catch (error) {
@@ -1390,7 +1490,7 @@ export function WorkspaceApp() {
                     : {}),
               });
         updateRecords((current) => [record, ...current]);
-        if (record.taxInvoiceId) setDataReload((value) => value + 1);
+        if (record.taxInvoiceId || selectedKind === "Lead") setDataReload((value) => value + 1);
         setDashboardRevision((value) => value + 1);
         setDialog(null);
         setSearch("");
@@ -1449,10 +1549,14 @@ export function WorkspaceApp() {
       void (async () => {
         try {
           if (status === "Sent") {
-            await deliverQuotationPdf(record, {
-              name: organization.name || appearance.workspaceDisplayName,
-              email: organization.email,
-            });
+            await deliverQuotationPdf(
+              record,
+              {
+                name: organization.name || appearance.workspaceDisplayName,
+                email: organization.email,
+              },
+              signatureStamps,
+            );
           }
           const updated = await moveQuotation(record.id, status);
           applyServerRecord(updated);
@@ -1554,6 +1658,10 @@ export function WorkspaceApp() {
     });
   };
 
+  if (path.startsWith("/raise-complaint/")) {
+    return <RaiseComplaintPage slug={path.slice("/raise-complaint/".length)} />;
+  }
+
   if ((!authReady && (!isStarterPath || path === "/change-password")) || (path === "/login" && !workspaceConfigReady)) {
     return (
       <main className="auth-check-screen" role="status">
@@ -1586,11 +1694,15 @@ export function WorkspaceApp() {
   if (
     !hasModuleAccessForRoute(path, activeModule, effectiveModules) ||
     (() => {
-      const group = groups.find((item) => item.items.some((entry) => entry.path === path));
-      const feature = group?.items.find((item) => item.path === path);
+      const group = groups.find((item) => item.items.some((entry) => navItemMatches(entry, path)));
+      const feature = group?.items.find((item) => navItemMatches(item, path));
       return Boolean(group && feature && !hasFeatureAccess(group.id, path, feature.moduleId));
     })() ||
     (role === "Employee" && isSettings && path !== "/settings/profile") ||
+    (path === "/support" &&
+      role === "Employee" &&
+      Boolean(currentUser?.featurePaths) &&
+      !currentUser?.featurePaths?.includes("/support")) ||
     (isSettings &&
       path !== "/settings" &&
       path !== "/settings/profile" &&
@@ -1695,7 +1807,9 @@ export function WorkspaceApp() {
                     const items =
                       group.id === "settings" && role === "Employee"
                         ? group.items.filter(
-                            (item) => item.path === "/settings/profile" || item.path === "/support",
+                            (item) =>
+                              item.path === "/settings/profile" ||
+                              item.path === "/complaints",
                           )
                         : group.items;
                     if (group.flat) {
@@ -1750,21 +1864,44 @@ export function WorkspaceApp() {
                           <div
                             className={`nav-subitems ${group.id === "admin" ? "nav-subitems-admin" : ""}`}
                           >
-                            {items.map((item) => (
-                              <Link
-                                className={path === item.path ? "current" : ""}
-                                href={item.path}
-                                key={item.path}
-                                onClick={() => setMobileNavOpen(false)}
-                              >
-                                {item.icon && (
-                                  <span className="nav-subitem-icon" aria-hidden="true">
-                                    {item.icon}
+                            {items.map((item) =>
+                              item.children ? (
+                                <div className="nav-subitems-nested" key={item.path}>
+                                  <span className="nav-subitems-nested-label">
+                                    {item.icon && (
+                                      <span className="nav-subitem-icon" aria-hidden="true">
+                                        {item.icon}
+                                      </span>
+                                    )}
+                                    {item.label}
                                   </span>
-                                )}
-                                {item.label}
-                              </Link>
-                            ))}
+                                  {item.children.map((child) => (
+                                    <Link
+                                      className={path === child.path ? "current" : ""}
+                                      href={child.path}
+                                      key={child.path}
+                                      onClick={() => setMobileNavOpen(false)}
+                                    >
+                                      {child.label}
+                                    </Link>
+                                  ))}
+                                </div>
+                              ) : (
+                                <Link
+                                  className={path === item.path ? "current" : ""}
+                                  href={item.path}
+                                  key={item.path}
+                                  onClick={() => setMobileNavOpen(false)}
+                                >
+                                  {item.icon && (
+                                    <span className="nav-subitem-icon" aria-hidden="true">
+                                      {item.icon}
+                                    </span>
+                                  )}
+                                  {item.label}
+                                </Link>
+                              ),
+                            )}
                           </div>
                         )}
                       </section>
@@ -1774,19 +1911,22 @@ export function WorkspaceApp() {
             ))}
           </nav>
           <div className="sidebar-bottom">
-            <div className="sidebar-help">
+            <Link
+              className={`sidebar-help ${path === "/support" ? "current" : ""}`}
+              href="/support"
+              aria-label="Open help center"
+              aria-current={path === "/support" ? "page" : undefined}
+              onClick={() => setMobileNavOpen(false)}
+            >
               <span className="help-dot">?</span>
               <span>
                 <strong>Need a hand?</strong>
-                <small>Open the help center</small>
+                <small>Contact platform support</small>
               </span>
-              <button
-                aria-label="Open help center"
-                onClick={() => notify("Help center preview is not connected")}
-              >
+              <span className="sidebar-help-open" aria-hidden="true">
                 ↗
-              </button>
-            </div>
+              </span>
+            </Link>
             <div className="sidebar-footnote">Saved records stay available after refresh</div>
           </div>
         </aside>
@@ -1807,7 +1947,9 @@ export function WorkspaceApp() {
               <span>
                 {isDashboard
                   ? "Workspace"
-                  : groups.find((group) => group.id === activeGroup)?.label}
+                  : path === "/support"
+                    ? "Help"
+                    : groups.find((group) => group.id === activeGroup)?.label}
               </span>
               <i>/</i>
               <strong>
@@ -1913,24 +2055,25 @@ export function WorkspaceApp() {
               />
             ) : isAdmin ? (
               <AdminPage
-                section={path.split("/").at(-1) ?? "users"}
-                members={workspaceMembers}
-                availableModules={assignableModules}
-                stamps={stampsByTenant[tenantIndex] ?? []}
-                setStamps={(update) =>
-                  setStampsByTenant((current) => ({
-                    ...current,
-                    [tenantIndex]:
-                      typeof update === "function" ? update(current[tenantIndex] ?? []) : update,
-                  }))
+                section={
+                  path === "/admin/logs/api"
+                    ? "api-logs"
+                    : path.startsWith("/admin/logs")
+                      ? "logs"
+                      : (path.split("/").at(-1) ?? "users")
                 }
+                members={workspaceMembers}
+                error={adminError}
+                stamps={signatureStamps}
+                onStampsChange={setSignatureStamps}
                 openCreateUser={() => setDialog("create-user")}
+                openAccessUser={setAccessUser}
               />
             ) : path === "/sales-documents/quotations" ? (
               quotationFormOpen ? (
                 <QuotationForm
                   leads={activeRecords.filter((item) => item.kind === "Lead")}
-                  stamps={stampsByTenant[tenantIndex] ?? []}
+                  stamps={signatureStamps}
                   currency={tenantConfiguration.currency}
                   {...(quotationDraft ? { editing: quotationDraft } : {})}
                   onCancel={() => {
@@ -1966,10 +2109,14 @@ export function WorkspaceApp() {
                     }
                     try {
                       const saved = await saveQuotationDraft(quotationDraft?.id, built.request);
-                      await deliverQuotationPdf(saved, {
-                        name: organization.name || appearance.workspaceDisplayName,
-                        email: organization.email,
-                      });
+                      await deliverQuotationPdf(
+                        saved,
+                        {
+                          name: organization.name || appearance.workspaceDisplayName,
+                          email: organization.email,
+                        },
+                        signatureStamps,
+                      );
                       const sent = await moveQuotation(saved.id, "Sent");
                       updateRecords((current) => [sent, ...current.filter((item) => item.id !== sent.id)]);
                       setQuotationFormOpen(false);
@@ -2012,10 +2159,14 @@ export function WorkspaceApp() {
                   }}
                   onSend={async (record) => {
                     try {
-                      await deliverQuotationPdf(record, {
-                        name: organization.name || appearance.workspaceDisplayName,
-                        email: organization.email,
-                      });
+                      await deliverQuotationPdf(
+                        record,
+                        {
+                          name: organization.name || appearance.workspaceDisplayName,
+                          email: organization.email,
+                        },
+                        signatureStamps,
+                      );
                       const sent = await moveQuotation(record.id, "Sent");
                       updateRecords((current) => [sent, ...current.filter((item) => item.id !== sent.id)]);
                       setQuotationSection("issued");
@@ -2115,7 +2266,7 @@ export function WorkspaceApp() {
                 )}
                 initialLeadId={proformaPrefill?.leadId ?? ""}
                 initialQuotationId={proformaPrefill?.quotationId ?? ""}
-                stamps={stampsByTenant[tenantIndex] ?? []}
+                stamps={signatureStamps}
                 currency={tenantConfiguration.currency}
                 onCancel={() => {
                   setProformaFormOpen(false);
@@ -2152,6 +2303,8 @@ export function WorkspaceApp() {
             ) : (invoiceFormOpen && path === "/sales-documents/tax-invoices") ||
               path === "/sales-documents/tax-invoices/generate" ? (
               <OrderInvoiceGenerate
+                stamps={signatureStamps}
+                quotations={activeRecords.filter((item) => item.kind === "Quotation")}
                 onCancel={() => {
                   setInvoiceFormOpen(false);
                   if (path.endsWith("/generate")) navigate("/sales-documents/tax-invoices");
@@ -2169,7 +2322,7 @@ export function WorkspaceApp() {
               <DeliveryChallanPage
                 leads={activeRecords.filter((record) => record.kind === "Lead")}
                 companyName={appearance.workspaceDisplayName}
-                stamps={stampsByTenant[tenantIndex] ?? []}
+                stamps={signatureStamps}
                 onNotify={notify}
               />
             ) : path === "/operations/e-invoice/generate" ? (
@@ -2203,6 +2356,7 @@ export function WorkspaceApp() {
                 onOpen={openRecord}
                 onCreate={openCreate}
                 navigate={navigate}
+                leadStages={leadStages}
               />
             ) : path === "/lead-journey" ? (
               <>
@@ -2229,6 +2383,8 @@ export function WorkspaceApp() {
                 organization={organization}
                 setOrganization={setOrganization}
                 onSaveOrganization={saveOrganization}
+                onLeadStagesSaved={setLeadStages}
+                canConfigureSettings={role === "Company admin"}
                 tenantKey={tenantConfigIdValue}
                 appearance={appearance}
                 appearanceAssetUrls={appearanceAssetUrls}
@@ -2300,10 +2456,23 @@ export function WorkspaceApp() {
               <>
                 <PageHeading
                   eyebrow="SUPPORT"
-                  title="Support"
-                  description="Open a ticket with platform support. Replies stay on the live queue that Super Admin manages."
+                  title="Help center"
+                  description="Raise a complaint or query to Super Admin and follow replies on the live platform queue."
                 />
                 <SupportPage notify={notify} />
+              </>
+            ) : path === "/complaints" ? (
+              <>
+                <PageHeading
+                  eyebrow="SUPPORT"
+                  title="Lead complaints"
+                  description="Leads raise complaints on the public company link. Company admins and employees review and resolve them here."
+                />
+                <ComplaintsPage
+                  notify={notify}
+                  intakePath={`/raise-complaint/${tenantSession?.slug ?? ""}`}
+                  currentUserName={currentUser?.name ?? "Workspace user"}
+                />
               </>
             ) : path === "/operations/order-tracking" ? (
               <OrderTrackingPage
@@ -2334,6 +2503,7 @@ export function WorkspaceApp() {
                 dataState={tenantSession ? dataSync.state : "ready"}
                 syncedAt={dataSync.syncedAt}
                 onReload={() => setDataReload((value) => value + 1)}
+                leadStages={leadStages}
                 {...(path === "/finance/payments"
                   ? {
                       onRemind: (record: DemoRecord) =>
@@ -2372,12 +2542,41 @@ export function WorkspaceApp() {
             onCreateUser={createWorkspaceUser}
           />
         )}
+        {accessUser && (
+          <ChangeWorkspaceUserAccessDialog
+            user={accessUser}
+            features={assignableFeatures}
+            onClose={() => setAccessUser(null)}
+            onSave={async (featurePaths) => {
+              try {
+                await updateWorkspaceUserAccess(accessUser.id, featurePaths);
+                setLiveMembers(
+                  (await loadWorkspaceUsers()).map((user) => ({
+                    id: user.id,
+                    name: user.name,
+                    email: user.email,
+                    modules: [],
+                    featurePaths: user.featurePaths,
+                    role: user.role === "company_admin" ? "Company admin" : "Employee",
+                  })),
+                );
+                setAccessUser(null);
+                notify(`Updated access for ${accessUser.name}.`);
+                return null;
+              } catch (error: unknown) {
+                return error instanceof TenantApiError ? error.message : "Access could not be saved.";
+              }
+            }}
+          />
+        )}
         {dialog === "detail" && selectedRecord && (
           <RecordDialog
-            record={records.find((item) => item.id === selectedRecord.id) ?? selectedRecord}
+            record={records.find((item) => sameRecord(item, selectedRecord)) ?? selectedRecord}
+            stamps={signatureStamps}
             onClose={() => setDialog(null)}
             onStatusChange={changeRecordStatus}
             onIssueInvoice={issueDemoInvoice}
+            leadStages={leadStages}
             onFollowUpChange={(record, followUp) => {
               void updateLeadOnServer(
                 record,
@@ -2435,6 +2634,7 @@ function Dashboard({
   onOpen,
   onCreate,
   navigate,
+  leadStages,
 }: {
   refreshKey: number;
   userName: string;
@@ -2445,6 +2645,7 @@ function Dashboard({
   onOpen: (record: DemoRecord) => void;
   onCreate: (kind?: string) => void;
   navigate: (path: string) => void;
+  leadStages: string[];
 }) {
   const money = useMoneyFormatters();
   const [teamFollowUpsOpen, setTeamFollowUpsOpen] = useState(false);
@@ -2463,7 +2664,7 @@ function Dashboard({
   const followUps = summary?.followUps.mine.map((lead) => leadToRecord(lead)) ?? [];
   const teamFollowUps = summary?.followUps.team.map((lead) => leadToRecord(lead)) ?? [];
   const recentLeads = summary?.recent.map((lead) => leadToRecord(lead)) ?? [];
-  const stages = primaryStages.slice(0, 6).map((label) => {
+  const stages = leadStages.slice(0, 6).map((label) => {
     const stage = summary?.stages.find((item) => item.status === label);
     return { label, count: stage?.count ?? 0, value: Number(stage?.value ?? 0) };
   });
@@ -2963,6 +3164,7 @@ function RecordsPage({
   syncedAt,
   onReload,
   onRemind,
+  leadStages,
 }: {
   path: string;
   currentUserId: string | undefined;
@@ -2983,6 +3185,7 @@ function RecordsPage({
   onRecycle: (record: DemoRecord, deleted: boolean) => void;
   onExport: (rows: DemoRecord[]) => void;
   onRemind?: (record: DemoRecord) => void;
+  leadStages: string[];
 }) {
   const { format: formatMoney } = useMoneyFormatters();
   const view = path === "/leads/pipeline" ? "pipeline" : "table";
@@ -3055,7 +3258,7 @@ function RecordsPage({
   const kindRecords = records.filter((record) => record.kind === definition.kind);
   const statuses =
     definition.kind === "Lead"
-      ? leadStatusOptions(kindRecords)
+      ? leadStatusOptions(kindRecords, leadStages)
       : Array.from(new Set(kindRecords.map((record) => record.status)));
   const persistedPage = isPersistedKind(definition.kind);
   const showLoading = persistedPage && dataState === "loading" && kindRecords.length === 0;
@@ -3168,7 +3371,7 @@ function RecordsPage({
           </section>
         )
       ) : view === "pipeline" ? (
-        <PipelineBoard rows={rows} onOpen={onOpen} loading={showLoading} />
+        <PipelineBoard rows={rows} onOpen={onOpen} loading={showLoading} leadStages={leadStages} />
       ) : (
         <section className="panel records-panel">
           <div className={`records-toolbar ${isLeadPage ? "lead-records-toolbar" : ""}`}>
@@ -3440,7 +3643,7 @@ function LeadRecordsTable({
                 }).format(new Date(lead.createdAt))
               : "—";
             return (
-              <tr key={record.id}>
+              <tr key={`${record.kind}-${record.id}`}>
                 <td className="lead-id-cell">{record.id}</td>
                 <td>{lead?.firstName || "—"}</td>
                 <td>{lead?.lastName || "—"}</td>
@@ -3527,7 +3730,7 @@ function RecordsTable({
         </thead>
         <tbody>
           {records.map((record) => (
-            <tr key={record.id} onClick={() => onOpen(record)}>
+            <tr key={`${record.kind}-${record.id}`} onClick={() => onOpen(record)}>
               <td>
                 {onRemind && record.kind === "Payment" && record.status !== "Received" && (
                   <button
@@ -3613,13 +3816,15 @@ function PipelineBoard({
   rows,
   onOpen,
   loading,
+  leadStages,
 }: {
   rows: DemoRecord[];
   onOpen: (record: DemoRecord) => void;
   loading: boolean;
+  leadStages: string[];
 }) {
   const { format: formatMoney } = useMoneyFormatters();
-  const columns = pipelineColumns(rows, primaryStages);
+  const columns = pipelineColumns(rows, leadStages);
   return (
     <div className="pipeline-board" aria-busy={loading}>
       {columns.map((column) => (
@@ -3729,30 +3934,28 @@ function ReportPage({
 function AdminPage({
   section,
   members,
-  availableModules,
+  error,
   stamps,
-  setStamps,
+  onStampsChange,
   openCreateUser,
+  openAccessUser,
 }: {
   section: string;
   members: WorkspaceMember[];
-  availableModules: Array<{ id: string; label: string }>;
+  error: string;
   stamps: SignatureStamp[];
-  setStamps: Dispatch<SetStateAction<SignatureStamp[]>>;
+  onStampsChange: (stamps: SignatureStamp[]) => void;
   openCreateUser: () => void;
+  openAccessUser: (user: WorkspaceMember) => void;
 }) {
-  const [stampLabel, setStampLabel] = useState("");
-  const [makeDefault, setMakeDefault] = useState(false);
-  const [stampError, setStampError] = useState("");
-  const [isUploading, setIsUploading] = useState(false);
-  const stampFileRef = useRef<HTMLInputElement>(null);
   const sections = [
     {
       key: "users",
       title: "Users",
-      description: "Manage workspace users and their module access.",
+      description: "Manage workspace users and their page access.",
     },
-    { key: "logs", title: "Logs", description: "Review recent activity in this demo workspace." },
+    { key: "logs", title: "Audit logs", description: "Search and page through activity in this workspace." },
+    { key: "api-logs", title: "API logs", description: "Review live workspace API requests, including error status codes." },
     {
       key: "signatures",
       title: "Signatures",
@@ -3765,14 +3968,19 @@ function AdminPage({
     <>
       <PageHeading eyebrow="ADMINISTRATION" title={active.title} description={active.description} />
       <section className="panel settings-panel">
+        {error ? (
+          <p className="login-error" role="alert">
+            {error}
+          </p>
+        ) : null}
         {active.key === "users" ? (
           <>
             <div className="settings-inline-action">
               <div>
                 <strong>People in this workspace</strong>
                 <p>
-                  {members.length} demo users · new users sign in with their email and password
-                  1234.
+                  {members.length} {members.length === 1 ? "person" : "people"} · new users sign in
+                  with the email and password you set.
                 </p>
               </div>
               <Button className="primary-button" onClick={openCreateUser}>
@@ -3795,9 +4003,10 @@ function AdminPage({
                     <small>{person.email}</small>
                     <small>
                       Access:{" "}
-                      {person.featurePaths
-                        ? person.featurePaths
-                            .map((featurePath) =>
+                      {person.role === "Company admin"
+                        ? "All granted company pages"
+                        : person.featurePaths
+                            ?.map((featurePath) =>
                               featurePath === "/dashboard"
                                 ? "Dashboard"
                                 : (groups
@@ -3805,301 +4014,34 @@ function AdminPage({
                                     .find((feature) => feature.path === featurePath)?.label ??
                                   featurePath),
                             )
-                            .join(", ") || "Dashboard only"
-                        : person.modules
-                            .map(
-                              (id) =>
-                                availableModules.find((module) => module.id === id)?.label ?? id,
-                            )
-                            .join(", ") || "No modules"}
+                            .join(", ") || "Dashboard only"}
                     </small>
                   </span>
                   <span className="person-role">{person.role}</span>
+                  {person.role === "Employee" ? (
+                    <Button
+                      className="people-access-button"
+                      type="button"
+                      onClick={() => openAccessUser(person)}
+                    >
+                      Change access
+                    </Button>
+                  ) : (
+                    <span className="people-access-spacer" aria-hidden="true" />
+                  )}
                 </div>
               ))}
             </div>
           </>
         ) : active.key === "logs" ? (
-          <>
-            <div className="activity-log-scroll">
-              <table className="activity-log-table">
-                <caption>Recent workspace activity preview</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Time</th>
-                    <th scope="col">User</th>
-                    <th scope="col">Module</th>
-                    <th scope="col">Activity</th>
-                    <th scope="col">Details</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[
-                    {
-                      time: "Today, 10:42",
-                      user: "Aarav Shah",
-                      module: "Leads",
-                      activity: "Lead stage updated",
-                      details: "Changed the status on a lead record.",
-                    },
-                    {
-                      time: "Yesterday, 16:18",
-                      user: "Mira Patel",
-                      module: "Customers",
-                      activity: "Contact note added",
-                      details: "Added a note to a customer contact record.",
-                    },
-                    {
-                      time: "Yesterday, 14:02",
-                      user: "Aarav Shah",
-                      module: "Sales documents",
-                      activity: "Quotation preview opened",
-                      details: "Viewed a draft quotation preview.",
-                    },
-                  ].map((item) => (
-                    <tr key={`${item.time}-${item.activity}`}>
-                      <td>{item.time}</td>
-                      <td>{item.user}</td>
-                      <td>{item.module}</td>
-                      <td>{item.activity}</td>
-                      <td>{item.details}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="settings-note">
-              These rows are sample data; live activity logging is not connected in this preview.
-            </p>
-          </>
+          <ActivityLogs />
+        ) : active.key === "api-logs" ? (
+          <ApiLogs />
         ) : (
-          <SignatureManagement
-            stamps={stamps}
-            setStamps={setStamps}
-            label={stampLabel}
-            setLabel={setStampLabel}
-            makeDefault={makeDefault}
-            setMakeDefault={setMakeDefault}
-            error={stampError}
-            setError={setStampError}
-            isUploading={isUploading}
-            setIsUploading={setIsUploading}
-            fileRef={stampFileRef}
-          />
+          <SignatureManagement stamps={stamps} onStampsChange={onStampsChange} />
         )}
       </section>
     </>
-  );
-}
-
-
-function SignatureManagement({
-  stamps,
-  setStamps,
-  label,
-  setLabel,
-  makeDefault,
-  setMakeDefault,
-  error,
-  setError,
-  isUploading,
-  setIsUploading,
-  fileRef,
-}: {
-  stamps: SignatureStamp[];
-  setStamps: Dispatch<SetStateAction<SignatureStamp[]>>;
-  label: string;
-  setLabel: (value: string) => void;
-  makeDefault: boolean;
-  setMakeDefault: (value: boolean) => void;
-  error: string;
-  setError: (value: string) => void;
-  isUploading: boolean;
-  setIsUploading: (value: boolean) => void;
-  fileRef: RefObject<HTMLInputElement | null>;
-}) {
-  const uploadStamp = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const file = fileRef.current?.files?.[0];
-    const isPng = file?.type === "image/png" || file?.name.toLowerCase().endsWith(".png");
-    if (!label.trim() || !file || !isPng) {
-      setError("Enter a label and choose a PNG file.");
-      return;
-    }
-    if (file.size > 2 * 1024 * 1024) {
-      setError("The PNG must be 2 MB or smaller.");
-      return;
-    }
-
-    setError("");
-    setIsUploading(true);
-    const reader = new FileReader();
-    reader.onload = () => {
-      const preview = reader.result;
-      if (typeof preview !== "string") {
-        setError("This PNG could not be previewed.");
-        setIsUploading(false);
-        return;
-      }
-      setStamps((current) => {
-        const isDefault = makeDefault || current.length === 0;
-        return [
-          ...current.map((stamp) => ({ ...stamp, isDefault: isDefault ? false : stamp.isDefault })),
-          {
-            id: `${Date.now()}-${file.name}`,
-            label: label.trim(),
-            fileName: file.name,
-            preview,
-            isDefault,
-          },
-        ];
-      });
-      setLabel("");
-      setMakeDefault(false);
-      if (fileRef.current) fileRef.current.value = "";
-      setIsUploading(false);
-    };
-    reader.onerror = () => {
-      setError("This PNG could not be read. Please choose it again.");
-      setIsUploading(false);
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const selectDefault = (id: string) =>
-    setStamps((current) => current.map((stamp) => ({ ...stamp, isDefault: stamp.id === id })));
-  const removeStamp = (id: string) =>
-    setStamps((current) => {
-      const next = current.filter((stamp) => stamp.id !== id);
-      if (current.some((stamp) => stamp.id === id && stamp.isDefault) && next.length) {
-        next[0] = { ...next[0]!, isDefault: true };
-      }
-      return next;
-    });
-
-  return (
-    <div className="signature-management">
-      <header className="signature-heading">
-        <span aria-hidden="true">✎</span>
-        <h2>PNG signature stamps</h2>
-        <span className="signature-count">{stamps.length}</span>
-      </header>
-      <p className="signature-help">
-        Upload transparent PNG stamps for PDFs. For a clear result, use an image close to 327 × 310
-        px.
-      </p>
-      <form className="signature-upload-form" onSubmit={uploadStamp}>
-        <label className="signature-field">
-          <span>Label</span>
-          <input
-            value={label}
-            onChange={(event) => setLabel(event.target.value)}
-            placeholder="Enter signature name"
-            maxLength={80}
-            required
-          />
-        </label>
-        <label className="signature-field">
-          <span>PNG file</span>
-          <input ref={fileRef} type="file" accept="image/png,.png" required />
-          <small>PNG only · up to 2 MB</small>
-        </label>
-        <label className="signature-default-choice">
-          <input
-            type="checkbox"
-            checked={makeDefault || stamps.length === 0}
-            disabled={stamps.length === 0}
-            onChange={(event) => setMakeDefault(event.target.checked)}
-          />
-          Default for new PDFs
-        </label>
-        <Button
-          className="primary-button signature-upload-button"
-          type="submit"
-          disabled={isUploading}
-        >
-          <span className="signature-upload-icon" aria-hidden="true">
-            ↑
-          </span>
-          {isUploading ? "Adding…" : "Upload signature"}
-        </Button>
-        {error && (
-          <p className="signature-error" role="alert">
-            {error}
-          </p>
-        )}
-      </form>
-      <div className="signature-table-scroll">
-        <table className="signature-table">
-          <thead>
-            <tr>
-              <th scope="col">Preview</th>
-              <th scope="col">Label</th>
-              <th scope="col">File</th>
-              <th scope="col">Default</th>
-              <th scope="col">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {stamps.length ? (
-              stamps.map((stamp) => (
-                <tr key={stamp.id}>
-                  <td>
-                    <div className="signature-image-preview">
-                      <img src={stamp.preview} alt={`${stamp.label} signature preview`} />
-                    </div>
-                  </td>
-                  <td>{stamp.label}</td>
-                  <td>
-                    <code>{stamp.fileName}</code>
-                  </td>
-                  <td>
-                    {stamp.isDefault ? (
-                      <span className="signature-default-badge">Default</span>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                  <td>
-                    <div className="signature-actions">
-                      <Button
-                        className="signature-action"
-                        type="button"
-                        aria-label={`Set ${stamp.label} as default`}
-                        title="Set as default"
-                        disabled={stamp.isDefault}
-                        onClick={() => selectDefault(stamp.id)}
-                      >
-                        ★
-                      </Button>
-                      <Button
-                        className="signature-action signature-delete-action"
-                        type="button"
-                        aria-label={`Delete ${stamp.label}`}
-                        title="Delete signature"
-                        onClick={() => removeStamp(stamp.id)}
-                      >
-                        ×
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td className="signature-empty" colSpan={5}>
-                  No signature stamps uploaded yet.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-      <p className="signature-demo-note">
-        Preview only · stamps reset when you leave Admin or refresh; server storage is not
-        connected.
-      </p>
-    </div>
   );
 }
 
@@ -4111,6 +4053,8 @@ function SettingsPage({
   organization,
   setOrganization,
   onSaveOrganization,
+  onLeadStagesSaved,
+  canConfigureSettings,
   tenantKey,
   appearance,
   appearanceAssetUrls,
@@ -4131,6 +4075,8 @@ function SettingsPage({
   organization: OrganizationSettings;
   setOrganization: (settings: OrganizationSettings) => void;
   onSaveOrganization: () => boolean | Promise<boolean>;
+  onLeadStagesSaved: (stages: string[]) => void;
+  canConfigureSettings: boolean;
   tenantKey: string;
   appearance: TenantAppearance;
   appearanceAssetUrls: AppearanceAssetUrls;
@@ -4174,8 +4120,13 @@ function SettingsPage({
         description={setting.description}
       >
         {setting.key === "appearance" ? (
-          <span className="saved-label">Applied in this browser</span>
-        ) : setting.key !== "users" && setting.key !== "modules" && setting.key !== "workflows" ? (
+          <span className="saved-label">Company appearance</span>
+        ) : setting.key !== "users" &&
+          setting.key !== "modules" &&
+          setting.key !== "workflows" &&
+          setting.key !== "templates" &&
+          setting.key !== "profile" &&
+          setting.key !== "billing" ? (
           <Button className="primary-button" onClick={save}>
             Save changes
           </Button>
@@ -4238,12 +4189,12 @@ function SettingsPage({
                 </select>
               </label>
               <div className="settings-note full-span">
-                Saved organization details update this workspace and other open tabs. The subdomain
-                is a preview; domain provisioning is not connected.
+                Saved organization details update this workspace. The subdomain stays the company
+                slug; domain provisioning is not connected.
               </div>
               <div className="settings-note full-span">
-                Currency changes update amount formatting across the workspace and sync to its other
-                open tabs. Existing demo amounts are relabeled; they are not converted.
+                Currency changes update amount formatting across the workspace. Stored amounts are
+                relabeled; they are not converted.
               </div>
             </div>
           )}
@@ -4303,15 +4254,11 @@ function SettingsPage({
           )}
           {setting.key === "workflows" && (
             <>
-              <div className="workflow-preview">
-                <h3>Lead stages</h3>
-                <div className="stage-tags">
-                  {primaryStages.map((stage) => (
-                    <span key={stage}>{stage}</span>
-                  ))}
-                </div>
-                <Button onClick={() => notify("Workflow editor preview only")}>＋ Add stage</Button>
-              </div>
+              <LeadStagesSettings
+                canConfigure={canConfigureSettings}
+                onSaved={onLeadStagesSaved}
+                onNotify={notify}
+              />
               <OrderWorkflowSettings
                 canConfigure={canConfigureOrderTrackingWorkflow}
                 onNotify={notify}
@@ -4319,55 +4266,9 @@ function SettingsPage({
             </>
           )}
           {setting.key === "templates" && (
-            <div className="template-list">
-              {["Quotation template", "Sales outreach", "Payment receipt", "Follow-up email"].map(
-                (template) => (
-                  <div key={template}>
-                    <span className="template-icon">▤</span>
-                    <span>
-                      <strong>{template}</strong>
-                      <small>Sample template · preview only</small>
-                    </span>
-                    <Button onClick={() => notify(`${template} preview opened`)}>Preview</Button>
-                  </div>
-                ),
-              )}
-            </div>
+            <TemplatesSettings canConfigure={canConfigureSettings} onNotify={notify} />
           )}
-          {setting.key === "billing" && (
-            <>
-              <div className="billing-card">
-                <span className="plan-mark">{tenant.plan.slice(0, 1)}</span>
-                <div>
-                  <small>DEMO SUBSCRIPTION</small>
-                  <strong>{tenant.plan} plan</strong>
-                  <span>Plan and seat details are illustrative</span>
-                </div>
-                <Button onClick={() => notify("Billing portal is not connected")}>
-                  Manage plan
-                </Button>
-              </div>
-              <div className="audit-list">
-                <h3>Recent activity</h3>
-                {[
-                  "Aarav updated a lead stage",
-                  "Mira added a contact note",
-                  "A quotation preview was opened",
-                ].map((item, index) => (
-                  <div key={item}>
-                    <span>{index + 1}</span>
-                    <p>
-                      {item}
-                      <small>{index === 0 ? "Today, 10:42" : "Yesterday"}</small>
-                    </p>
-                  </div>
-                ))}
-              </div>
-              <p className="settings-note">
-                No billing changes are processed here. Activity is fictional and not an audit log.
-              </p>
-            </>
-          )}
+          {setting.key === "billing" && <BillingSettings canViewAudit={canConfigureSettings} />}
         </section>
       </div>
     </>
@@ -4726,8 +4627,7 @@ function ProfilePage({
               )}
             </div>
             <p className="settings-note">
-              Your company administrator manages your account and module access in this demo
-              workspace.
+              Your company administrator manages your account and module access.
             </p>
           </div>
         </section>
@@ -4776,10 +4676,11 @@ function CreateWorkspaceUserDialog({
 }: {
   onClose: () => void;
   features: Array<{ path: string; label: string; section: string }>;
-  onCreateUser: (draft: NewWorkspaceUser) => string | null;
+  onCreateUser: (draft: NewWorkspaceUser) => Promise<string | null>;
 }) {
   const [selectedFeatures, setSelectedFeatures] = useState<string[]>(["/dashboard"]);
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
   const toggleFeature = (featurePath: string, checked: boolean) =>
     setSelectedFeatures((current) =>
       checked
@@ -4809,19 +4710,23 @@ function CreateWorkspaceUserDialog({
         <p className="eyebrow">USERS & ACCESS</p>
         <h2 id="create-user-title">Create workspace user</h2>
         <p className="modal-description">
-          Choose the individual pages this user can open in the demo workspace.
+          Set the email, password, and pages this person can open in the company workspace.
         </p>
         <form
           onSubmit={(event) => {
             event.preventDefault();
             const data = new FormData(event.currentTarget);
-            const message = onCreateUser({
+            setSaving(true);
+            void onCreateUser({
               name: String(data.get("name") ?? ""),
               email: String(data.get("email") ?? ""),
+              password: String(data.get("password") ?? ""),
               modules: [],
               featurePaths: selectedFeatures,
+            }).then((message) => {
+              setSaving(false);
+              if (message) setError(message);
             });
-            if (message) setError(message);
           }}
         >
           <label className="field">
@@ -4831,6 +4736,10 @@ function CreateWorkspaceUserDialog({
           <label className="field">
             <span>Work email (username)</span>
             <input name="email" type="email" required placeholder="name@company.com" />
+          </label>
+          <label className="field">
+            <span>Password</span>
+            <input name="password" type="password" required minLength={12} autoComplete="new-password" />
           </label>
           <fieldset className="user-module-fieldset">
             <legend>Sidebar page access</legend>
@@ -4858,7 +4767,7 @@ function CreateWorkspaceUserDialog({
             ))}
           </fieldset>
           <p className="settings-note">
-            Demo sign-in: this email address and password 1234. No email is sent.
+            The person signs in with this email and password. No invitation email is sent.
           </p>
           {error && (
             <p className="login-error" role="alert">
@@ -4869,8 +4778,8 @@ function CreateWorkspaceUserDialog({
             <Button type="button" onClick={onClose}>
               Cancel
             </Button>
-            <Button className="primary-button" type="submit">
-              Create user
+            <Button className="primary-button" type="submit" disabled={saving}>
+              {saving ? "Creating…" : "Create user"}
             </Button>
           </div>
         </form>
@@ -4878,22 +4787,136 @@ function CreateWorkspaceUserDialog({
     </div>
   );
 }
+
+function ChangeWorkspaceUserAccessDialog({
+  user,
+  features,
+  onClose,
+  onSave,
+}: {
+  user: WorkspaceMember;
+  features: Array<{ path: string; label: string; section: string }>;
+  onClose: () => void;
+  onSave: (featurePaths: string[]) => Promise<string | null>;
+}) {
+  const [selectedFeatures, setSelectedFeatures] = useState<string[]>(user.featurePaths ?? ["/dashboard"]);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const toggleFeature = (featurePath: string, checked: boolean) =>
+    setSelectedFeatures((current) =>
+      checked
+        ? [...new Set([...current, featurePath])]
+        : current.filter((item) => item !== featurePath),
+    );
+
+  return (
+    <div
+      className="modal-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section
+        className="modal-card create-user-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="change-access-title"
+        onKeyDown={(event) => {
+          if (event.key === "Escape") onClose();
+        }}
+      >
+        <button className="modal-close" aria-label="Close dialog" onClick={onClose}>
+          ×
+        </button>
+        <p className="eyebrow">USERS & ACCESS</p>
+        <h2 id="change-access-title">Change access for {user.name}</h2>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            setSaving(true);
+            void onSave(selectedFeatures).then((message) => {
+              setSaving(false);
+              if (message) setError(message);
+            });
+          }}
+        >
+          <fieldset className="user-module-fieldset">
+            <legend>Sidebar page access</legend>
+            {Array.from(new Set(features.map((feature) => feature.section))).map((section) => (
+              <div className="user-feature-section" key={section}>
+                <h3>{section}</h3>
+                <div className="user-module-options">
+                  {features
+                    .filter((feature) => feature.section === section)
+                    .map((feature) => (
+                      <label key={feature.path}>
+                        <input
+                          type="checkbox"
+                          checked={
+                            feature.path === "/dashboard" || selectedFeatures.includes(feature.path)
+                          }
+                          disabled={feature.path === "/dashboard"}
+                          onChange={(event) => toggleFeature(feature.path, event.target.checked)}
+                        />
+                        <span>{feature.path === "/dashboard" ? "Dashboard" : feature.label}</span>
+                      </label>
+                    ))}
+                </div>
+              </div>
+            ))}
+          </fieldset>
+          {error && (
+            <p className="login-error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="modal-footer">
+            <Button type="button" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button className="primary-button" type="submit" disabled={saving}>
+              {saving ? "Saving…" : "Save access"}
+            </Button>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
+}
+
 function RecordDialog({
   record,
+  stamps,
   onClose,
   onStatusChange,
   onIssueInvoice,
   onFollowUpChange,
   onCreateOrderFromQuotation,
+  leadStages,
 }: {
   record: DemoRecord;
+  stamps: SignatureStamp[];
   onClose: () => void;
   onStatusChange: (record: DemoRecord, status: string) => void;
   onIssueInvoice: (record: DemoRecord) => void;
   onFollowUpChange: (record: DemoRecord, followUp: DemoRecord["followUp"]) => void;
   onCreateOrderFromQuotation: (record: DemoRecord) => void;
+  leadStages: string[];
 }) {
   const { format: formatMoney } = useMoneyFormatters();
+  const [printing, setPrinting] = useState(false);
+  const stamp = stampFromDetails(record.invoiceDetails, stamps);
+  const canPrint = ["Quotation", "Proforma invoice", "Tax invoice"].includes(record.kind);
+  useEffect(() => {
+    if (!printing) return;
+    const timer = window.setTimeout(() => window.print(), 100);
+    const clear = () => setPrinting(false);
+    window.addEventListener("afterprint", clear);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("afterprint", clear);
+    };
+  }, [printing]);
   const invoiceCurrency =
     record.invoiceDetails
       ?.find((item) => item.section === "Document type & currency" || item.section === "Credit note details")
@@ -4928,6 +4951,11 @@ function RecordDialog({
         </p>
         <h2 id="detail-title">{record.name}</h2>
         <p className="detail-subtitle">{record.detail}</p>
+        {canPrint && (
+          <button type="button" className="quotation-action quotation-action-primary" onClick={() => setPrinting(true)}>
+            Print with signature
+          </button>
+        )}
         <div className="detail-status">
           <span className={`status-chip ${statusTone(record.status)}`}>{record.status}</span>
           {record.kind === "Tax invoice" ? (
@@ -4947,9 +4975,9 @@ function RecordDialog({
               </button>
             )
           ) : record.kind === "E-Waybill" || record.kind === "Credit note" ? null : record.kind === "Lead" ? (
-            nextLeadStage(record.status) && (
-              <button onClick={() => onStatusChange(record, nextLeadStage(record.status)!)}>
-                Advance to {nextLeadStage(record.status)} →
+            nextLeadStage(record.status, leadStages) && (
+              <button onClick={() => onStatusChange(record, nextLeadStage(record.status, leadStages)!)}>
+                Advance to {nextLeadStage(record.status, leadStages)} →
               </button>
             )
           ) : record.kind === "Quotation" ? (
@@ -4990,10 +5018,11 @@ function RecordDialog({
                 Mark as {nextPaymentStatus(record.status)!.toLowerCase()} →
               </button>
             )
-          ) : record.kind === "Account" ||
+          ) : (record.kind === "Account" ||
             record.kind === "Contact" ||
             record.kind === "Product" ||
-            record.kind === "Service" ? (
+            record.kind === "Service") &&
+            !isLeadBackedCustomer(record) ? (
             <button
               onClick={() =>
                 onStatusChange(record, record.status === "Active" ? "Inactive" : "Active")
@@ -5109,23 +5138,43 @@ function RecordDialog({
             </form>
           </section>
         )}
+        {canPrint && stamp && !record.invoiceDetails?.some((section) => section.section === "Authorized signatory") && (
+          <section className="invoice-detail-section">
+            <h3>Authorized signatory</h3>
+            <div className="detail-signature-preview">
+              <span>{stamp.label}</span>
+              <img src={compactPngPreview(stamp.preview)} alt={`${stamp.label} signature stamp`} />
+            </div>
+          </section>
+        )}
         {record.invoiceDetails?.map((section) => (
           <section className="invoice-detail-section" key={section.section}>
             <h3>{section.section}</h3>
             <dl className="detail-fields">
-              {section.fields.map((field, index) => (
+              {section.fields
+                .filter((field) => field.label !== "Signature stamp id")
+                .map((field, index) => (
                 <div key={`${field.label}-${index}`}>
                   <dt>{field.label}</dt>
                   <dd>
-                    {record.kind === "Tax invoice" || record.kind === "Credit note"
-                      ? displayInvoiceDetailValue(section.section, field.label, field.value, invoiceCurrency)
-                      : field.value}
+                    {field.label === "Signature stamp" && stamp
+                      ? stamp.label
+                      : record.kind === "Tax invoice" || record.kind === "Credit note"
+                        ? displayInvoiceDetailValue(section.section, field.label, field.value, invoiceCurrency)
+                        : field.value}
                   </dd>
                 </div>
               ))}
             </dl>
+            {section.section === "Authorized signatory" && stamp && (
+              <div className="detail-signature-preview">
+                <span>{stamp.label}</span>
+                <img src={compactPngPreview(stamp.preview)} alt={`${stamp.label} signature stamp`} />
+              </div>
+            )}
           </section>
         ))}
+        {printing && <DocumentPrintout record={record} stamps={stamps} />}
         <section className="timeline">
           <h3>Activity timeline</h3>
           {(isPersistedKind(record.kind)
@@ -5568,9 +5617,9 @@ function EntryExperience({
 
         <div className="sign-in-panel">
           <div className="sign-in-heading">
-            <p className="eyebrow">TENANT ADMIN</p>
+            <p className="eyebrow">WORKSPACE</p>
             <h1>Sign in to your workspace</h1>
-            <p>Use the tenant administrator email and password stored for this company.</p>
+            <p>Use the email and password set for your company account.</p>
           </div>
           <form
             className="login-form"

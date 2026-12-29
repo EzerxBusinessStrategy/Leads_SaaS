@@ -46,6 +46,7 @@ export const tenantFeaturePaths = [
   "/global-search",
   "/admin/users",
   "/admin/logs",
+  "/admin/logs/api",
   "/admin/signatures",
   "/settings/organization",
   "/settings/appearance",
@@ -55,11 +56,12 @@ export const tenantFeaturePaths = [
   "/settings/integrations",
   "/settings/profile",
   "/support",
+  "/complaints",
 ] as const;
 
 const moduleIdSet = new Set<string>(tenantModuleIds);
 const featurePathSet = new Set<string>(tenantFeaturePaths);
-const featureModuleByPath = new Map<string, string>([
+export const featureModuleByPath = new Map<string, string>([
   ["/dashboard", "dashboard"],
   ["/leads", "leads"],
   ["/leads/mine", "leads"],
@@ -94,6 +96,7 @@ const featureModuleByPath = new Map<string, string>([
   ["/global-search", "reports"],
   ["/admin/users", "settings"],
   ["/admin/logs", "settings"],
+  ["/admin/logs/api", "settings"],
   ["/admin/signatures", "settings"],
   ["/settings/organization", "settings"],
   ["/settings/appearance", "settings"],
@@ -103,6 +106,7 @@ const featureModuleByPath = new Map<string, string>([
   ["/settings/integrations", "settings"],
   ["/settings/profile", "profile"],
   ["/support", "profile"],
+  ["/complaints", "profile"],
 ]);
 
 export type TenantEntitlementAssignment = {
@@ -185,6 +189,10 @@ function parseAssignment(moduleIdsValue: unknown, featurePathsValue: unknown) {
   if (!featurePaths.includes("/dashboard")) featurePaths.unshift("/dashboard");
   if (!featurePaths.includes("/settings/profile")) featurePaths.push("/settings/profile");
   if (!featurePaths.includes("/support")) featurePaths.push("/support");
+  if (!featurePaths.includes("/complaints")) featurePaths.push("/complaints");
+  if (featurePaths.includes("/admin/logs") && !featurePaths.includes("/admin/logs/api")) {
+    featurePaths.push("/admin/logs/api");
+  }
   return { moduleIds, featurePaths };
 }
 
